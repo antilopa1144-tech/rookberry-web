@@ -1014,42 +1014,69 @@ export default {
         if (hasImage) {
           modelUsed = VISION_MODEL;
           const userPrompt = text
-            ? `Extract all construction material unit prices from this receipt or supplier quote photo as JSON. Extra context: ${text.slice(0, 500)}`
-            : "Extract all construction material names, unit prices, unit labels, and quantities from this receipt or supplier price list photo as JSON.";
+            ? `Extract all construction material unit prices from this receipt or supplier quote photo as valid JSON. Extra context: ${text.slice(0, 500)}`
+            : "Extract all construction material names, unit prices (numbers without currency symbols), unit labels, and quantities from this receipt or supplier price list photo as valid JSON.";
           raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
         } else {
           raw = await runTextModel(
             env,
             [
-              { role: "system", content: systemPrompt },
+              {
+                role: "system",
+                content:
+                  systemPrompt +
+                  " Return ONLY raw JSON with no markdown fences and no currency symbols in numeric fields.",
+              },
               { role: "user", content: text.slice(0, 3500) },
             ],
-            { type: "json_object" },
+            undefined,
             1100,
           );
         }
 
+        const parsePriceNumber = (val: unknown): number => {
+          if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+          if (typeof val === "string") {
+            const cleaned = val.replace(/[^0-9.,-]/g, "").replace(/,(?=\d{1,2}$)/, ".").replace(/,/g, "");
+            const n = Number(cleaned);
+            return Number.isFinite(n) ? n : 0;
+          }
+          return 0;
+        };
+
         let parsed = extractJsonObject(raw);
-        // Defensive recovery if a model stringifies nested keys inside `supplier`
         if (parsed && !Array.isArray(parsed.items) && typeof parsed.supplier === "string" && parsed.supplier.includes('"items"')) {
           const repaired = extractJsonObject(`{"supplier":"${parsed.supplier}}`);
           if (repaired && Array.isArray(repaired.items)) {
             parsed = repaired;
           }
         }
-        const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+        const rawItems = Array.isArray(parsed?.items)
+          ? parsed.items
+          : Array.isArray(parsed?.line_items)
+            ? parsed.line_items
+            : Array.isArray(parsed?.materials)
+              ? parsed.materials
+              : [];
         const sanitizedItems = rawItems
           .slice(0, 40)
           .map((item) => {
             const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
-            const name = typeof r.name === "string" ? r.name.trim().slice(0, 80) : "";
-            const unitPrice = Math.round(clampNum(r.unitPrice, 0.01, 50000, 0) * 100) / 100;
+            const name =
+              typeof r.name === "string"
+                ? r.name.trim().slice(0, 80)
+                : typeof r.item === "string"
+                  ? r.item.trim().slice(0, 80)
+                  : "";
+            const rawPrice = parsePriceNumber(r.unitPrice ?? r.unit_price ?? r.price);
+            const unitPrice = Math.round(clampNum(rawPrice, 0, 50000, 0) * 100) / 100;
             if (!name || unitPrice <= 0) return null;
+            const rawUnit = r.unitLabel ?? r.unit_label ?? r.unit;
             const unitLabel =
-              typeof r.unitLabel === "string" && r.unitLabel.trim()
-                ? r.unitLabel.trim().slice(0, 20)
+              typeof rawUnit === "string" && rawUnit.trim()
+                ? rawUnit.trim().slice(0, 20)
                 : "pcs";
-            const quantity = Math.round(clampNum(r.quantity, 1, 5000, 1));
+            const quantity = Math.round(clampNum(parsePriceNumber(r.quantity ?? r.qty) || 1, 1, 5000, 1));
             return { name, unitPrice, unitLabel, quantity };
           })
           .filter((x): x is NonNullable<typeof x> => x !== null);
