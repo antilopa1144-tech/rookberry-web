@@ -381,6 +381,7 @@ export default {
         colo: cf?.colo ?? null,
         aiGatewayId: env.AI_GATEWAY_ID ?? null,
         workersAiEnabled: Boolean(env.AI),
+        waitlistConfigured: Boolean(env.WAITLIST_KV),
         aiModels: {
           text: TEXT_MODEL,
           vision: VISION_MODEL,
@@ -391,6 +392,80 @@ export default {
         turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
         timestamp: new Date().toISOString(),
       });
+    }
+
+    if (url.pathname === "/api/waitlist") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
+      }
+      if (request.method !== "POST") {
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405, {
+          Allow: "POST, OPTIONS",
+        });
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse(
+          { ok: false, error: "Too many requests. Please try again shortly." },
+          429,
+          { "Retry-After": String(rate.retryAfterSec) },
+        );
+      }
+      const body = await parseJsonRequest(request, 8 * 1024);
+      if (!body.ok) return body.response;
+
+      const email = typeof body.data.email === "string" ? body.data.email.trim().toLowerCase() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 160) {
+        return jsonResponse({ ok: false, error: "Please enter a valid email address." }, 400);
+      }
+
+      const rawPlan = typeof body.data.plan === "string" ? body.data.plan : "pro";
+      const plan = rawPlan === "team" ? "team" : "pro";
+      const rawRole = typeof body.data.role === "string" ? body.data.role : "contractor";
+      const role = ["contractor", "workshop", "estimator", "diy"].includes(rawRole)
+        ? rawRole
+        : "contractor";
+      const note =
+        typeof body.data.note === "string" ? body.data.note.trim().slice(0, 300) : "";
+      const source =
+        typeof body.data.source === "string" ? body.data.source.trim().slice(0, 100) : "/pro";
+
+      const record = {
+        email,
+        plan,
+        role,
+        note,
+        source,
+        country: cf?.country ?? null,
+        colo: cf?.colo ?? null,
+        createdAt: new Date().toISOString(),
+      };
+
+      if (env.WAITLIST_KV) {
+        try {
+          await env.WAITLIST_KV.put(`waitlist:${email}`, JSON.stringify(record));
+        } catch (err) {
+          console.error(
+            JSON.stringify({
+              event: "waitlist_kv_error",
+              message: err instanceof Error ? err.message : String(err),
+            }),
+          );
+          return jsonResponse({ ok: false, error: "Could not save waitlist signup." }, 502);
+        }
+      }
+
+      console.log(
+        JSON.stringify({
+          event: "waitlist_signup",
+          plan,
+          role,
+          country: cf?.country ?? null,
+          source,
+          kvStored: Boolean(env.WAITLIST_KV),
+        }),
+      );
+      return jsonResponse({ ok: true, plan, stored: Boolean(env.WAITLIST_KV) });
     }
 
     if (url.pathname === "/api/region") {

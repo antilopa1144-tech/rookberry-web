@@ -20,6 +20,12 @@
   "ai": {
     "binding": "AI"
   },
+  "kv_namespaces": [
+    {
+      "binding": "WAITLIST_KV",
+      "id": "8eccbafa61e04e5d81f0750df9b07003"
+    }
+  ],
   "vars": {
     "AI_GATEWAY_ID": "rookberry-ai-gateway",
     "AI_GATEWAY_URL": "https://gateway.ai.cloudflare.com/v1/140628216d6b88c1a2fd7a9db3d55825/rookberry-ai-gateway/openai/chat/completions",

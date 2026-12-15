@@ -11,6 +11,7 @@ export const GET: APIRoute = async () => {
     ...TOOL_CATALOG.map((t) => t.href),
     "/widgets",
     "/workshop",
+    "/pro",
     "/guides",
     ...guides.map((g) => `/guides/${g.id}`),
     "/de",

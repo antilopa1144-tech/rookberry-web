@@ -1,0 +1,150 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ProWaitlistForm from "../components/studio/ProWaitlistForm.svelte";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  name: `Rookberry Pro — Contractor Takeoff & Quoting Workspace`,
+  url: `${SITE_CONFIG.url}/pro`,
+  description:
+    "Compare Rookberry Free (all 22 calculators, local projects, Job-Ticket PDFs) with Rookberry Pro cloud sync, team price books, and priority AI intake.",
+};
+---
+
+<BaseLayout
+  title={`Rookberry Pro & Pricing — Free Core Tools vs. Contractor Cloud — ${SITE_CONFIG.name}`}
+  description="All 22 construction calculators, 2D sheet cut optimizer, and local PDF quotes are free forever. Join Early Access for Rookberry Pro cloud sync, team price books, and white-label quotes."
+  canonicalPath="/pro"
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-6xl space-y-12 px-4 pt-10 pb-16 sm:px-6">
+    <!-- Hero -->
+    <header class="mx-auto max-w-3xl space-y-4 text-center">
+      <p class="font-mono-num text-xs font-semibold uppercase tracking-widest text-[var(--accent-brass)]">
+        Transparent Pricing · Local-First Core
+      </p>
+      <h1 class="text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl">
+        Free tools for every jobsite. Pro workflow for busy crews.
+      </h1>
+      <p class="text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+        All 22 calculators, 4-trade Room Quote, 2D sheet nesting, local IndexedDB projects, and Unicode Job-Ticket PDFs stay free with no login wall. Upgrade only when you want cloud sync, shared crew price books, and client proposal history across devices.
+      </p>
+    </header>
+
+    <!-- 3-Tier Field Comparison -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <!-- Free Forever -->
+      <div class="surface-card flex flex-col justify-between p-6">
+        <div class="space-y-4">
+          <div>
+            <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Free Forever
+            </span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$0</span>
+              <span class="text-xs text-[var(--text-secondary)]">/ no account needed</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Everything runs locally in your browser with instant US Imperial, UK, and EU Metric switching.
+            </p>
+          </div>
+          <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
+            <li>✓ All 22 visual takeoff &amp; cut-list studios</li>
+            <li>✓ 4-trade Room Quote (Drywall, Paint, Tile, Trim)</li>
+            <li>✓ 2D Plywood &amp; Sheet Cut Optimizer + CSV paste</li>
+            <li>✓ Local IndexedDB projects, Price Book &amp; .rookberry.json backup</li>
+            <li>✓ Client Proposal PDF (Letter / A4) with your company logo</li>
+            <li>✓ Standard AI notes, voice, photo scan &amp; scope drafter</li>
+          </ul>
+        </div>
+        <a
+          href="/planners/room-takeoff"
+          class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+        >
+          Start Using Free Now
+        </a>
+      </div>
+
+      <!-- Rookberry Pro -->
+      <div class="surface-card relative flex flex-col justify-between border-2 border-[var(--accent-brass)] p-6">
+        <span class="font-mono-num absolute -top-3 right-5 rounded-full bg-[var(--accent-brass)] px-3 py-0.5 text-[11px] font-bold text-white">
+          Early Access
+        </span>
+        <div class="space-y-4">
+          <div>
+            <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--accent-brass)]">
+              Rookberry Pro
+            </span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$29</span>
+              <span class="text-xs text-[var(--text-secondary)]">/ month ($290/yr)</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Built for solo remodeling contractors and owner-operators quoting from phone on-site and office desktop.
+            </p>
+          </div>
+          <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
+            <li>✓ Everything in Free, synced seamlessly across phone &amp; laptop</li>
+            <li>✓ Cloud-backed Supplier Price Book with historical price tracking</li>
+            <li>✓ Unlimited Client Quote Revisions (Rev #1 → Rev #2 diffs)</li>
+            <li>✓ White-label Client Proposal PDFs (remove Rookberry footer)</li>
+            <li>✓ Hosted client share links with online quote acceptance</li>
+            <li>✓ High-quota Vision photo scans &amp; voice takeoff minutes</li>
+          </ul>
+        </div>
+        <a
+          href="#early-access"
+          class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--accent-blueprint)] px-4 py-2.5 text-xs font-bold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
+        >
+          Join Pro Early Access
+        </a>
+      </div>
+
+      <!-- Workshop Team -->
+      <div class="surface-card flex flex-col justify-between p-6">
+        <div class="space-y-4">
+          <div>
+            <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Workshop Team
+            </span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$79</span>
+              <span class="text-xs text-[var(--text-secondary)]">/ month (up to 5 seats)</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              For small remodeling crews (2–20) and cut-to-size panel shops sharing live cut maps and pricing.
+            </p>
+          </div>
+          <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
+            <li>✓ Up to 5 seats (Estimator, Shop Floor, Field Lead)</li>
+            <li>✓ Shared company Price Book &amp; sheet stock library</li>
+            <li>✓ Live saw-floor cut checklists synced across tablets</li>
+            <li>✓ Role permissions (hide supplier margins from crew view)</li>
+            <li>✓ Priority onboarding: we import your Excel price list</li>
+          </ul>
+        </div>
+        <a
+          href="#early-access"
+          class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+        >
+          Request Team Pilot
+        </a>
+      </div>
+    </section>
+
+    <!-- Live Early Access Waitlist Form -->
+    <section id="early-access" class="surface-card mx-auto max-w-2xl p-6 sm:p-8">
+      <div class="mb-5 space-y-1.5">
+        <h2 class="text-xl font-bold text-[var(--text-primary)]">
+          Reserve Early Access (60 Days Free for Founding Contractors)
+        </h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          We&apos;re onboarding our first 20 US, UK, and European remodeling contractors and panel shops hands-on. Leave your email and tell us what slows your estimates down most.
+        </p>
+      </div>
+      <ProWaitlistForm client:load />
+    </section>
+  </div>
+</BaseLayout>

@@ -555,6 +555,13 @@
           <Upload class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
           Restore
         </button>
+        <a
+          href="/pro"
+          class="inline-flex items-center rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-brass)] hover:opacity-90"
+          title="Cloud sync, shared crew price books & white-label proposals"
+        >
+          Cloud Sync (Pro)
+        </a>
         <input
           bind:this={backupFileInput}
           type="file"
