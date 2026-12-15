@@ -1,0 +1,161 @@
+import type { MarketStandard, RoomProjectInput, UnitSystem } from "@kerfkit/core";
+
+export interface AiRoomParseResponse {
+  ok: true;
+  model: string;
+  parsed: Partial<RoomProjectInput>;
+  summary: string;
+}
+
+export interface AiExtractedPart {
+  label: string;
+  widthMm: number;
+  heightMm: number;
+  quantity: number;
+  edgeBanding: "none" | "two_long" | "all_four";
+  canRotate: boolean;
+}
+
+export interface AiCutListResponse {
+  ok: true;
+  model: string;
+  parts: AiExtractedPart[];
+  notes: string;
+}
+
+export interface AiSanitySuggestion {
+  title: string;
+  reason: string;
+  suggestedName: string;
+  quantity: number;
+  unitLabel: string;
+  estimatedUnitPrice: number;
+}
+
+export interface AiSanityCheckResponse {
+  ok: true;
+  model: string;
+  summary: string;
+  missingItems: AiSanitySuggestion[];
+}
+
+async function postAiJson<T>(url: string, payload: Record<string, unknown>, timeoutMs = 45000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+    }
+    return data as T;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("AI request timed out. Please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function parseRoomNotesWithAi(params: {
+  text: string;
+  marketStandard: MarketStandard;
+  unitSystem: UnitSystem;
+}): Promise<AiRoomParseResponse> {
+  return postAiJson<AiRoomParseResponse>("/api/ai/room-parse", params, 35000);
+}
+
+export async function transcribeAudioBlobWithAi(blob: Blob): Promise<{ ok: true; text: string; model: string }> {
+  const base64 = await blobToBase64(blob);
+  return postAiJson<{ ok: true; text: string; model: string }>(
+    "/api/ai/transcribe",
+    { audioBase64: base64, mimeType: blob.type || "audio/webm" },
+    45000,
+  );
+}
+
+export function extractCutListWithAi(params: {
+  text?: string;
+  imageDataUrl?: string;
+  marketStandard: MarketStandard;
+  unitSystem: UnitSystem;
+}): Promise<AiCutListResponse> {
+  return postAiJson<AiCutListResponse>("/api/ai/cut-list", params, 55000);
+}
+
+export function draftQuoteScopeWithAi(params: {
+  projectName: string;
+  clientName?: string;
+  marketStandard: MarketStandard;
+  currencySymbol: string;
+  validDays: number;
+  laborTotal: number;
+  grandTotal: number;
+  lines: Array<{ name: string; quantity: number; unitLabel: string; total: number }>;
+}): Promise<{ ok: true; scope: string; model: string }> {
+  return postAiJson<{ ok: true; scope: string; model: string }>("/api/ai/quote-scope", params, 35000);
+}
+
+export function runBomSanityCheckWithAi(params: {
+  projectName: string;
+  marketStandard: MarketStandard;
+  items: Array<{ name: string; quantity: number; unitLabel: string; sourceTool: string }>;
+}): Promise<AiSanityCheckResponse> {
+  return postAiJson<AiSanityCheckResponse>("/api/ai/sanity-check", params, 35000);
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) {
+        reject(new Error("Could not read audio recording."));
+        return;
+      }
+      resolve(result);
+    };
+    reader.onerror = () => reject(new Error("Failed to read audio recording."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Downscales and JPEG-compresses any phone photo or screenshot in the browser
+ * so Vision AI requests stay fast (~150-350 KB) even over jobsite cellular.
+ */
+export async function compressImageToDataUrl(file: File, maxDimension = 1400, quality = 0.82): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Unsupported image format. Please use JPG, PNG, or WebP."));
+      el.src = objectUrl;
+    });
+
+    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+    const targetW = Math.max(1, Math.round(img.width * scale));
+    const targetH = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas image processing unavailable.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    return canvas.toDataURL("image/jpeg", quality);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}

@@ -2,14 +2,20 @@
   import { onMount } from "svelte";
   import {
     Briefcase,
+    CheckCircle2,
     Download,
     FileDown,
     FileSpreadsheet,
     FolderPlus,
+    History,
+    Loader2,
     Plus,
+    Save,
+    ShieldCheck,
     ShoppingCart,
     Trash2,
     Upload,
+    Wand2,
   } from "@lucide/svelte";
   import {
     computeProjectQuote,
@@ -24,11 +30,18 @@
     getDb,
     getStoredActiveProjectId,
     importWorkspaceBackupJson,
+    savePriceBookEntry,
     setActiveProjectId,
     type StoredBomItem,
     type StoredProject,
+    type StoredQuoteRevision,
     type StoredQuoteSettings,
   } from "../../lib/db";
+  import {
+    draftQuoteScopeWithAi,
+    runBomSanityCheckWithAi,
+    type AiSanitySuggestion,
+  } from "../../lib/ai-client";
   import { downloadClientQuotePdf, downloadProjectBomPdf } from "../../lib/pdf-export";
 
   function defaultQuoteSettings(market: MarketStandard): StoredQuoteSettings {
@@ -58,6 +71,18 @@
 
   let quoteSettings = $state<StoredQuoteSettings>(defaultQuoteSettings("us"));
   let lastQuoteProjectId = $state<string>("");
+  let quoteRevisions = $state<StoredQuoteRevision[]>([]);
+  let priceBookCount = $state(0);
+
+  // AI Pre-Order Sanity Check & AI Scope Drafter state
+  let sanityLoading = $state(false);
+  let sanitySummary = $state<string | null>(null);
+  let sanitySuggestions = $state<AiSanitySuggestion[]>([]);
+  let sanityError = $state<string | null>(null);
+  let addedSuggestionNames = $state<Set<string>>(new Set());
+
+  let scopeDrafting = $state(false);
+  let scopeError = $state<string | null>(null);
 
   // Quick Custom Line Item inputs
   let customName = $state("");
@@ -127,6 +152,17 @@
 
     items = await db.bomItems.where("projectId").equals(activeProjectId).sortBy("createdAt");
     regionStore.setBomCount(items.length);
+
+    try {
+      const revs = await db.quoteRevisions
+        .where("projectId")
+        .equals(activeProjectId)
+        .sortBy("revNumber");
+      quoteRevisions = revs.reverse().slice(0, 8);
+      priceBookCount = await db.priceBook.where("marketStandard").equals(projectMarket).count();
+    } catch {
+      quoteRevisions = [];
+    }
   }
 
   async function persistQuoteSettings() {
@@ -201,7 +237,140 @@
     const db = getDb();
     if (!db) return;
     await db.bomItems.update(item.id, patch);
+    if (typeof patch.unitPrice === "number") {
+      await savePriceBookEntry({
+        marketStandard: projectMarket,
+        name: item.name,
+        unitPrice: patch.unitPrice,
+        unitLabel: item.purchaseUnitLabel,
+      });
+      backupStatus = `Saved "${item.name}" (${currencySymbol}${patch.unitPrice.toFixed(2)}) to Price Book`;
+      setTimeout(() => (backupStatus = null), 2400);
+    }
     await refreshAll();
+  }
+
+  async function handleRunSanityCheck() {
+    if (items.length === 0 || sanityLoading) return;
+    sanityLoading = true;
+    sanityError = null;
+    sanitySummary = null;
+    sanitySuggestions = [];
+    addedSuggestionNames = new Set();
+    try {
+      const res = await runBomSanityCheckWithAi({
+        projectName: activeProject?.name ?? "Remodel Project",
+        marketStandard: projectMarket,
+        items: items.map((i) => ({
+          name: i.name,
+          quantity: i.purchaseCount,
+          unitLabel: i.purchaseUnitLabel,
+          sourceTool: i.sourceTool,
+        })),
+      });
+      sanitySummary = res.summary;
+      sanitySuggestions = res.missingItems;
+    } catch (err) {
+      sanityError = err instanceof Error ? err.message : "Pre-order check failed.";
+    } finally {
+      sanityLoading = false;
+    }
+  }
+
+  async function addSanitySuggestionToBom(s: AiSanitySuggestion) {
+    const db = getDb();
+    if (!db || !activeProjectId) return;
+    const now = Date.now();
+    const row: StoredBomItem = {
+      id: `ai-check-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      projectId: activeProjectId,
+      sourceTool: "custom",
+      name: s.suggestedName,
+      category: "Jobsite Consumables",
+      purchaseCount: Math.max(1, s.quantity),
+      purchaseUnitLabel: s.unitLabel || "pcs",
+      packSizeLabel: "Added from Pre-Order Check",
+      exactLabel: `${Math.max(1, s.quantity)} ${s.unitLabel || "pcs"}`,
+      unitPrice: Math.max(0, s.estimatedUnitPrice),
+      marketStandard: projectMarket,
+      currencyCode,
+      priceUpdatedAt: now,
+      checked: false,
+      createdAt: now,
+    };
+    await db.bomItems.put(row);
+    await db.projects.update(activeProjectId, { updatedAt: now });
+    const nextAdded = new Set(addedSuggestionNames);
+    nextAdded.add(s.suggestedName);
+    addedSuggestionNames = nextAdded;
+    await refreshAll();
+  }
+
+  async function handleDraftQuoteScope() {
+    if (scopeDrafting) return;
+    scopeDrafting = true;
+    scopeError = null;
+    try {
+      const res = await draftQuoteScopeWithAi({
+        projectName: activeProject?.name ?? "Remodel Project",
+        clientName: quoteSettings.clientName || undefined,
+        marketStandard: projectMarket,
+        currencySymbol,
+        validDays: quoteSettings.validDays,
+        laborTotal: quote.laborTotal,
+        grandTotal: quote.grandTotal,
+        lines: quote.lines.map((l) => ({
+          name: l.name,
+          quantity: l.quantity,
+          unitLabel: l.unitLabel,
+          total: l.clientLineTotal,
+        })),
+      });
+      if (res.scope) {
+        quoteSettings.notes = res.scope;
+        await persistQuoteSettings();
+      }
+    } catch (err) {
+      scopeError = err instanceof Error ? err.message : "Could not draft scope.";
+    } finally {
+      scopeDrafting = false;
+    }
+  }
+
+  async function saveQuoteRevisionSnapshot() {
+    const db = getDb();
+    if (!db || !activeProjectId) return;
+    const nextRevNum = (quoteRevisions[0]?.revNumber ?? 0) + 1;
+    const rev: StoredQuoteRevision = {
+      id: `qrev-${Date.now()}`,
+      projectId: activeProjectId,
+      revNumber: nextRevNum,
+      quoteNumber: quoteSettings.quoteNumber.trim() || `Q-100${nextRevNum}`,
+      createdAt: Date.now(),
+      marketStandard: projectMarket,
+      currencyCode,
+      grandTotal: quote.grandTotal,
+      itemCount: quote.lines.length,
+      settings: { ...quoteSettings },
+      lines: quote.lines.map((l) => ({
+        name: l.name,
+        quantity: l.quantity,
+        unitLabel: l.unitLabel,
+        clientUnitPrice: l.clientUnitPrice,
+        clientLineTotal: l.clientLineTotal,
+      })),
+    };
+    await db.quoteRevisions.put(rev);
+    backupStatus = `Saved Quote Revision #${nextRevNum} (${currencySymbol}${rev.grandTotal.toFixed(2)})`;
+    setTimeout(() => (backupStatus = null), 2600);
+    await refreshAll();
+  }
+
+  async function restoreQuoteRevision(rev: StoredQuoteRevision) {
+    quoteSettings = { ...rev.settings };
+    await persistQuoteSettings();
+    backupStatus = `Loaded settings from Rev #${rev.revNumber} (${rev.quoteNumber})`;
+    setTimeout(() => (backupStatus = null), 2600);
   }
 
   async function removeItem(id: string) {
@@ -515,10 +684,31 @@
         </div>
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 px-4 py-3 text-xs">
-          <span class="font-medium text-[var(--text-secondary)]">
-            {checkedCount} of {items.length} items purchased
-          </span>
-          <div class="flex items-center gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="font-medium text-[var(--text-secondary)]">
+              {checkedCount} of {items.length} items purchased
+            </span>
+            {#if priceBookCount > 0}
+              <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
+                Price Book: {priceBookCount} saved
+              </span>
+            {/if}
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onclick={handleRunSanityCheck}
+              disabled={sanityLoading}
+              class="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-brass)] transition hover:opacity-90 disabled:opacity-50"
+            >
+              {#if sanityLoading}
+                <Loader2 class="h-3.5 w-3.5 animate-spin" />
+                Checking BOM…
+              {:else}
+                <ShieldCheck class="h-3.5 w-3.5" />
+                Check Missing Items
+              {/if}
+            </button>
             <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
               Supplier Cost: {currencySymbol}{totalCost.toFixed(2)}
             </span>
@@ -531,6 +721,69 @@
             </button>
           </div>
         </div>
+
+        {#if sanityError}
+          <div class="border-b border-[var(--border-structural)] bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+            {sanityError}
+          </div>
+        {/if}
+
+        {#if sanitySuggestions.length > 0 || sanitySummary}
+          <div class="space-y-2.5 border-b border-[var(--border-structural)] bg-[var(--accent-brass-soft)]/50 px-4 py-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-[var(--text-primary)]">
+                  Pre-Order Jobsite Check
+                </div>
+                {#if sanitySummary}
+                  <p class="text-xs text-[var(--text-secondary)]">{sanitySummary}</p>
+                {/if}
+              </div>
+              <button
+                type="button"
+                onclick={() => {
+                  sanitySummary = null;
+                  sanitySuggestions = [];
+                }}
+                class="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Dismiss
+              </button>
+            </div>
+            {#if sanitySuggestions.length > 0}
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {#each sanitySuggestions as s (s.suggestedName)}
+                  {@const alreadyAdded = addedSuggestionNames.has(s.suggestedName)}
+                  <div class="flex items-start justify-between gap-2.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-[var(--text-primary)]">{s.suggestedName}</div>
+                      <div class="text-[11px] text-[var(--text-secondary)]">{s.reason}</div>
+                      <div class="font-mono-num mt-1 text-[11px] text-[var(--text-secondary)]">
+                        {s.quantity} {s.unitLabel} · est. {currencySymbol}{s.estimatedUnitPrice.toFixed(2)}/{s.unitLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadyAdded}
+                      onclick={() => addSanitySuggestionToBom(s)}
+                      class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold {alreadyAdded
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90'}"
+                    >
+                      {#if alreadyAdded}
+                        <CheckCircle2 class="h-3 w-3" />
+                        Added
+                      {:else}
+                        <Plus class="h-3 w-3" />
+                        Add
+                      {/if}
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         <div class="divide-y divide-[var(--border-structural)]">
           {#each items as item (item.id)}
@@ -724,15 +977,37 @@
           </label>
         </div>
 
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-          Proposal Scope / Payment Notes
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="quote-scope-notes" class="text-xs font-medium text-[var(--text-secondary)]">
+              Proposal Scope, Exclusions &amp; Payment Terms
+            </label>
+            <button
+              type="button"
+              onclick={handleDraftQuoteScope}
+              disabled={scopeDrafting}
+              class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-50"
+            >
+              {#if scopeDrafting}
+                <Loader2 class="h-3 w-3 animate-spin" />
+                Drafting…
+              {:else}
+                <Wand2 class="h-3 w-3 text-[var(--accent-brass)]" />
+                Draft Scope &amp; Terms
+              {/if}
+            </button>
+          </div>
           <textarea
-            rows={2}
+            id="quote-scope-notes"
+            rows={4}
             bind:value={quoteSettings.notes}
             oninput={persistQuoteSettings}
-            class="field-input p-2.5 text-xs text-[var(--text-primary)]"
+            class="field-input w-full p-2.5 text-xs text-[var(--text-primary)]"
           ></textarea>
-        </label>
+          {#if scopeError}
+            <p class="text-[11px] text-red-700 dark:text-red-300">{scopeError}</p>
+          {/if}
+        </div>
       </section>
 
       <!-- Client-Facing Preview & Profit Margin -->
@@ -790,10 +1065,39 @@
 
           <!-- Client-Facing Preview Table -->
           <div class="mt-4 overflow-hidden rounded-lg border border-[var(--border-structural)]">
-            <div class="flex items-center justify-between border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/70 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/70 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]">
               <span>Client Proposal Preview (Supplier Markup Hidden)</span>
-              <span class="font-mono-num text-[var(--text-secondary)]">#{quoteSettings.quoteNumber}</span>
+              <div class="flex items-center gap-2">
+                <span class="font-mono-num text-[var(--text-secondary)]">#{quoteSettings.quoteNumber}</span>
+                <button
+                  type="button"
+                  onclick={saveQuoteRevisionSnapshot}
+                  disabled={items.length === 0 && quote.laborTotal === 0}
+                  class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-40"
+                >
+                  <Save class="h-3 w-3 text-[var(--accent-brass)]" />
+                  Save Rev #{(quoteRevisions[0]?.revNumber ?? 0) + 1}
+                </button>
+              </div>
             </div>
+            {#if quoteRevisions.length > 0}
+              <div class="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/35 px-3.5 py-2 text-[11px]">
+                <span class="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
+                  <History class="h-3 w-3" />
+                  Saved Revisions:
+                </span>
+                {#each quoteRevisions as rev (rev.id)}
+                  <button
+                    type="button"
+                    onclick={() => restoreQuoteRevision(rev)}
+                    class="font-mono-num rounded-md border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+                    title={`Saved ${new Date(rev.createdAt).toLocaleDateString()} — ${rev.itemCount} lines`}
+                  >
+                    Rev #{rev.revNumber} · {currencySymbol}{rev.grandTotal.toFixed(0)}
+                  </button>
+                {/each}
+              </div>
+            {/if}
             <div class="divide-y divide-[var(--border-structural)] text-xs">
               {#each quote.lines as line (line.id)}
                 <div class="flex items-center justify-between gap-3 px-3.5 py-2">

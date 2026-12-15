@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import {
     AlertTriangle,
+    Camera,
     Check,
     ClipboardPaste,
     Code2,
@@ -11,12 +12,15 @@
     FileSpreadsheet,
     FolderPlus,
     History,
+    Loader2,
     Plus,
     RotateCcw,
     RotateCw,
     Save,
     Share2,
     Trash2,
+    Wand2,
+    X,
   } from "@lucide/svelte";
   import {
     calculatePanelCutLayout,
@@ -41,6 +45,11 @@
   import { downloadPanelCutPdf, downloadWorkshopClientQuotePdf } from "../../lib/pdf-export";
   import { runPanelCutAsync } from "../../lib/cut-runner";
   import { getRetailerLinks } from "../../lib/retailers";
+  import {
+    compressImageToDataUrl,
+    extractCutListWithAi,
+    type AiExtractedPart,
+  } from "../../lib/ai-client";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
@@ -84,6 +93,75 @@
   let hoveredPanel = $state<{ label: string; dims: string } | null>(null);
   let pasteOpen = $state(false);
   let pasteText = $state("");
+  let aiScanOpen = $state(false);
+  let aiScanText = $state("");
+  let aiScanImagePreview = $state<string | null>(null);
+  let aiScanLoading = $state(false);
+  let aiScanError = $state<string | null>(null);
+  let aiScanNotes = $state<string | null>(null);
+  let aiExtractedParts = $state<AiExtractedPart[]>([]);
+
+  async function handleAiPhotoSelected(ev: Event) {
+    const inputEl = ev.currentTarget as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    if (!file) return;
+    aiScanError = null;
+    try {
+      aiScanImagePreview = await compressImageToDataUrl(file, 1400, 0.82);
+    } catch (err) {
+      aiScanError = err instanceof Error ? err.message : "Could not read photo.";
+    } finally {
+      inputEl.value = "";
+    }
+  }
+
+  async function runAiCutListExtract() {
+    if (aiScanLoading) return;
+    if (!aiScanImagePreview && !aiScanText.trim()) return;
+    aiScanLoading = true;
+    aiScanError = null;
+    aiScanNotes = null;
+    aiExtractedParts = [];
+    try {
+      const res = await extractCutListWithAi({
+        text: aiScanText.trim() || undefined,
+        imageDataUrl: aiScanImagePreview || undefined,
+        marketStandard: market,
+        unitSystem,
+      });
+      aiExtractedParts = res.parts;
+      aiScanNotes = res.notes;
+      trackFunnelEvent("sample_loaded", {
+        tool: aiScanImagePreview ? "sheet-cut-ai-vision" : "sheet-cut-ai-text",
+        market,
+      });
+    } catch (err) {
+      aiScanError = err instanceof Error ? err.message : "Extraction failed.";
+    } finally {
+      aiScanLoading = false;
+    }
+  }
+
+  function applyAiExtractedParts(mode: "append" | "replace") {
+    if (aiExtractedParts.length === 0) return;
+    const now = Date.now();
+    const mapped: SheetPartRow[] = aiExtractedParts.map((p, idx) => ({
+      id: `ai-${now}-${idx}`,
+      label: p.label,
+      widthMm: p.widthMm,
+      heightMm: p.heightMm,
+      quantity: p.quantity,
+      canRotate: p.canRotate,
+      edgeBanding: p.edgeBanding,
+    }));
+    parts = mode === "replace" ? mapped : [...parts, ...mapped];
+    checkedPieceIds = new Set();
+    aiExtractedParts = [];
+    aiScanImagePreview = null;
+    aiScanText = "";
+    aiScanNotes = null;
+    aiScanOpen = false;
+  }
   let edgeBandingRatePerM = $state(2.5);
   let workshopSetupFee = $state(15);
   let workshopMinOrder = $state(0);
@@ -643,15 +721,30 @@
         <span class="text-xs font-medium text-[var(--text-secondary)]">
           Required Panels ({parts.length} types, {result.totalPieces} placed)
         </span>
-        <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onclick={() => (pasteOpen = !pasteOpen)}
+            onclick={() => {
+              aiScanOpen = !aiScanOpen;
+              if (aiScanOpen) pasteOpen = false;
+            }}
+            aria-expanded={aiScanOpen}
+            class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+          >
+            <Camera class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+            Photo / Notes
+          </button>
+          <button
+            type="button"
+            onclick={() => {
+              pasteOpen = !pasteOpen;
+              if (pasteOpen) aiScanOpen = false;
+            }}
             aria-expanded={pasteOpen}
             class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
           >
             <ClipboardPaste class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            Paste Excel/CSV
+            Paste CSV
           </button>
           <button
             type="button"
@@ -663,6 +756,128 @@
           </button>
         </div>
       </div>
+
+      {#if aiScanOpen}
+        <div class="space-y-3 rounded-xl border border-[var(--accent-brass)]/50 bg-[var(--bg-subtle)]/80 p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="block text-xs font-semibold text-[var(--text-primary)]">
+                Scan Sketch Photo or Messy Client Notes
+              </span>
+              <span class="text-[11px] text-[var(--text-secondary)]">
+                Upload a photo of a handwritten cut list or paste an email — verify every dimension before nesting.
+              </span>
+            </div>
+            <button
+              type="button"
+              onclick={() => (aiScanOpen = false)}
+              aria-label="Close photo and notes scanner"
+              class="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--field)] hover:text-[var(--text-primary)]"
+            >
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--field)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]">
+              <Camera class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+              {aiScanImagePreview ? "Change photo" : "Upload / take photo"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onchange={handleAiPhotoSelected}
+                class="sr-only"
+              />
+            </label>
+            {#if aiScanImagePreview}
+              <button
+                type="button"
+                onclick={() => (aiScanImagePreview = null)}
+                class="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Remove photo
+              </button>
+            {/if}
+          </div>
+
+          {#if aiScanImagePreview}
+            <img
+              src={aiScanImagePreview}
+              alt="Uploaded cut list sketch preview"
+              class="max-h-36 rounded-lg border border-[var(--border-structural)] object-contain bg-[var(--bg-surface)]"
+            />
+          {/if}
+
+          <textarea
+            rows={2}
+            bind:value={aiScanText}
+            placeholder={unitSystem === "metric"
+              ? "Optional notes or paste email: e.g. 2 sides 580x720mm, 3 shelves 864x580mm (2 long edges banded)"
+              : "Optional notes or paste email: e.g. 2 cabinet sides 23-1/2 x 30 in, 3 shelves 34 x 11-1/4 in"}
+            class="field-input w-full resize-none px-2.5 py-2 text-xs text-[var(--text-primary)]"
+          ></textarea>
+
+          <button
+            type="button"
+            onclick={runAiCutListExtract}
+            disabled={aiScanLoading || (!aiScanImagePreview && !aiScanText.trim())}
+            class="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-45"
+          >
+            {#if aiScanLoading}
+              <Loader2 class="h-3.5 w-3.5 animate-spin" />
+              {aiScanImagePreview ? "Reading photo with Vision AI…" : "Extracting cut list…"}
+            {:else}
+              <Wand2 class="h-3.5 w-3.5" />
+              Extract Panels to Preview
+            {/if}
+          </button>
+
+          {#if aiScanError}
+            <p class="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-700 dark:text-red-300">
+              {aiScanError}
+            </p>
+          {/if}
+
+          {#if aiScanNotes}
+            <p class="text-[11px] text-[var(--text-secondary)]">{aiScanNotes}</p>
+          {/if}
+
+          {#if aiExtractedParts.length > 0}
+            <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-[var(--text-primary)]">
+                <span>Extracted Preview ({aiExtractedParts.length} lines)</span>
+                <span class="text-[var(--text-secondary)]">Check before applying</span>
+              </div>
+              <div class="max-h-40 space-y-1 overflow-y-auto pr-1 text-xs">
+                {#each aiExtractedParts as ep, i}
+                  <div class="flex items-center justify-between gap-2 rounded bg-[var(--bg-subtle)] px-2 py-1">
+                    <span class="truncate font-medium text-[var(--text-primary)]">{ep.label}</span>
+                    <span class="font-mono-num shrink-0 text-[11px] text-[var(--text-secondary)]">
+                      {formatMm(ep.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(ep.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · qty {ep.quantity}
+                    </span>
+                  </div>
+                {/each}
+              </div>
+              <div class="flex items-center justify-end gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onclick={() => applyAiExtractedParts("append")}
+                  class="rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+                >
+                  Append Panels
+                </button>
+                <button
+                  type="button"
+                  onclick={() => applyAiExtractedParts("replace")}
+                  class="rounded-full bg-[var(--accent-blueprint)] px-3 py-1 text-xs font-semibold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
+                >
+                  Replace List
+                </button>
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       {#if pasteOpen}
         <div class="space-y-2 rounded-lg border border-[var(--accent-blueprint)] bg-[var(--bg-subtle)]/70 p-3">

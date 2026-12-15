@@ -34,22 +34,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Main pages on <span class="font-mono-num">{SITE_CONFIG.domain}</span> use privacy-first Cloudflare Web Analytics, which measures aggregate page visits without cookies, localStorage tracking, or cross-site fingerprinting. Embedded calculator widgets (<span class="font-mono-num">/embed/*</span>) do not load any analytics beacon. When you have not selected a region, a lightweight Edge endpoint (<span class="font-mono-num">/api/region</span>) reads only the Cloudflare connection country header to suggest US, UK, or EU measurement defaults; your IP address is not stored by {SITE_CONFIG.name}.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. Shared Links &amp; Portable Backups</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. Optional AI Assist (Notes, Voice, Sketch Photos &amp; Scope Drafting)</h2>
+      <p>
+        Core calculators work 100% offline in your browser without sending project data anywhere. Only when you explicitly click an AI action (such as &ldquo;Fill Room &amp; Trades&rdquo;, &ldquo;Dictate&rdquo;, &ldquo;Extract Panels to Preview&rdquo;, &ldquo;Check Missing Items&rdquo;, or &ldquo;Draft Scope &amp; Terms&rdquo;), the text, compressed image, or audio snippet you submit is transmitted transiently to our Cloudflare Worker (<span class="font-mono-num">/api/ai/*</span>) and processed via Cloudflare Workers AI to return structured fields to your browser. {SITE_CONFIG.name} does not store your prompts, voice recordings, or uploaded photos in any database, and does not use them to train models. Avoid including sensitive personal data (such as payment card numbers or private client addresses) in AI notes or photos.
+      </p>
+
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">5. Shared Links &amp; Portable Backups</h2>
       <p>
         When you click &ldquo;Share Link&rdquo;, your calculation inputs are compressed directly into the URL query parameter (<span class="font-mono-num">?s=...</span>) inside your browser — nothing is saved on a server. Portable <span class="font-mono-num">.rookberry.json</span> backup files are generated and read strictly on your device.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">5. Your Rights (GDPR, UK GDPR &amp; CCPA)</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">6. Your Rights (GDPR, UK GDPR &amp; CCPA)</h2>
       <p>
-        Because your project data never leaves your browser, you have full, immediate control over it: export all saved projects at any time from <span class="font-mono-num">/projects</span> using &ldquo;Backup&rdquo;, or erase all locally stored data at any time by clearing site storage in your browser settings. We do not sell or share personal information.
+        Because your saved project data lives inside your browser, you have full, immediate control over it: export all saved projects, price book entries, and quote revisions at any time from <span class="font-mono-num">/projects</span> using &ldquo;Backup&rdquo;, or erase all locally stored data at any time by clearing site storage in your browser settings. We do not sell or share personal information.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">6. External Retailer Links</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">7. External Retailer Links</h2>
       <p>
         Outbound links to building supply retailers (such as Home Depot, Lowe&apos;s, Screwfix, B&amp;Q, Hornbach, OBI, or Leroy Merlin) are provided for convenience. Once you leave <span class="font-mono-num">{SITE_CONFIG.domain}</span>, the destination store&apos;s privacy policy applies.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">7. Contact</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">8. Contact</h2>
       <p>
         Privacy requests or inquiries regarding {SITE_CONFIG.name} can be sent to{" "}
         <a href={`mailto:${SITE_CONFIG.supportEmail}`} class="font-semibold text-[var(--accent-blueprint)] hover:underline">

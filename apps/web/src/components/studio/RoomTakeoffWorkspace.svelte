@@ -8,7 +8,12 @@
     ExternalLink,
     FileDown,
     FolderPlus,
+    Loader2,
+    Mic,
+    RotateCcw,
     Share2,
+    Square,
+    Wand2,
   } from "@lucide/svelte";
   import {
     computeRoomProject,
@@ -31,6 +36,7 @@
   import { addItemsToActiveProject, getDb, setActiveProjectId } from "../../lib/db";
   import { downloadRoomProjectPdf } from "../../lib/pdf-export";
   import { trackFunnelEvent } from "../../lib/analytics";
+  import { parseRoomNotesWithAi, transcribeAudioBlobWithAi } from "../../lib/ai-client";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
@@ -41,6 +47,134 @@
   let creatingQuote = $state(false);
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
+
+  // Jobsite Notes & Voice AI Intake
+  let notesInput = $state("");
+  let aiParsing = $state(false);
+  let aiStatus = $state<string | null>(null);
+  let aiError = $state<string | null>(null);
+  let previousInputSnapshot = $state<RoomProjectInput | null>(null);
+  let isRecording = $state(false);
+  let isTranscribing = $state(false);
+  let recordingSeconds = $state(0);
+  let mediaRecorder: MediaRecorder | null = null;
+  let recordingTimer: ReturnType<typeof setInterval> | null = null;
+  let audioChunks: Blob[] = [];
+
+  async function applyAiNotes(textToParse?: string) {
+    const clean = (textToParse ?? notesInput).trim();
+    if (!clean || aiParsing) return;
+    aiParsing = true;
+    aiError = null;
+    aiStatus = null;
+    try {
+      const res = await parseRoomNotesWithAi({
+        text: clean,
+        marketStandard: market,
+        unitSystem,
+      });
+      previousInputSnapshot = {
+        ...input,
+        trades: { ...input.trades },
+      };
+      input = {
+        ...input,
+        ...res.parsed,
+        trades: {
+          ...input.trades,
+          ...(res.parsed.trades ?? {}),
+        },
+        marketStandard: market,
+        unitSystem,
+      };
+      aiStatus = res.summary;
+      trackFunnelEvent("quote_valid", { tool: "room-takeoff-ai-parse", market });
+    } catch (err) {
+      aiError = err instanceof Error ? err.message : "Could not parse notes.";
+    } finally {
+      aiParsing = false;
+    }
+  }
+
+  function undoAiFill() {
+    if (!previousInputSnapshot) return;
+    input = previousInputSnapshot;
+    previousInputSnapshot = null;
+    aiStatus = null;
+  }
+
+  async function toggleVoiceRecording() {
+    if (isRecording) {
+      stopVoiceRecording();
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      aiError = "Microphone access is not available in this browser.";
+      return;
+    }
+    aiError = null;
+    aiStatus = null;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorder = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunks.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recordingTimer) {
+          clearInterval(recordingTimer);
+          recordingTimer = null;
+        }
+        isRecording = false;
+        const blob = new Blob(audioChunks, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size < 400) {
+          aiError = "Recording was too short. Speak for 2–15 seconds.";
+          return;
+        }
+        isTranscribing = true;
+        try {
+          const tRes = await transcribeAudioBlobWithAi(blob);
+          if (!tRes.text.trim()) {
+            aiError = "No speech detected in recording. Please try again.";
+            return;
+          }
+          notesInput = tRes.text.trim();
+          await applyAiNotes(notesInput);
+        } catch (err) {
+          aiError = err instanceof Error ? err.message : "Voice transcription failed.";
+        } finally {
+          isTranscribing = false;
+        }
+      };
+
+      recorder.start();
+      isRecording = true;
+      recordingSeconds = 0;
+      recordingTimer = setInterval(() => {
+        recordingSeconds += 1;
+        if (recordingSeconds >= 30) {
+          stopVoiceRecording();
+        }
+      }, 1000);
+    } catch {
+      aiError = "Microphone permission denied. You can still type or paste notes above.";
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+    }
+  }
 
   const market = $derived(regionStore.marketStandard);
   const unitSystem = $derived(regionStore.unitSystem);
@@ -334,6 +468,83 @@
       <p class="text-xs text-[var(--text-secondary)]">
         Every dimension and opening feeds Drywall, Paint, Tile, and Baseboard simultaneously — no re-entering room sizes.
       </p>
+    </div>
+
+    <!-- Jobsite Notes & Voice Intake (AI -> Deterministic SI Core) -->
+    <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/70 p-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-[var(--text-primary)]">
+          Quick Fill from Notes or Voice
+        </span>
+        <span class="font-mono-num text-[11px] text-[var(--text-secondary)]">
+          Verified by SI engine
+        </span>
+      </div>
+      <textarea
+        bind:value={notesInput}
+        rows={2}
+        placeholder={unitSystem === "metric"
+          ? "e.g. Bathroom 3.4 × 2.6 m, ceiling 2.5 m, 1 door, 1 window — tile, 2 coats paint, baseboard"
+          : "e.g. Primary bath 11×9 ft, 8 ft ceiling, 1 door, 1 window — drywall, 2 coats paint, brick tile, trim"}
+        class="field-input w-full resize-none px-2.5 py-2 text-xs text-[var(--text-primary)]"
+      ></textarea>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick={toggleVoiceRecording}
+          disabled={isTranscribing || aiParsing}
+          class="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition {isRecording
+            ? 'border-red-500/60 bg-red-500/15 text-red-600 dark:text-red-400'
+            : 'border-[var(--border-structural)] bg-[var(--field)] text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]'}"
+        >
+          {#if isRecording}
+            <Square class="h-3.5 w-3.5 fill-current" />
+            Stop ({recordingSeconds}s)
+          {:else if isTranscribing}
+            <Loader2 class="h-3.5 w-3.5 animate-spin" />
+            Transcribing…
+          {:else}
+            <Mic class="h-3.5 w-3.5" />
+            Dictate
+          {/if}
+        </button>
+
+        <button
+          type="button"
+          onclick={() => applyAiNotes()}
+          disabled={aiParsing || isTranscribing || !notesInput.trim()}
+          class="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-45"
+        >
+          {#if aiParsing}
+            <Loader2 class="h-3.5 w-3.5 animate-spin" />
+            Extracting dimensions…
+          {:else}
+            <Wand2 class="h-3.5 w-3.5" />
+            Fill Room &amp; Trades
+          {/if}
+        </button>
+      </div>
+
+      {#if aiStatus}
+        <div class="flex items-start justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+          <span>{aiStatus} Verify dimensions below.</span>
+          {#if previousInputSnapshot}
+            <button
+              type="button"
+              onclick={undoAiFill}
+              class="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent-brass)] hover:underline"
+            >
+              <RotateCcw class="h-3 w-3" />
+              Undo
+            </button>
+          {/if}
+        </div>
+      {/if}
+      {#if aiError}
+        <p class="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-700 dark:text-red-300">
+          {aiError}
+        </p>
+      {/if}
     </div>
 
     <!-- Room Presets -->

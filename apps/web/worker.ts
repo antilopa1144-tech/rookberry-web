@@ -39,6 +39,38 @@ const EU_OTHER_COUNTRIES = new Set([
   "LU",
 ]);
 
+const TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast" as const;
+const VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct" as const;
+const AUDIO_MODEL = "@cf/openai/whisper-large-v3-turbo" as const;
+
+const MAX_TEXT_BODY_BYTES = 48 * 1024;
+const MAX_MEDIA_BODY_BYTES = 4 * 1024 * 1024;
+
+// Lightweight per-isolate sliding-window rate limiter (defense-in-depth alongside AI Gateway)
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX_REQUESTS = 24;
+const ipHits = new Map<string, number[]>();
+
+function checkRateLimit(request: Request): { allowed: boolean; retryAfterSec: number } {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  const now = Date.now();
+  const prev = (ipHits.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (prev.length >= RATE_MAX_REQUESTS) {
+    const oldest = prev[0] ?? now;
+    const retryAfterSec = Math.max(5, Math.ceil((RATE_WINDOW_MS - (now - oldest)) / 1000));
+    ipHits.set(ip, prev);
+    return { allowed: false, retryAfterSec };
+  }
+  prev.push(now);
+  ipHits.set(ip, prev);
+  if (ipHits.size > 500) {
+    // Bound map size in long-lived isolates
+    const firstKey = ipHits.keys().next().value;
+    if (firstKey) ipHits.delete(firstKey);
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 export function mapCountryToRegion(countryCode?: string): RegionMapping {
   const code = (countryCode ?? "").trim().toUpperCase();
   if (US_COUNTRIES.has(code)) {
@@ -80,12 +112,6 @@ function jsonResponse(
   });
 }
 
-const MAX_AI_BODY_BYTES = 32 * 1024;
-
-/**
- * Stream request body up to maxBytes to prevent unbounded memory buffering.
- * Returns null if the payload exceeds maxBytes.
- */
 async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
   if (!request.body) return "";
   const reader = request.body.getReader();
@@ -111,6 +137,293 @@ async function readBoundedText(request: Request, maxBytes: number): Promise<stri
   }
 }
 
+async function verifyTurnstileIfConfigured(
+  request: Request,
+  env: AppEnv,
+  token: unknown,
+): Promise<Response | null> {
+  if (!env.TURNSTILE_SECRET_KEY) return null;
+  const cleanToken = typeof token === "string" ? token.trim() : "";
+  if (!cleanToken) {
+    console.log(JSON.stringify({ event: "ai_missing_turnstile" }));
+    return jsonResponse({ ok: false, error: "Missing Turnstile verification token." }, 403);
+  }
+  const form = new URLSearchParams();
+  form.set("secret", env.TURNSTILE_SECRET_KEY);
+  form.set("response", cleanToken);
+  const remoteIp = request.headers.get("CF-Connecting-IP");
+  if (remoteIp) form.set("remoteip", remoteIp);
+
+  const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: form,
+  });
+  const verifyData = (await verifyRes.json()) as { success?: boolean };
+  if (!verifyRes.ok || !verifyData.success) {
+    console.log(JSON.stringify({ event: "ai_turnstile_failed", status: verifyRes.status }));
+    return jsonResponse({ ok: false, error: "Turnstile verification failed." }, 403);
+  }
+  return null;
+}
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function clampOptionalNum(val: unknown, min: number, max: number): number | undefined {
+  if (val === null || val === undefined || val === "") return undefined;
+  const n = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.round(Math.min(max, Math.max(min, n)));
+}
+
+function extractResponsePayload(raw: unknown): unknown {
+  if (raw && typeof raw === "object" && "response" in raw) {
+    return (raw as { response: unknown }).response;
+  }
+  return raw;
+}
+
+function extractJsonObject(raw: unknown): Record<string, unknown> | null {
+  const inner = extractResponsePayload(raw);
+  if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+    return inner as Record<string, unknown>;
+  }
+  if (typeof inner !== "string") return null;
+  const trimmed = inner
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      try {
+        const parsed = JSON.parse(trimmed.slice(start, end + 1));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function extractTextString(raw: unknown): string {
+  const inner = extractResponsePayload(raw);
+  if (typeof inner === "string") return inner.trim();
+  if (inner && typeof inner === "object" && "text" in inner && typeof (inner as { text?: unknown }).text === "string") {
+    return ((inner as { text: string }).text).trim();
+  }
+  return "";
+}
+
+async function runTextModel(
+  env: AppEnv,
+  messages: Array<{ role: "system" | "user"; content: string }>,
+  jsonSchema?: Record<string, unknown>,
+  maxTokens = 900,
+): Promise<unknown> {
+  const input = {
+    messages,
+    temperature: 0.1,
+    max_tokens: maxTokens,
+    ...(jsonSchema
+      ? {
+          response_format: {
+            type: "json_schema" as const,
+            json_schema: jsonSchema,
+          },
+        }
+      : {}),
+  };
+
+  if (env.AI_GATEWAY_ID) {
+    try {
+      return await env.AI.run(TEXT_MODEL, input, {
+        gateway: { id: env.AI_GATEWAY_ID, skipCache: false, cacheTtl: 1800 },
+      });
+    } catch (err) {
+      console.log(
+        JSON.stringify({
+          event: "ai_gateway_fallback_direct",
+          model: TEXT_MODEL,
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  }
+  return env.AI.run(TEXT_MODEL, input);
+}
+
+async function runVisionModel(
+  env: AppEnv,
+  systemPrompt: string,
+  userPrompt: string,
+  imageDataUrl: string,
+  jsonSchema: Record<string, unknown>,
+): Promise<unknown> {
+  const input = {
+    messages: [
+      { role: "system", content: systemPrompt },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: userPrompt },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      },
+    ],
+    temperature: 0.1,
+    max_tokens: 1200,
+    response_format: {
+      type: "json_schema" as const,
+      json_schema: jsonSchema,
+    },
+  };
+
+  if (env.AI_GATEWAY_ID) {
+    try {
+      return await env.AI.run(VISION_MODEL, input, {
+        gateway: { id: env.AI_GATEWAY_ID, skipCache: true },
+      });
+    } catch (err) {
+      console.log(
+        JSON.stringify({
+          event: "ai_gateway_fallback_direct",
+          model: VISION_MODEL,
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  }
+  return env.AI.run(VISION_MODEL, input);
+}
+
+async function parseJsonRequest(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: Response }> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return {
+      ok: false,
+      response: jsonResponse(
+        { ok: false, error: `Payload exceeds ${Math.round(maxBytes / 1024)} KB limit.` },
+        413,
+      ),
+    };
+  }
+  const rawBody = await readBoundedText(request, maxBytes);
+  if (rawBody === null) {
+    return {
+      ok: false,
+      response: jsonResponse(
+        { ok: false, error: `Payload exceeds ${Math.round(maxBytes / 1024)} KB limit.` },
+        413,
+      ),
+    };
+  }
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, response: jsonResponse({ ok: false, error: "Expected JSON object." }, 400) };
+    }
+    return { ok: true, data: parsed as Record<string, unknown> };
+  } catch {
+    return { ok: false, response: jsonResponse({ ok: false, error: "Invalid JSON body." }, 400) };
+  }
+}
+
+const ROOM_PARSE_SCHEMA = {
+  type: "object",
+  properties: {
+    roomName: { type: "string" },
+    roomShape: { type: "string", enum: ["rect", "l-shape"] },
+    roomLengthMm: { type: "number" },
+    roomWidthMm: { type: "number" },
+    cutoutLengthMm: { type: "number" },
+    cutoutWidthMm: { type: "number" },
+    ceilingHeightMm: { type: "number" },
+    doorCount: { type: "integer" },
+    windowCount: { type: "integer" },
+    trades: {
+      type: "object",
+      properties: {
+        drywall: { type: "boolean" },
+        paint: { type: "boolean" },
+        tile: { type: "boolean" },
+        baseboard: { type: "boolean" },
+      },
+      required: ["drywall", "paint", "tile", "baseboard"],
+    },
+    drywallIncludeCeiling: { type: "boolean" },
+    paintCoats: { type: "integer", enum: [1, 2, 3] },
+    paintIncludeCeiling: { type: "boolean" },
+    paintIncludePrimer: { type: "boolean" },
+    tilePattern: { type: "string", enum: ["grid", "brick", "diagonal", "herringbone"] },
+    baseboardIncludeCasing: { type: "boolean" },
+    summary: { type: "string" },
+  },
+  required: ["roomName", "roomShape", "roomLengthMm", "roomWidthMm", "ceilingHeightMm", "trades", "summary"],
+};
+
+const CUT_LIST_SCHEMA = {
+  type: "object",
+  properties: {
+    parts: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string" },
+          widthMm: { type: "number" },
+          heightMm: { type: "number" },
+          quantity: { type: "integer" },
+          edgeBanding: { type: "string", enum: ["none", "two_long", "all_four"] },
+          canRotate: { type: "boolean" },
+        },
+        required: ["label", "widthMm", "heightMm", "quantity"],
+      },
+    },
+    notes: { type: "string" },
+  },
+  required: ["parts", "notes"],
+};
+
+const SANITY_CHECK_SCHEMA = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    missingItems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          reason: { type: "string" },
+          suggestedName: { type: "string" },
+          quantity: { type: "integer" },
+          unitLabel: { type: "string" },
+          estimatedUnitPrice: { type: "number" },
+        },
+        required: ["title", "reason", "suggestedName", "quantity", "unitLabel", "estimatedUnitPrice"],
+      },
+    },
+  },
+  required: ["summary", "missingItems"],
+};
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
@@ -124,8 +437,14 @@ export default {
         country: cf?.country ?? null,
         colo: cf?.colo ?? null,
         aiGatewayId: env.AI_GATEWAY_ID ?? null,
+        workersAiEnabled: Boolean(env.AI),
+        aiModels: {
+          text: TEXT_MODEL,
+          vision: VISION_MODEL,
+          audio: AUDIO_MODEL,
+        },
         turnstileSiteKeyConfigured: Boolean(env.TURNSTILE_SITE_KEY),
-        aiConfigured: Boolean(env.AI_GATEWAY_URL && env.AI_API_KEY),
+        aiConfigured: Boolean(env.AI || (env.AI_GATEWAY_URL && env.AI_API_KEY)),
         turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
         timestamp: new Date().toISOString(),
       });
@@ -147,88 +466,487 @@ export default {
       });
     }
 
-    if (url.pathname === "/api/ai-takeoff") {
+    // Shared guard for all /api/ai/* and /api/ai-takeoff routes
+    if (url.pathname.startsWith("/api/ai/") || url.pathname === "/api/ai-takeoff") {
       if (request.method === "OPTIONS") {
-        return new Response(null, {
-          status: 204,
-          headers: { Allow: "POST, OPTIONS" },
-        });
+        return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
       }
-
       if (request.method !== "POST") {
         return jsonResponse({ ok: false, error: "Method not allowed" }, 405, {
           Allow: "POST, OPTIONS",
         });
       }
-
-      const declaredLength = Number(request.headers.get("content-length") ?? "0");
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_AI_BODY_BYTES) {
-        console.log(JSON.stringify({ event: "ai_takeoff_payload_rejected", declaredLength }));
-        return jsonResponse({ ok: false, error: "Payload exceeds 32 KB limit." }, 413);
-      }
-
-      const rawBody = await readBoundedText(request, MAX_AI_BODY_BYTES);
-      if (rawBody === null) {
-        console.log(JSON.stringify({ event: "ai_takeoff_stream_limit_exceeded" }));
-        return jsonResponse({ ok: false, error: "Payload exceeds 32 KB limit." }, 413);
-      }
-
-      let payload: { prompt?: unknown; region?: unknown; turnstileToken?: unknown };
-      try {
-        payload = JSON.parse(rawBody) as {
-          prompt?: unknown;
-          region?: unknown;
-          turnstileToken?: unknown;
-        };
-      } catch {
-        console.log(JSON.stringify({ event: "ai_takeoff_invalid_json" }));
-        return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
-      }
-
-      const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
-      if (!prompt) {
-        console.log(JSON.stringify({ event: "ai_takeoff_empty_prompt" }));
-        return jsonResponse({ ok: false, error: "Missing non-empty prompt." }, 400);
-      }
-
-      if (!env.AI_GATEWAY_URL || !env.AI_API_KEY) {
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        console.log(JSON.stringify({ event: "ai_rate_limited", path: url.pathname }));
         return jsonResponse(
-          {
-            ok: false,
-            configured: false,
-            error: "AI Takeoff LLM refinement is currently in preview on this deployment.",
-          },
+          { ok: false, error: "Too many AI requests. Please wait a moment and try again." },
+          429,
+          { "Retry-After": String(rate.retryAfterSec) },
+        );
+      }
+      if (!env.AI && !(env.AI_GATEWAY_URL && env.AI_API_KEY)) {
+        return jsonResponse(
+          { ok: false, configured: false, error: "AI engine is not bound on this deployment." },
           503,
         );
       }
+    }
 
-      if (env.TURNSTILE_SECRET_KEY) {
-        const token = typeof payload.turnstileToken === "string" ? payload.turnstileToken.trim() : "";
-        if (!token) {
-          console.log(JSON.stringify({ event: "ai_takeoff_missing_turnstile" }));
-          return jsonResponse({ ok: false, error: "Missing Turnstile verification token." }, 403);
+    // 1. POST /api/ai/room-parse — Messy notes / voice transcript -> Structured SI RoomProjectInput
+    if (url.pathname === "/api/ai/room-parse") {
+      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
+      if (!text || text.length < 4) {
+        return jsonResponse({ ok: false, error: "Please enter a brief room description." }, 400);
+      }
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+      const unitSystem = typeof body.data.unitSystem === "string" ? body.data.unitSystem : "imperial_frac";
+
+      const systemPrompt = [
+        "You are a construction estimating input parser for Rookberry.",
+        "Convert messy contractor notes, WhatsApp messages, or voice transcripts (in ANY language: English, German, Spanish, Polish, Russian, etc.) into strict SI millimeters for a room remodel takeoff.",
+        "Conversion facts: 1 ft = 304.8 mm, 1 inch = 25.4 mm, 1 m = 1000 mm, 1 cm = 10 mm.",
+        `Default marketStandard=${market}, default unitSystem=${unitSystem}.`,
+        "If the user mentions feet/inches (e.g. 12x10, 11'6\" x 9'4\", 8 ft ceiling) convert accurately to mm.",
+        "If ceiling height is omitted, use 2438 mm for US or 2500 mm for UK/EU.",
+        "Enable only the trades mentioned by the user; if NO specific trades are mentioned, enable all four (drywall, paint, tile, baseboard).",
+        "Return valid JSON matching the schema. Keep roomName short and in English (e.g., 'Primary Bathroom', 'Living Room'). Keep summary to one concise sentence explaining what you extracted.",
+      ].join(" ");
+
+      try {
+        const raw = await runTextModel(
+          env,
+          [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: text.slice(0, 2000) },
+          ],
+          ROOM_PARSE_SCHEMA,
+          650,
+        );
+        const parsed = extractJsonObject(raw);
+        if (!parsed) {
+          console.error(JSON.stringify({ event: "ai_room_parse_invalid_output" }));
+          return jsonResponse({ ok: false, error: "Could not parse room dimensions from notes." }, 502);
         }
 
-        const form = new URLSearchParams();
-        form.set("secret", env.TURNSTILE_SECRET_KEY);
-        form.set("response", token);
-        const remoteIp = request.headers.get("CF-Connecting-IP");
-        if (remoteIp) form.set("remoteip", remoteIp);
+        const tradesRaw = (parsed.trades && typeof parsed.trades === "object"
+          ? parsed.trades
+          : {}) as Record<string, unknown>;
+        const drywall = tradesRaw.drywall !== false;
+        const paint = tradesRaw.paint !== false;
+        const tile = tradesRaw.tile !== false;
+        const baseboard = tradesRaw.baseboard !== false;
 
-        const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-          method: "POST",
-          body: form,
+        const roomLengthMm = Math.round(clampNum(parsed.roomLengthMm, 1200, 25000, 4267));
+        const roomWidthMm = Math.round(clampNum(parsed.roomWidthMm, 1200, 25000, 3658));
+        const ceilingHeightMm = Math.round(
+          clampNum(parsed.ceilingHeightMm, 1900, 5500, market === "us" ? 2438 : 2500),
+        );
+        const roomShape = parsed.roomShape === "l-shape" ? "l-shape" : "rect";
+        const cutoutLengthMm =
+          roomShape === "l-shape"
+            ? Math.round(clampNum(parsed.cutoutLengthMm, 500, Math.max(600, roomLengthMm - 600), Math.round(roomLengthMm * 0.35)))
+            : undefined;
+        const cutoutWidthMm =
+          roomShape === "l-shape"
+            ? Math.round(clampNum(parsed.cutoutWidthMm, 500, Math.max(600, roomWidthMm - 600), Math.round(roomWidthMm * 0.35)))
+            : undefined;
+
+        const rawPattern = typeof parsed.tilePattern === "string" ? parsed.tilePattern : "brick";
+        const tilePattern = (["grid", "brick", "diagonal", "herringbone"].includes(rawPattern)
+          ? rawPattern
+          : "brick") as "grid" | "brick" | "diagonal" | "herringbone";
+
+        const rawCoats = Number(parsed.paintCoats);
+        const paintCoats = (rawCoats === 1 || rawCoats === 2 || rawCoats === 3 ? rawCoats : 2) as 1 | 2 | 3;
+
+        console.log(JSON.stringify({ event: "ai_room_parse_ok", market, roomShape, roomLengthMm, roomWidthMm }));
+        return jsonResponse({
+          ok: true,
+          model: TEXT_MODEL,
+          parsed: {
+            roomName:
+              typeof parsed.roomName === "string" && parsed.roomName.trim()
+                ? parsed.roomName.trim().slice(0, 64)
+                : "Remodel Room",
+            roomShape,
+            roomLengthMm,
+            roomWidthMm,
+            ...(cutoutLengthMm ? { cutoutLengthMm } : {}),
+            ...(cutoutWidthMm ? { cutoutWidthMm } : {}),
+            ceilingHeightMm,
+            doorCount: Math.round(clampNum(parsed.doorCount, 0, 10, 1)),
+            windowCount: Math.round(clampNum(parsed.windowCount, 0, 12, 1)),
+            trades: { drywall, paint, tile, baseboard },
+            drywallIncludeCeiling: parsed.drywallIncludeCeiling !== false,
+            paintCoats,
+            paintIncludeCeiling: parsed.paintIncludeCeiling !== false,
+            paintIncludePrimer: parsed.paintIncludePrimer !== false,
+            tilePattern,
+            baseboardIncludeCasing: parsed.baseboardIncludeCasing !== false,
+          },
+          summary:
+            typeof parsed.summary === "string" && parsed.summary.trim()
+              ? parsed.summary.trim().slice(0, 260)
+              : "Applied room measurements and selected trades.",
         });
-        const verifyData = (await verifyRes.json()) as { success?: boolean };
-        if (!verifyRes.ok || !verifyData.success) {
-          console.log(
-            JSON.stringify({ event: "ai_takeoff_turnstile_failed", status: verifyRes.status }),
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_room_parse_error",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse({ ok: false, error: "AI room parser temporarily unavailable." }, 502);
+      }
+    }
+
+    // 2. POST /api/ai/transcribe — Jobsite voice memo -> text via Whisper Large v3 Turbo
+    if (url.pathname === "/api/ai/transcribe") {
+      const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const rawAudio = typeof body.data.audioBase64 === "string" ? body.data.audioBase64.trim() : "";
+      if (!rawAudio || rawAudio.length < 100) {
+        return jsonResponse({ ok: false, error: "Empty audio recording." }, 400);
+      }
+      // Strip optional data URI prefix
+      const cleanBase64 = rawAudio.includes(",") ? rawAudio.slice(rawAudio.indexOf(",") + 1) : rawAudio;
+
+      try {
+        const res = await env.AI.run(AUDIO_MODEL, {
+          audio: cleanBase64,
+          task: "transcribe",
+          vad_filter: true,
+          initial_prompt:
+            "Construction room measurement and takeoff: feet, inches, millimeters, drywall, paint coats, floor tile, herringbone, baseboard trim, plywood sheet cut list.",
+        });
+        const transcript = extractTextString(res);
+        console.log(JSON.stringify({ event: "ai_transcribe_ok", chars: transcript.length }));
+        return jsonResponse({ ok: true, model: AUDIO_MODEL, text: transcript });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_transcribe_error",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse({ ok: false, error: "Voice transcription failed. Try speaking clearly for 2-15 seconds." }, 502);
+      }
+    }
+
+    // 3. POST /api/ai/cut-list — Photo of hand-drawn sketch OR messy text -> 2D Panel Cut Parts (mm)
+    if (url.pathname === "/api/ai/cut-list") {
+      const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
+      const imageDataUrl =
+        typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
+      const unitSystem = typeof body.data.unitSystem === "string" ? body.data.unitSystem : "imperial_frac";
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+
+      const hasImage = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(imageDataUrl);
+      if (!hasImage && text.length < 3) {
+        return jsonResponse(
+          { ok: false, error: "Provide either a photo of your cut list/sketch or paste text notes." },
+          400,
+        );
+      }
+
+      const systemPrompt = [
+        "You are a precision woodworking & cabinetry cut-list extractor for Rookberry 2D Sheet Optimizer.",
+        "Extract every rectangular panel/part with exact dimensions converted to SI millimeters (widthMm, heightMm) and integer quantity.",
+        "Conversion rules: 1 inch = 25.4 mm, 1 foot = 304.8 mm, 1 cm = 10 mm, 1 m = 1000 mm.",
+        `User default context: market=${market}, unitSystem=${unitSystem}. If dimensions have no unit symbol: in imperial_frac/imperial_dec assume INCHES (unless clearly > 120 like 600x400, which are mm); in metric assume MILLIMETERS (unless small decimal like 0.6x0.4, which are meters).`,
+        "Set edgeBanding to 'all_four' if all 4 edges/sides are banded, 'two_long' if 2 edges/long sides are banded, otherwise 'none'.",
+        "Set canRotate=false if grain direction is explicitly locked or for cabinet doors/drawer fronts; otherwise true.",
+        "Do NOT invent parts that are not present in the image or text. Return valid JSON matching the schema.",
+      ].join(" ");
+
+      try {
+        let raw: unknown;
+        let modelUsed: string = TEXT_MODEL;
+        if (hasImage) {
+          modelUsed = VISION_MODEL;
+          const userPrompt = text
+            ? `Extract all cut-list panels from this photo/sketch. Extra note from user: ${text.slice(0, 600)}`
+            : "Extract all cut-list panels, dimensions (in mm), quantities, and labels from this photo or hand-drawn sketch.";
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, CUT_LIST_SCHEMA);
+        } else {
+          raw = await runTextModel(
+            env,
+            [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: text.slice(0, 3500) },
+            ],
+            CUT_LIST_SCHEMA,
+            1100,
           );
-          return jsonResponse({ ok: false, error: "Turnstile verification failed." }, 403);
+        }
+
+        const parsed = extractJsonObject(raw);
+        const rawParts = Array.isArray(parsed?.parts) ? parsed.parts : [];
+        const sanitizedParts = rawParts
+          .slice(0, 60)
+          .map((item, idx) => {
+            const p = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+            const widthMm = clampOptionalNum(p.widthMm, 25, 3600);
+            const heightMm = clampOptionalNum(p.heightMm, 25, 3600);
+            if (!widthMm || !heightMm) return null;
+            const quantity = Math.round(clampNum(p.quantity, 1, 200, 1));
+            const rawEdge = typeof p.edgeBanding === "string" ? p.edgeBanding : "none";
+            const edgeBanding = (["none", "two_long", "all_four"].includes(rawEdge)
+              ? rawEdge
+              : "none") as "none" | "two_long" | "all_four";
+            return {
+              label:
+                typeof p.label === "string" && p.label.trim()
+                  ? p.label.trim().slice(0, 48)
+                  : `Part ${idx + 1}`,
+              widthMm,
+              heightMm,
+              quantity,
+              edgeBanding,
+              canRotate: p.canRotate !== false,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+
+        console.log(
+          JSON.stringify({
+            event: "ai_cut_list_ok",
+            mode: hasImage ? "vision" : "text",
+            partsCount: sanitizedParts.length,
+          }),
+        );
+
+        return jsonResponse({
+          ok: true,
+          model: modelUsed,
+          parts: sanitizedParts,
+          notes:
+            typeof parsed?.notes === "string" && parsed.notes.trim()
+              ? parsed.notes.trim().slice(0, 260)
+              : sanitizedParts.length > 0
+                ? `Extracted ${sanitizedParts.length} panel lines. Review dimensions before cutting.`
+                : "No panel dimensions could be read. Try clearer lighting or enter dimensions directly.",
+        });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_cut_list_error",
+            mode: hasImage ? "vision" : "text",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse(
+          { ok: false, error: "Could not read cut list right now. Please try again or paste as CSV." },
+          502,
+        );
+      }
+    }
+
+    // 4. POST /api/ai/quote-scope — Draft professional Scope of Work, Exclusions & Terms for PDF Proposal
+    if (url.pathname === "/api/ai/quote-scope") {
+      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const projectName =
+        typeof body.data.projectName === "string" && body.data.projectName.trim()
+          ? body.data.projectName.trim().slice(0, 80)
+          : "Remodel Project";
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+      const validDays = Math.round(clampNum(body.data.validDays, 7, 180, 30));
+      const lines = Array.isArray(body.data.lines) ? body.data.lines.slice(0, 30) : [];
+      const lineSummary = lines
+        .map((l) => {
+          const obj = (l && typeof l === "object" ? l : {}) as Record<string, unknown>;
+          return `- ${String(obj.name ?? "Material").slice(0, 60)} (${String(obj.quantity ?? 1)} ${String(obj.unitLabel ?? "pcs")})`;
+        })
+        .join("\n");
+
+      const systemPrompt = [
+        "You are a seasoned residential remodeling estimator writing concise, clear 'Scope of Work & Terms' copy for a client proposal PDF.",
+        `Write in crisp plain English tailored for ${market === "uk" ? "UK" : market === "eu" ? "European" : "US"} remodeling contractors.`,
+        "No markdown asterisks, no bold markers, no greeting, no signature line — plain text with 3 short paragraphs or labeled lines: Scope, Exclusions, Payment & Validity.",
+        "Never invent prices, permit guarantees, or legal warranties not requested. Keep total length under 520 characters so it prints cleanly on a 1-page Job Ticket PDF.",
+      ].join(" ");
+
+      const userPrompt = `Project: ${projectName}\nQuote valid for: ${validDays} days\nMaterials & trades included:\n${lineSummary || "- General remodeling materials"}\nLabor included: ${Number(body.data.laborTotal ?? 0) > 0 ? "Yes" : "Materials only / TBD"}`;
+
+      try {
+        const raw = await runTextModel(
+          env,
+          [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          undefined,
+          360,
+        );
+        const scopeText = extractTextString(raw)
+          .replace(/\*\*/g, "")
+          .replace(/^#+\s*/gm, "")
+          .trim()
+          .slice(0, 750);
+
+        console.log(JSON.stringify({ event: "ai_quote_scope_ok", chars: scopeText.length }));
+        return jsonResponse({ ok: true, model: TEXT_MODEL, scope: scopeText });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_quote_scope_error",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse({ ok: false, error: "Could not draft scope right now." }, 502);
+      }
+    }
+
+    // 5. POST /api/ai/sanity-check — "What did I miss?" Pre-order BOM verification
+    if (url.pathname === "/api/ai/sanity-check") {
+      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const projectName =
+        typeof body.data.projectName === "string" ? body.data.projectName.trim().slice(0, 80) : "Project";
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+      const items = Array.isArray(body.data.items) ? body.data.items.slice(0, 40) : [];
+      if (items.length === 0) {
+        return jsonResponse({ ok: false, error: "Add at least one item to your BOM first." }, 400);
+      }
+
+      const itemList = items
+        .map((it) => {
+          const o = (it && typeof it === "object" ? it : {}) as Record<string, unknown>;
+          return `- ${String(o.name ?? "Item").slice(0, 64)} (${String(o.quantity ?? 1)} ${String(o.unitLabel ?? "pcs")}, from ${String(o.sourceTool ?? "manual")})`;
+        })
+        .join("\n");
+
+      const systemPrompt = [
+        "You are a senior jobsite superintendent checking a contractor's material order before they drive to the supply house.",
+        `Market standard: ${market.toUpperCase()} (${market === "us" ? "USD" : market === "uk" ? "GBP" : "EUR"}).`,
+        "Inspect the BOM items and identify 2 to 4 genuinely important MISSING consumables, prep materials, or fasteners that are NOT already listed (e.g., waterproofing membrane for bathroom tile, corner bead/sandpaper for drywall, painter's tape/drop cloths/roller covers for paint, silicone caulk/wood filler for trim, construction adhesive, PPE/blades).",
+        "Do NOT suggest items already present in the BOM. Keep each suggestion practical, realistic in price, and concise.",
+        "Return strict JSON matching the schema.",
+      ].join(" ");
+
+      try {
+        const raw = await runTextModel(
+          env,
+          [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: `Project: ${projectName}\nCurrent BOM:\n${itemList}` },
+          ],
+          SANITY_CHECK_SCHEMA,
+          750,
+        );
+        const parsed = extractJsonObject(raw);
+        const rawMissing = Array.isArray(parsed?.missingItems) ? parsed.missingItems : [];
+        const missingItems = rawMissing.slice(0, 5).map((entry) => {
+          const e = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
+          return {
+            title: String(e.title ?? "Missing Consumable").slice(0, 60),
+            reason: String(e.reason ?? "Commonly required on site.").slice(0, 140),
+            suggestedName: String(e.suggestedName ?? e.title ?? "Jobsite Consumable").slice(0, 72),
+            quantity: Math.round(clampNum(e.quantity, 1, 100, 1)),
+            unitLabel: String(e.unitLabel ?? "pcs").slice(0, 20),
+            estimatedUnitPrice: Math.round(clampNum(e.estimatedUnitPrice, 1, 5000, 15) * 100) / 100,
+          };
+        });
+
+        console.log(JSON.stringify({ event: "ai_sanity_check_ok", suggestions: missingItems.length }));
+        return jsonResponse({
+          ok: true,
+          model: TEXT_MODEL,
+          summary:
+            typeof parsed?.summary === "string" && parsed.summary.trim()
+              ? parsed.summary.trim().slice(0, 220)
+              : "Pre-order review complete.",
+          missingItems,
+        });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_sanity_check_error",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse({ ok: false, error: "Pre-order check temporarily unavailable." }, 502);
+      }
+    }
+
+    // 6. Legacy POST /api/ai-takeoff — Upgraded to Cloudflare Workers AI by default
+    if (url.pathname === "/api/ai-takeoff") {
+      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const prompt = typeof body.data.prompt === "string" ? body.data.prompt.trim() : "";
+      if (!prompt) {
+        return jsonResponse({ ok: false, error: "Missing non-empty prompt." }, 400);
+      }
+
+      const regionHint = typeof body.data.region === "string" ? body.data.region : "us";
+
+      if (env.AI) {
+        try {
+          const raw = await runTextModel(
+            env,
+            [
+              {
+                role: "system",
+                content: `You are a construction takeoff assistant for Rookberry (market=${regionHint}). Summarize the scope into SI base units (mm, m², m³), list which Rookberry calculators apply (Room Quote, Drywall, Paint, Tile, Baseboard, Concrete, Deck, Framing, Sheet Cut Optimizer), and flag 2–3 key jobsite assumptions. Keep it concise (under 180 words).`,
+              },
+              { role: "user", content: prompt.slice(0, 2000) },
+            ],
+            undefined,
+            450,
+          );
+          const content = extractTextString(raw);
+          return jsonResponse({
+            ok: true,
+            model: TEXT_MODEL,
+            data: {
+              choices: [{ message: { content } }],
+            },
+          });
+        } catch (err) {
+          console.error(
+            JSON.stringify({
+              event: "ai_takeoff_workers_ai_error",
+              message: err instanceof Error ? err.message : String(err),
+            }),
+          );
+          return jsonResponse({ ok: false, error: "AI takeoff refinement temporarily unavailable." }, 502);
         }
       }
 
-      const regionHint = typeof payload.region === "string" ? payload.region : "us";
+      // Optional external OpenAI-compatible AI Gateway fallback
+      if (!env.AI_GATEWAY_URL || !env.AI_API_KEY) {
+        return jsonResponse({ ok: false, configured: false, error: "AI engine not configured." }, 503);
+      }
       const aiHeaders: Record<string, string> = {
         "Content-Type": "application/json",
         Authorization: `Bearer ${env.AI_API_KEY}`,
@@ -236,7 +954,6 @@ export default {
       if (env.CF_AIG_TOKEN) {
         aiHeaders["cf-aig-authorization"] = `Bearer ${env.CF_AIG_TOKEN}`;
       }
-
       const aiRes = await fetch(env.AI_GATEWAY_URL, {
         method: "POST",
         headers: aiHeaders,
@@ -246,24 +963,18 @@ export default {
           messages: [
             {
               role: "system",
-              content:
-                `You are a construction takeoff assistant. Convert project notes into SI base units (mm, m2, m3, kg, L) and recommend matching Rookberry calculators for market=${regionHint}. Keep responses concise JSON or structured bullet points.`,
+              content: `You are a construction takeoff assistant. Convert project notes into SI base units (mm, m2, m3, kg, L) and recommend matching Rookberry calculators for market=${regionHint}. Keep responses concise.`,
             },
-            { role: "user", content: prompt },
+            { role: "user", content: prompt.slice(0, 2000) },
           ],
         }),
       });
-
       if (!aiRes.ok) {
-        console.error(
-          JSON.stringify({ event: "ai_takeoff_gateway_error", status: aiRes.status }),
-        );
         return jsonResponse(
           { ok: false, error: `Upstream AI Gateway returned HTTP ${aiRes.status}.` },
           502,
         );
       }
-
       const aiData = (await aiRes.json()) as Record<string, unknown>;
       return jsonResponse({ ok: true, data: aiData });
     }
