@@ -80,11 +80,16 @@ async function postAiJson<T>(url: string, payload: Record<string, unknown>, time
 }
 
 export function parseRoomNotesWithAi(params: {
-  text: string;
+  text?: string;
+  imageDataUrl?: string;
   marketStandard: MarketStandard;
   unitSystem: UnitSystem;
 }): Promise<AiRoomParseResponse> {
-  return postAiJson<AiRoomParseResponse>("/api/ai/room-parse", params, 35000);
+  return postAiJson<AiRoomParseResponse>(
+    "/api/ai/room-parse",
+    params,
+    params.imageDataUrl ? 55000 : 35000,
+  );
 }
 
 export async function transcribeAudioBlobWithAi(blob: Blob): Promise<{ ok: true; text: string; model: string }> {

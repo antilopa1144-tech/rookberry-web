@@ -572,47 +572,82 @@ export default {
       }
     }
 
-    // 1. POST /api/ai/room-parse — Messy notes / voice transcript -> Structured SI RoomProjectInput
+    // 1. POST /api/ai/room-parse — Messy notes, voice transcript, OR floor-plan/sketch photo -> Structured SI RoomProjectInput
     if (url.pathname === "/api/ai/room-parse") {
-      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
 
       const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
       if (turnstileErr) return turnstileErr;
 
       const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
-      if (!text || text.length < 4) {
-        return jsonResponse({ ok: false, error: "Please enter a brief room description." }, 400);
+      const imageDataUrl = typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
+      const hasImage = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(imageDataUrl);
+      if (!hasImage && (!text || text.length < 4)) {
+        return jsonResponse(
+          { ok: false, error: "Please enter a brief room description or upload a floor-plan/sketch photo." },
+          400,
+        );
       }
       const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
       const unitSystem = typeof body.data.unitSystem === "string" ? body.data.unitSystem : "imperial_frac";
 
       const systemPrompt = [
         "You are a construction estimating input parser for Rookberry.",
-        "Convert messy contractor notes, WhatsApp messages, or voice transcripts (in ANY language: English, German, Spanish, Polish, Russian, etc.) into strict SI millimeters for a room remodel takeoff.",
+        hasImage
+          ? "Inspect the uploaded floor plan, blueprint screenshot, or hand-drawn room sketch (plus any optional text note) and extract the primary room dimensions, L-shape notch if clearly shown, door count, and window count into strict SI millimeters."
+          : "Convert messy contractor notes, WhatsApp messages, or voice transcripts (in ANY language: English, German, Spanish, Polish, Russian, etc.) into strict SI millimeters for a room remodel takeoff.",
         "Conversion facts: 1 ft = 304.8 mm, 1 inch = 25.4 mm, 1 m = 1000 mm, 1 cm = 10 mm.",
         `Default marketStandard=${market}, default unitSystem=${unitSystem}.`,
-        "If the user mentions feet/inches (e.g. 12x10, 11'6\" x 9'4\", 8 ft ceiling) convert accurately to mm.",
+        "If dimensions are shown in feet/inches (e.g. 12'6\" x 10'4\", 12x10) convert accurately to mm.",
         "If ceiling height is omitted, use 2438 mm for US or 2500 mm for UK/EU.",
         "Enable only the trades mentioned by the user; if NO specific trades are mentioned, enable all four (drywall, paint, tile, baseboard).",
-        "Return valid JSON matching the schema. Keep roomName short and in English (e.g., 'Primary Bathroom', 'Living Room'). Keep summary to one concise sentence explaining what you extracted.",
+        "Return valid JSON with keys: roomName, roomShape ('rect' or 'l-shape'), roomLengthMm, roomWidthMm, cutoutLengthMm, cutoutWidthMm, ceilingHeightMm, doorCount, windowCount, trades ({drywall,paint,tile,baseboard}), drywallIncludeCeiling, paintCoats (1|2|3), paintIncludeCeiling, paintIncludePrimer, tilePattern ('grid'|'brick'|'diagonal'|'herringbone'), baseboardIncludeCasing, summary.",
+        "Use numeric values without units in all *Mm fields. Keep roomName short and in English (e.g., 'Primary Bathroom', 'Living Room'). Keep summary to one concise sentence explaining what you extracted.",
       ].join(" ");
 
       try {
-        const raw = await runTextModel(
-          env,
-          [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: text.slice(0, 2000) },
-          ],
-          { type: "json_schema", json_schema: ROOM_PARSE_SCHEMA },
-          650,
-        );
+        let raw: unknown;
+        let modelUsed: string = TEXT_MODEL;
+        if (hasImage) {
+          modelUsed = VISION_MODEL;
+          const userPrompt = text
+            ? `Extract the room dimensions (in mm), shape (rect or l-shape), door count, and window count from this floor plan or sketch as JSON. Extra contractor note: ${text.slice(0, 600)}`
+            : "Extract the main room dimensions converted to mm, room shape (rect or l-shape with cutout if present), door count, window count, and room name from this floor plan or hand-drawn sketch as JSON.";
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+        } else {
+          raw = await runTextModel(
+            env,
+            [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: text.slice(0, 2000) },
+            ],
+            { type: "json_schema", json_schema: ROOM_PARSE_SCHEMA },
+            650,
+          );
+        }
         const parsed = extractJsonObject(raw);
         if (!parsed) {
-          console.error(JSON.stringify({ event: "ai_room_parse_invalid_output" }));
-          return jsonResponse({ ok: false, error: "Could not parse room dimensions from notes." }, 502);
+          console.error(JSON.stringify({ event: "ai_room_parse_invalid_output", mode: hasImage ? "vision" : "text" }));
+          return jsonResponse(
+            {
+              ok: false,
+              error: hasImage
+                ? "Could not read room dimensions from this image. Try a clearer floor plan or type dimensions directly."
+                : "Could not parse room dimensions from notes.",
+            },
+            502,
+          );
         }
+
+        const toNum = (val: unknown): number => {
+          if (typeof val === "number") return val;
+          if (typeof val === "string") {
+            const cleaned = val.replace(/[^0-9.,-]/g, "").replace(/,(?=\d{1,2}$)/, ".").replace(/,/g, "");
+            return Number(cleaned);
+          }
+          return NaN;
+        };
 
         const tradesRaw = (parsed.trades && typeof parsed.trades === "object"
           ? parsed.trades
@@ -622,19 +657,19 @@ export default {
         const tile = tradesRaw.tile !== false;
         const baseboard = tradesRaw.baseboard !== false;
 
-        const roomLengthMm = Math.round(clampNum(parsed.roomLengthMm, 1200, 25000, 4267));
-        const roomWidthMm = Math.round(clampNum(parsed.roomWidthMm, 1200, 25000, 3658));
+        const roomLengthMm = Math.round(clampNum(toNum(parsed.roomLengthMm), 1200, 25000, 4267));
+        const roomWidthMm = Math.round(clampNum(toNum(parsed.roomWidthMm), 1200, 25000, 3658));
         const ceilingHeightMm = Math.round(
-          clampNum(parsed.ceilingHeightMm, 1900, 5500, market === "us" ? 2438 : 2500),
+          clampNum(toNum(parsed.ceilingHeightMm), 1900, 5500, market === "us" ? 2438 : 2500),
         );
         const roomShape = parsed.roomShape === "l-shape" ? "l-shape" : "rect";
         const cutoutLengthMm =
           roomShape === "l-shape"
-            ? Math.round(clampNum(parsed.cutoutLengthMm, 500, Math.max(600, roomLengthMm - 600), Math.round(roomLengthMm * 0.35)))
+            ? Math.round(clampNum(toNum(parsed.cutoutLengthMm), 500, Math.max(600, roomLengthMm - 600), Math.round(roomLengthMm * 0.35)))
             : undefined;
         const cutoutWidthMm =
           roomShape === "l-shape"
-            ? Math.round(clampNum(parsed.cutoutWidthMm, 500, Math.max(600, roomWidthMm - 600), Math.round(roomWidthMm * 0.35)))
+            ? Math.round(clampNum(toNum(parsed.cutoutWidthMm), 500, Math.max(600, roomWidthMm - 600), Math.round(roomWidthMm * 0.35)))
             : undefined;
 
         const rawPattern = typeof parsed.tilePattern === "string" ? parsed.tilePattern : "brick";
@@ -642,13 +677,22 @@ export default {
           ? rawPattern
           : "brick") as "grid" | "brick" | "diagonal" | "herringbone";
 
-        const rawCoats = Number(parsed.paintCoats);
+        const rawCoats = toNum(parsed.paintCoats);
         const paintCoats = (rawCoats === 1 || rawCoats === 2 || rawCoats === 3 ? rawCoats : 2) as 1 | 2 | 3;
 
-        console.log(JSON.stringify({ event: "ai_room_parse_ok", market, roomShape, roomLengthMm, roomWidthMm }));
+        console.log(
+          JSON.stringify({
+            event: "ai_room_parse_ok",
+            mode: hasImage ? "vision" : "text",
+            market,
+            roomShape,
+            roomLengthMm,
+            roomWidthMm,
+          }),
+        );
         return jsonResponse({
           ok: true,
-          model: TEXT_MODEL,
+          model: modelUsed,
           parsed: {
             roomName:
               typeof parsed.roomName === "string" && parsed.roomName.trim()
@@ -660,8 +704,8 @@ export default {
             ...(cutoutLengthMm ? { cutoutLengthMm } : {}),
             ...(cutoutWidthMm ? { cutoutWidthMm } : {}),
             ceilingHeightMm,
-            doorCount: Math.round(clampNum(parsed.doorCount, 0, 10, 1)),
-            windowCount: Math.round(clampNum(parsed.windowCount, 0, 12, 1)),
+            doorCount: Math.round(clampNum(toNum(parsed.doorCount), 0, 10, 1)),
+            windowCount: Math.round(clampNum(toNum(parsed.windowCount), 0, 12, 1)),
             trades: { drywall, paint, tile, baseboard },
             drywallIncludeCeiling: parsed.drywallIncludeCeiling !== false,
             paintCoats,
@@ -673,7 +717,9 @@ export default {
           summary:
             typeof parsed.summary === "string" && parsed.summary.trim()
               ? parsed.summary.trim().slice(0, 260)
-              : "Applied room measurements and selected trades.",
+              : hasImage
+                ? "Extracted room measurements from your floor plan."
+                : "Applied room measurements and selected trades.",
         });
       } catch (err) {
         console.error(

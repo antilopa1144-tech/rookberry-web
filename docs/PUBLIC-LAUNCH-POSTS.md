@@ -18,9 +18,9 @@ Most online construction calculators are ad-heavy single-purpose forms that forc
 
 A few architecture choices that might be interesting here:
 
-1. Strictly SI core, localized at the edges: All 24 calculators live in a zero-DOM TypeScript package running internally in mm, m², m³, kg, and L. Regional presets (US 4×8 ft drywall & 16" OC studs, UK 1200×2400 mm boards, EU DIN 1250×2000 mm & 625 mm profiles) pass physical dimensions into the same formulas, and rounding happens only upward at discrete store packaging (sheets, boxes, buckets, bags).
+1. Strictly SI core, localized at the edges: All 27 calculators live in a zero-DOM TypeScript package running internally in mm, m², m³, kg, and L. Regional presets (US 4×8 ft drywall & 16" OC studs, UK 1200×2400 mm boards, EU DIN 1250×2000 mm & 625 mm profiles) pass physical dimensions into the same formulas, and rounding happens only upward at discrete store packaging (sheets, boxes, buckets, bags).
 
-2. "AI translates messy input; deterministic math does the numbers": I wired Cloudflare Workers AI (Llama 3.3 70B, Llama 4 Scout Vision, Whisper Large v3 Turbo) strictly as an intake/drafting layer — never for arithmetic. On /planners/room-takeoff you can paste a messy WhatsApp message or dictate room specs; on /tools/sheet-cut-optimizer you can snap a photo of a handwritten cut list. The model outputs clamped SI JSON that feeds our deterministic calculators, with a review/undo step before anything is calculated.
+2. "AI translates messy input; deterministic math does the numbers": I wired Cloudflare Workers AI (Llama 3.3 70B, Llama 4 Scout Vision, Whisper Large v3 Turbo) strictly as an intake/drafting layer — never for arithmetic. On /planners/room-takeoff you can upload a floor-plan or sketch photo, paste a messy WhatsApp message, or dictate room specs; on /tools/sheet-cut-optimizer you can snap a photo of a handwritten cut list; on /projects you can scan a store receipt photo into your local Price Book. The model outputs clamped SI JSON that feeds our deterministic calculators, with a review/undo step before anything is calculated.
 
 3. Client-side Unicode PDFs & local IndexedDB: Everything saves in browser IndexedDB (projects, custom supplier Price Book, quote revisions, portable .rookberry.json backups). PDFs are generated 100% client-side with pdf-lib + @pdf-lib/fontkit subsetted IBM Plex fonts (so € / £ / Polish / German / Spanish characters render natively) plus optional contractor company logo upload.
 
@@ -77,10 +77,10 @@ So I built a single room-to-quote workspace that's completely free with no accou
 https://rookberry.com/planners/room-takeoff?utm_source=reddit&utm_medium=contractors
 
 How it works:
-- Enter room length, width, ceiling height (rect or L-shape), doors & windows once — or paste messy jobsite notes / dictate by voice to pre-fill the dimensions
+- Enter room length, width, ceiling height (rect or L-shape), doors & windows once — or upload a floor-plan/sketch photo, paste messy jobsite notes, or dictate by voice to pre-fill the dimensions
 - Toggle any combination of Drywall, Paint, Floor Tile, and Baseboard Trim (doors/windows are deducted appropriately per trade)
 - Compare Tight (+5%), Recommended (+10%), and Safe (+15%) waste scenarios with full math proof
-- Push everything into /projects to edit supplier unit prices (remembered locally in your Price Book), run a "Check Missing Items" pass for forgotten consumables (thinset, caulk, tape), add markup + labor + Sales Tax/VAT, upload your company logo, and export a clean 1-page Client Proposal PDF
+- Push multiple rooms into /projects (grouped by room with per-room subtotals in the PDF), scan a store receipt photo into your local Price Book, run a "Check Missing Items" pass for forgotten consumables, add markup + labor + Sales Tax/VAT, upload your company logo, and export a clean Client Proposal PDF
 
 All data stays locally in your browser with portable JSON backup. Would genuinely appreciate feedback from working remodelers on what's still missing for your daily quotes.
 ```
@@ -108,7 +108,7 @@ Key things you can try right now with zero signup:
 2. 2D Plywood & Sheet Cut Optimizer (/tools/sheet-cut-optimizer) + Cabinet Box Generator (/tools/cabinet-box-generator): Parametric carcass parts (butt/dado joinery), guillotine nesting with saw kerf & grain locking, AutoCAD R12 CNC DXF export, 3×8 printable Part Labels PDF, and sketch photo scanning.
 3. Branded Client Proposal PDFs (/projects): Add markup, labor, Sales Tax/VAT, upload your company logo, draft Scope & Exclusions with one click, and export Letter or A4 Job-Ticket PDFs right in the browser.
 
-All 24 core studios are free forever and run locally in your browser. We're also opening Early Access for Rookberry Pro (/pro) for contractors who want cloud sync and shared crew price books.
+All 27 core studios are free forever and run locally in your browser. We're also opening Early Access for Rookberry Pro (/pro) for contractors who want cloud sync and shared crew price books.
 
 I'd love your honest feedback on the workflow!
 ```

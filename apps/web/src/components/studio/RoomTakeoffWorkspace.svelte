@@ -8,6 +8,7 @@
     ExternalLink,
     FileDown,
     FolderPlus,
+    ImagePlus,
     Loader2,
     Mic,
     RotateCcw,
@@ -36,7 +37,11 @@
   import { addItemsToActiveProject, getDb, setActiveProjectId } from "../../lib/db";
   import { downloadRoomProjectPdf } from "../../lib/pdf-export";
   import { trackFunnelEvent } from "../../lib/analytics";
-  import { parseRoomNotesWithAi, transcribeAudioBlobWithAi } from "../../lib/ai-client";
+  import {
+    compressImageToDataUrl,
+    parseRoomNotesWithAi,
+    transcribeAudioBlobWithAi,
+  } from "../../lib/ai-client";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
@@ -48,11 +53,12 @@
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
 
-  // Jobsite Notes & Voice AI Intake
+  // Jobsite Notes, Voice & Floor-Plan Photo AI Intake
   let notesInput = $state("");
   let aiParsing = $state(false);
   let aiStatus = $state<string | null>(null);
   let aiError = $state<string | null>(null);
+  let scannedPlanThumb = $state<string | null>(null);
   let previousInputSnapshot = $state<RoomProjectInput | null>(null);
   let isRecording = $state(false);
   let isTranscribing = $state(false);
@@ -96,11 +102,52 @@
     }
   }
 
+  async function handlePlanPhotoUpload(ev: Event) {
+    const el = ev.currentTarget as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = "";
+    if (!file || aiParsing) return;
+    aiParsing = true;
+    aiError = null;
+    aiStatus = null;
+    try {
+      const imageDataUrl = await compressImageToDataUrl(file, 1400, 0.82);
+      scannedPlanThumb = imageDataUrl;
+      const res = await parseRoomNotesWithAi({
+        imageDataUrl,
+        text: notesInput.trim() || undefined,
+        marketStandard: market,
+        unitSystem,
+      });
+      previousInputSnapshot = {
+        ...input,
+        trades: { ...input.trades },
+      };
+      input = {
+        ...input,
+        ...res.parsed,
+        trades: {
+          ...input.trades,
+          ...(res.parsed.trades ?? {}),
+        },
+        marketStandard: market,
+        unitSystem,
+      };
+      aiStatus = res.summary;
+      trackFunnelEvent("quote_valid", { tool: "room-takeoff-plan-photo", market });
+    } catch (err) {
+      aiError = err instanceof Error ? err.message : "Could not read floor plan image.";
+    } finally {
+      aiParsing = false;
+    }
+  }
+
   function undoAiFill() {
     if (!previousInputSnapshot) return;
     input = previousInputSnapshot;
     previousInputSnapshot = null;
     aiStatus = null;
+    scannedPlanThumb = null;
   }
 
   async function toggleVoiceRecording() {
@@ -472,11 +519,11 @@
       </p>
     </div>
 
-    <!-- Jobsite Notes & Voice Intake (AI -> Deterministic SI Core) -->
+    <!-- Jobsite Notes, Voice & Floor-Plan Photo Intake (AI -> Deterministic SI Core) -->
     <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/70 p-3">
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-semibold text-[var(--text-primary)]">
-          Quick Fill from Notes or Voice
+          Quick Fill: Notes, Voice, or Floor-Plan Photo
         </span>
         <span class="font-mono-num text-[11px] text-[var(--text-secondary)]">
           Verified by SI engine
@@ -486,11 +533,26 @@
         bind:value={notesInput}
         rows={2}
         placeholder={unitSystem === "metric"
-          ? "e.g. Bathroom 3.4 × 2.6 m, ceiling 2.5 m, 1 door, 1 window — tile, 2 coats paint, baseboard"
-          : "e.g. Primary bath 11×9 ft, 8 ft ceiling, 1 door, 1 window — drywall, 2 coats paint, brick tile, trim"}
+          ? "e.g. Bathroom 3.4 × 2.6 m, ceiling 2.5 m, 1 door, 1 window — or upload a floor-plan photo below"
+          : "e.g. Primary bath 11×9 ft, 8 ft ceiling, 1 door, 1 window — or upload a floor-plan sketch below"}
         class="field-input w-full resize-none px-2.5 py-2 text-xs text-[var(--text-primary)]"
       ></textarea>
       <div class="flex flex-wrap items-center gap-2">
+        <label
+          class="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-blueprint)] {aiParsing || isTranscribing ? 'pointer-events-none opacity-50' : ''}"
+          title="Upload a photo or screenshot of a room floor plan or hand-drawn sketch"
+        >
+          <ImagePlus class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          Plan Photo
+          <input
+            type="file"
+            accept="image/*"
+            disabled={aiParsing || isTranscribing}
+            onchange={handlePlanPhotoUpload}
+            class="hidden"
+          />
+        </label>
+
         <button
           type="button"
           onclick={toggleVoiceRecording}
@@ -528,8 +590,17 @@
       </div>
 
       {#if aiStatus}
-        <div class="flex items-start justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
-          <span>{aiStatus} Verify dimensions below.</span>
+        <div class="flex items-start justify-between gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] text-[var(--text-primary)]">
+          <div class="flex items-start gap-2 min-w-0">
+            {#if scannedPlanThumb}
+              <img
+                src={scannedPlanThumb}
+                alt="Scanned room sketch thumbnail"
+                class="h-10 w-10 shrink-0 rounded border border-[var(--border-structural)] object-cover"
+              />
+            {/if}
+            <span>{aiStatus} Verify dimensions below.</span>
+          </div>
           {#if previousInputSnapshot}
             <button
               type="button"
