@@ -38,8 +38,9 @@ body:has(.studio-drawer) { overflow:hidden; }
 }
 .studio-modes button:is(:hover,[aria-pressed=true]) { color:var(--ink); border-bottom-color:var(--hot); }
 .tool-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr)); column-gap:38px; }
-.tool-list a { display:grid; align-items:start; grid-template-columns:auto 1fr auto; gap:14px; padding-block:26px; border-bottom:1px solid var(--border-structural); }
-.tool-list svg { color:var(--hot); margin-top:2px; }
+.tool-list a { display:grid; align-items:start; grid-template-columns:auto 1fr auto; gap:14px; padding-block:22px; border-bottom:1px solid var(--border-structural); transition:border-color .14s; }
+.tool-list svg { color:var(--text-secondary); margin-top:2px; transition:color .14s; }
+.tool-list a:hover svg:first-child { color:var(--hot); }
 .tool-list svg:last-child { color:var(--text-secondary); }
 .tool-list h3 { font-size:20px; line-height:1.24; letter-spacing:-.026em; font-weight:650; }
 .tool-list a:hover h3 { color:var(--hot); }

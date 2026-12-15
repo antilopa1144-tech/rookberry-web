@@ -3,6 +3,7 @@ import {
   BrickWall,
   Columns3,
   Fence,
+  FileText,
   Frame,
   Grid3x3,
   House,
@@ -13,7 +14,6 @@ import {
   PaintRoller,
   PanelTop,
   Ruler,
-  Sparkles,
   SquareStack,
   Thermometer,
   Trees,
@@ -25,7 +25,7 @@ import {
 export type LucideIconComponent = typeof Box;
 
 const ICON_MAP: Record<string, LucideIconComponent> = {
-  "ai-takeoff": Sparkles,
+  "ai-takeoff": FileText,
   "room-3d": Box,
   "room-takeoff": SquareStack,
   "cut-list": Ruler,
