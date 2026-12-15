@@ -45,6 +45,7 @@ export type BomSourceTool =
   | "hvac"
   | "siding"
   | "baseboard-trim"
+  | "board-foot"
   | "ai-takeoff"
   | "custom";
 

@@ -42,4 +42,39 @@ describe("computeRoom3d", () => {
     expect(lShape.perimeterM).toBe(rect.perimeterM);
     expect(lShape.materials[0]!.purchaseCount).toBeLessThanOrEqual(rect.materials[0]!.purchaseCount);
   });
+
+  it("A05: deduplicates overlapping openings via 2D union and emits warnings", () => {
+    const singleDoor = computeRoom3d({
+      ...createDefaultRoom3dInput("eu", "metric"),
+      roomShape: "rect",
+      roomLengthMm: 2500,
+      roomWidthMm: 2000,
+      ceilingHeightMm: 2600,
+      wallFinish: "paint",
+      openings: [
+        {
+          id: "door-1",
+          kind: "door",
+          wall: "north",
+          offsetMm: 400,
+          widthMm: 830,
+          heightMm: 2000,
+          sillHeightMm: 0,
+        },
+      ],
+    });
+
+    const duplicateDoor = computeRoom3d({
+      ...singleDoor.input,
+      openings: [
+        singleDoor.input.openings[0]!,
+        { ...singleDoor.input.openings[0]!, id: "door-2" },
+      ],
+    });
+
+    expect(singleDoor.netWallAreaM2).toBe(21.74);
+    expect(duplicateDoor.netWallAreaM2).toBe(21.74);
+    expect(duplicateDoor.baseboardRunM).toBe(singleDoor.baseboardRunM);
+    expect(duplicateDoor.warnings.length).toBeGreaterThan(0);
+  });
 });

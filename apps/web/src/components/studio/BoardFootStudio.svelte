@@ -1,8 +1,16 @@
 <script lang="ts">
   import StudioLinks from "./StudioLinks.svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { Plus, Trash2 } from "@lucide/svelte";
-  import { computeBoardFeet, type MarketStandard, type ScenarioId } from "@kerfkit/core";
+  import { ArrowRight, Check, FolderPlus, Plus, Trash2 } from "@lucide/svelte";
+  import {
+    computeBoardFeet,
+    encodeShareState,
+    formatMm,
+    LINEAR_STOCK_PRESETS,
+    type MarketStandard,
+    type ScenarioId,
+  } from "@kerfkit/core";
+  import { addItemsToActiveProject } from "../../lib/db";
   import { regionStore } from "../../lib/region.svelte";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
 
@@ -30,6 +38,61 @@
     { key: "widthMm", label: "Width" },
     { key: "lengthMm", label: "Length" },
   ] as const;
+
+  let addedMessage = $state<string | null>(null);
+
+  const cutOptimizerHref = $derived.by(() => {
+    if (!result || !order) return "/tools/cut-list-optimizer";
+    const market = regionStore.marketStandard;
+    const presets = LINEAR_STOCK_PRESETS[market];
+    const maxLen = Math.max(...rows.map((r) => r.lengthMm));
+    const fittingPreset =
+      presets.find((p) => p.lengthMm >= maxLen) ?? presets[presets.length - 1] ?? presets[0]!;
+    const stockLengthMm = Math.max(fittingPreset.lengthMm, Math.ceil(maxLen));
+    const token = encodeShareState({
+      v: 1,
+      market,
+      stockPresetId: fittingPreset.id,
+      stockLengthMm,
+      sawKerfMm: fittingPreset.kerfMm,
+      reusableOffcutMm: fittingPreset.reusableOffcutMm,
+      parts: rows.map((r, idx) => ({
+        id: `bf-${idx + 1}`,
+        label: `Size ${idx + 1} (${formatMm(r.thicknessMm, units, { style: "inches-only", metricUnit: "mm" })}×${formatMm(r.widthMm, units, { style: "inches-only", metricUnit: "mm" })})`,
+        lengthMm: r.lengthMm,
+        quantity: order.quantities[idx] ?? r.count,
+      })),
+    });
+    return `/tools/cut-list-optimizer?s=${encodeURIComponent(token)}`;
+  });
+
+  async function handleAddToProject() {
+    if (!result || !order) return;
+    const market = regionStore.marketStandard;
+    const items = rows.map((r, idx) => {
+      const qty = order.quantities[idx] ?? r.count;
+      const bfEach = result.lines[idx]?.bfEach ?? 0;
+      const unitPrice = rate > 0 ? Math.round(bfEach * rate * 100) / 100 : 0;
+      const dimLabel = `${formatMm(r.thicknessMm, units, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(r.widthMm, units, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(r.lengthMm, units, { style: "feet-inches", metricUnit: "mm" })}`;
+      return {
+        name: `Lumber Size ${idx + 1} (${dimLabel})`,
+        category: "Lumber & Framing",
+        purchaseCount: qty,
+        purchaseUnitLabel: qty === 1 ? "board" : "boards",
+        packSizeLabel: `${bf(bfEach)} BF / board`,
+        exactLabel: `${bf(bfEach * qty)} BF (${order.shortLabel})`,
+        unitPrice,
+      };
+    });
+    const { totalCount, persisted } = await addItemsToActiveProject(market, "board-foot", items);
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = "Added to Project BOM";
+    } else {
+      addedMessage = "Browser storage blocked";
+    }
+    setTimeout(() => (addedMessage = null), 2400);
+  }
 </script>
 
 <div class="studio-workbench">
@@ -97,6 +160,28 @@
       {#if rate > 0}
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-base font-bold"><span>Estimated total</span><span class="font-mono-num">{symbol}{(order.priceCents / 100).toFixed(2)}</span></div>
       {/if}
+      <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-structural)] pt-4">
+        <button
+          type="button"
+          onclick={handleAddToProject}
+          class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
+        >
+          {#if addedMessage}
+            <Check size={14} />
+            {addedMessage}
+          {:else}
+            <FolderPlus size={14} />
+            Add to Project BOM
+          {/if}
+        </button>
+        <a
+          href={cutOptimizerHref}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+        >
+          Optimize Cuts in 1D Planner
+          <ArrowRight size={14} class="text-[var(--accent-brass)]" />
+        </a>
+      </div>
       <p class="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">Each size rounds up separately to whole boards. Price uses the unrounded volume. Combine equal sizes before applying a spare allowance.</p>
     {:else}
       <p role="alert" class="text-sm">Check dimensions, quantities (1–100,000 whole boards) and price (0–100,000 with up to two decimal places).</p>

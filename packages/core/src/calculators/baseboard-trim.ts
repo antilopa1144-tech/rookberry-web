@@ -256,23 +256,44 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
   const insideCorners = raw.roomShape === "l-shape" ? 5 : 4;
   const outsideCorners = (raw.roomShape === "l-shape" ? 1 : 0) + extraOutsideCorners;
 
-  // Build wall-run cut segments for 1D bin packing
-  const segments: Array<{ label: string; lengthMm: number }> =
+  // Build wall-run cut segments for 1D bin packing, distributing doorway deductions across walls
+  const rawWalls: Array<{ label: string; lengthMm: number }> =
     raw.roomShape === "l-shape"
       ? [
           { label: "North Wall", lengthMm: roomLengthMm },
           { label: "West Wall", lengthMm: roomWidthMm },
-          { label: "South Main", lengthMm: Math.max(200, roomLengthMm - cutoutLengthMm - doorDeductionMm) },
+          { label: "South Main", lengthMm: Math.max(200, roomLengthMm - cutoutLengthMm) },
           { label: "East Wing", lengthMm: Math.max(200, roomWidthMm - cutoutWidthMm) },
           { label: "Inner Return L", lengthMm: cutoutLengthMm },
           { label: "Inner Return W", lengthMm: cutoutWidthMm },
         ]
       : [
           { label: "North Wall", lengthMm: roomLengthMm },
-          { label: "South Wall", lengthMm: Math.max(200, roomLengthMm - doorDeductionMm) },
+          { label: "South Wall", lengthMm: roomLengthMm },
           { label: "East Wall", lengthMm: roomWidthMm },
           { label: "West Wall", lengthMm: roomWidthMm },
         ];
+
+  const segments = rawWalls.map((w) => ({ ...w }));
+  if (doorDeductionMm > 0 && segments.length > 0) {
+    let remainingDeduct = doorDeductionMm;
+    const perDoor = doorCount > 0 ? doorDeductionMm / doorCount : doorDeductionMm;
+    // Distribute doors round-robin across walls first
+    for (let d = 0; d < doorCount && remainingDeduct > 0.5; d++) {
+      const idx = d % segments.length;
+      const seg = segments[idx]!;
+      const take = Math.min(seg.lengthMm, Math.min(perDoor, remainingDeduct));
+      seg.lengthMm = round(seg.lengthMm - take, 2);
+      remainingDeduct = round(remainingDeduct - take, 2);
+    }
+    // Absorb any carry-over deduction from remaining wall lengths
+    for (let i = 0; i < segments.length && remainingDeduct > 0.5; i++) {
+      const seg = segments[i]!;
+      const take = Math.min(seg.lengthMm, remainingDeduct);
+      seg.lengthMm = round(seg.lengthMm - take, 2);
+      remainingDeduct = round(remainingDeduct - take, 2);
+    }
+  }
 
   const cutParts: LinearCutPartInput[] = segments.flatMap((seg, idx) =>
     splitWallRunIfLong(seg.label, `wall-${idx + 1}`, seg.lengthMm, stockLengthMm),

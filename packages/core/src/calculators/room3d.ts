@@ -46,6 +46,7 @@ export interface Room3DResult {
   perimeterM: number;
   baseboardRunM: number;
   materials: MaterialLineItem[];
+  warnings: string[];
   mathProof: MathProofStep[];
 }
 
@@ -307,6 +308,81 @@ export function createDefaultRoom3dInput(
   };
 }
 
+interface Rect2D {
+  x1: number;
+  x2: number;
+  y1: number;
+  y2: number;
+}
+
+/** Exact union area of axis-aligned 2D rectangles in mm² via X-sweep */
+function computeRectUnionAreaMm2(rects: Rect2D[]): number {
+  if (rects.length === 0) return 0;
+  const xs = [...new Set(rects.flatMap((r) => [r.x1, r.x2]))].sort((a, b) => a - b);
+  let area = 0;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const lx = xs[i]!;
+    const rx = xs[i + 1]!;
+    if (rx <= lx) continue;
+    const yIntervals = rects
+      .filter((r) => r.x1 <= lx && r.x2 >= rx)
+      .map((r) => [r.y1, r.y2] as const)
+      .sort((a, b) => a[0] - b[0]);
+    let mergedY = 0;
+    let curStart = -1;
+    let curEnd = -1;
+    for (const [y1, y2] of yIntervals) {
+      if (curEnd < 0) {
+        curStart = y1;
+        curEnd = y2;
+      } else if (y1 <= curEnd) {
+        curEnd = Math.max(curEnd, y2);
+      } else {
+        mergedY += curEnd - curStart;
+        curStart = y1;
+        curEnd = y2;
+      }
+    }
+    if (curEnd >= 0) mergedY += curEnd - curStart;
+    area += (rx - lx) * mergedY;
+  }
+  return area;
+}
+
+/** Exact 1D union length of intervals in mm */
+function computeIntervalUnionMm(intervals: Array<[number, number]>): number {
+  if (intervals.length === 0) return 0;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let curStart = sorted[0]![0];
+  let curEnd = sorted[0]![1];
+  for (let i = 1; i < sorted.length; i++) {
+    const [s, e] = sorted[i]!;
+    if (s <= curEnd) {
+      curEnd = Math.max(curEnd, e);
+    } else {
+      total += curEnd - curStart;
+      curStart = s;
+      curEnd = e;
+    }
+  }
+  return total + (curEnd - curStart);
+}
+
+function estimateContainerUnitPrice(
+  plan: ReturnType<typeof pickOptimalContainers>,
+  isUs: boolean,
+  baseStdCanPrice: number,
+): number {
+  if (plan.totalContainers <= 0) return baseStdCanPrice;
+  const stdSizeL = isUs ? 3.78541 : 2.5;
+  const avgContainerL = plan.totalVolume / plan.totalContainers;
+  const ratio = avgContainerL / stdSizeL;
+  // Bulk containers (e.g. 5 gal / 10 L) carry ~15% per-liter discount vs single cans
+  const bulkFactor = ratio >= 3.5 ? 0.84 : ratio >= 1.8 ? 0.9 : 1;
+  return Math.max(12, Math.round(baseStdCanPrice * ratio * bulkFactor));
+}
+
 export function computeRoom3d(raw: Room3DInput): Room3DResult {
   const terms = getTerminology(raw.marketStandard);
   const dwStd = DRYWALL_STANDARDS[raw.marketStandard];
@@ -333,13 +409,64 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   const perimeterMm = 2 * (roomLengthMm + roomWidthMm);
   const grossWallAreaM2 = (perimeterMm * ceilingHeightMm) / 1_000_000;
 
-  let openingsAreaM2 = 0;
-  let doorWidthsMm = 0;
+  type WallKey = RoomOpening3D["wall"];
+  const warnings: string[] = [];
+  const wallRects: Record<WallKey, Rect2D[]> = { north: [], south: [], east: [], west: [] };
+  const wallDoorSpans: Record<WallKey, Array<[number, number]>> = {
+    north: [],
+    south: [],
+    east: [],
+    west: [],
+  };
+
+  let rawSumAreaMm2 = 0;
+  let clippedCount = 0;
+
   for (const op of raw.openings) {
-    openingsAreaM2 += (op.widthMm * op.heightMm) / 1_000_000;
-    if (op.kind === "door") doorWidthsMm += op.widthMm;
+    const wallLen = op.wall === "north" || op.wall === "south" ? roomLengthMm : roomWidthMm;
+    const rawSill = op.kind === "door" ? 0 : Math.max(0, op.sillHeightMm);
+    const rawX1 = op.offsetMm;
+    const rawX2 = op.offsetMm + op.widthMm;
+    const rawY1 = rawSill;
+    const rawY2 = rawSill + op.heightMm;
+
+    const x1 = clamp(rawX1, 0, wallLen);
+    const x2 = clamp(rawX2, x1, wallLen);
+    const y1 = clamp(rawY1, 0, ceilingHeightMm);
+    const y2 = clamp(rawY2, y1, ceilingHeightMm);
+
+    if (x1 > rawX1 + 1 || x2 < rawX2 - 1 || y2 < rawY2 - 1) {
+      clippedCount += 1;
+    }
+
+    if (x2 > x1 && y2 > y1) {
+      wallRects[op.wall].push({ x1, x2, y1, y2 });
+      rawSumAreaMm2 += (x2 - x1) * (y2 - y1);
+      if (op.kind === "door" && y1 <= 50) {
+        wallDoorSpans[op.wall].push([x1, x2]);
+      }
+    }
   }
-  openingsAreaM2 = Math.min(openingsAreaM2, Math.max(0, grossWallAreaM2 - 1));
+
+  let unionAreaMm2 = 0;
+  let doorWidthsMm = 0;
+  for (const side of ["north", "south", "east", "west"] as const) {
+    unionAreaMm2 += computeRectUnionAreaMm2(wallRects[side]);
+    doorWidthsMm += computeIntervalUnionMm(wallDoorSpans[side]);
+  }
+
+  if (rawSumAreaMm2 - unionAreaMm2 > 1000) {
+    warnings.push(
+      "Overlapping openings detected on the same wall — wall deductions use exact geometric union (no double-subtraction).",
+    );
+  }
+  if (clippedCount > 0) {
+    warnings.push(
+      `${clippedCount} opening${clippedCount > 1 ? "s extend" : " extends"} past a wall edge or ceiling height and ${clippedCount > 1 ? "were" : "was"} clipped to wall bounds.`,
+    );
+  }
+
+  const openingsAreaM2 = Math.min(unionAreaMm2 / 1_000_000, Math.max(0, grossWallAreaM2 - 1));
   const netWallAreaM2 = Math.max(1, grossWallAreaM2 - openingsAreaM2);
   const baseboardRunM = Math.max(0.5, (perimeterMm - doorWidthsMm) / 1000);
 
@@ -428,19 +555,19 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       affiliateQuery: "acoustic wood slat wall panel",
     });
   } else {
-    // Paint + Primer
-    const paintLiters = ((netWallAreaM2 * raw.paintCoats) / 9.5) * wasteFactor;
+    // Paint + Primer (aligned with paint.ts at 9.3 m²/L + container-scaled pricing)
+    const paintLiters = ((netWallAreaM2 * raw.paintCoats) / 9.3) * wasteFactor;
     const paintPlan = pickOptimalContainers(paintLiters, dwStd.primerContainers);
     materials.push({
       id: "room-wall-paint",
       category: "finishing",
       name: `Interior Wall Paint (${raw.paintCoats} coats)`,
-      subtitle: `Packaged: ${paintPlan.displayName}`,
+      subtitle: `Packaged: ${paintPlan.displayName} (${formatLiquid(paintPlan.totalVolume, raw.marketStandard)} total)`,
       exactQtyLabel: formatLiquid(paintLiters, raw.marketStandard),
       purchaseCount: paintPlan.totalContainers,
       purchaseUnitLabel: paintPlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: paintPlan.displayName,
-      defaultUnitPrice: isUs ? 44 : 38,
+      defaultUnitPrice: estimateContainerUnitPrice(paintPlan, isUs, isUs ? 44 : 36),
       affiliateQuery: "interior matte wall paint",
     });
   }
@@ -501,6 +628,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
     perimeterM: round(perimeterMm / 1000, 2),
     baseboardRunM: round(baseboardRunM, 2),
     materials,
+    warnings,
     mathProof,
   };
 }

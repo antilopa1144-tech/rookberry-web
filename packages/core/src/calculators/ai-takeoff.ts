@@ -4,11 +4,11 @@ import { encodeShareState } from "../share/codec";
 import { formatArea, formatLinear, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 import { computeDrywall, createDefaultDrywallInput, type MaterialLineItem } from "./drywall";
 import { computePaint, createDefaultPaintInput } from "./paint";
-import { computeTile, createDefaultTileInput } from "../layouts/tile";
+import { computeTile, createDefaultTileInput, TILE_STANDARDS } from "../layouts/tile";
 import { computeConcrete, createDefaultConcreteInput } from "./concrete";
 import { computeDeck, createDefaultDeckInput } from "../layouts/deck";
 import { computeWireGauge, createDefaultWireGaugeInput } from "./wire-gauge";
-import { computeInsulation, createDefaultInsulationInput } from "./insulation";
+import { computeInsulation, createDefaultInsulationInput, INSULATION_SPECS } from "./insulation";
 import { computePaverPatio, createDefaultPaverPatioInput } from "./paver-patio";
 import { computeHvac, createDefaultHvacInput } from "./hvac";
 
@@ -190,15 +190,15 @@ export function parseProjectBrief(
   const parsed = extractDimensionsFromBrief(prompt, marketStandard, unitSystem);
 
   const scopes: string[] = [];
-  if (/(drywall|sheetrock|plasterboard|gypsum|basement|bedroom|remodel|wall)/.test(lower)) scopes.push("drywall");
-  if (/(paint|primer|emulsion|coat|remodel|bedroom|room)/.test(lower)) scopes.push("paint");
-  if (/(tile|floor|lvp|ceramic|porcelain|bathroom|kitchen)/.test(lower)) scopes.push("tile");
-  if (/(insulat|r-13|r-19|r-30|r-38|r-49|mineral wool|batt|attic|cellulose)/.test(lower)) scopes.push("insulation");
-  if (/(concrete|slab|footing|sonotube|cement|foundation|garage)/.test(lower)) scopes.push("concrete");
-  if (/(deck|decking|trex|composite|joist)/.test(lower)) scopes.push("deck");
-  if (/(paver|patio|herringbone|flagstone|block paving|terrace)/.test(lower)) scopes.push("paver-patio");
-  if (/(wire|awg|gauge|breaker|ev|charger|wallbox|amp|volt|subpanel|feeder|circuit)/.test(lower)) scopes.push("wire-gauge");
-  if (/(hvac|mini-split|mini split|btu|air condition|ac |heat pump|cooling)/.test(lower)) scopes.push("hvac");
+  if (/\b(drywall|sheetrock|plasterboard|gypsum|basement|bedroom|remodel|walls?)\b/.test(lower)) scopes.push("drywall");
+  if (/\b(paint|primer|emulsion|coats?|remodel|bedroom|room)\b/.test(lower)) scopes.push("paint");
+  if (/\b(tile|tiles|floor|flooring|lvp|ceramic|porcelain|bathroom|kitchen)\b/.test(lower)) scopes.push("tile");
+  if (/(insulat|\br-13\b|\br-19\b|\br-30\b|\br-38\b|\br-49\b|mineral wool|batts?|attic|cellulose)/.test(lower)) scopes.push("insulation");
+  if (/\b(concrete|slab|footing|sonotube|cement|foundation|garage)\b/.test(lower)) scopes.push("concrete");
+  if (/\b(deck|decking|trex|composite|joists?)\b/.test(lower)) scopes.push("deck");
+  if (/\b(paver|pavers|patio|herringbone|flagstone|block paving|terrace)\b/.test(lower)) scopes.push("paver-patio");
+  if (/\b(wire|wiring|awg|gauge|breaker|ev|charger|wallbox|amps?|volts?|subpanel|feeder|circuit)\b/.test(lower)) scopes.push("wire-gauge");
+  if (/\b(hvac|mini-split|mini split|btu|air condition|ac|heat pump|cooling)\b/.test(lower)) scopes.push("hvac");
 
   if (scopes.length === 0) {
     scopes.push("drywall", "paint", "tile");
@@ -209,12 +209,32 @@ export function parseProjectBrief(
 
   for (const scope of uniqueScopes) {
     if (scope === "drywall") {
+      const dwOpenings = [];
+      if (parsed.doors > 0) {
+        dwOpenings.push({
+          id: "brief-doors",
+          label: "Interior Door",
+          widthMm: marketStandard === "us" ? 914 : 900,
+          heightMm: marketStandard === "us" ? 2032 : 2050,
+          count: parsed.doors,
+        });
+      }
+      if (parsed.windows > 0) {
+        dwOpenings.push({
+          id: "brief-windows",
+          label: "Standard Window",
+          widthMm: marketStandard === "us" ? 914 : 1200,
+          heightMm: marketStandard === "us" ? 1219 : 1200,
+          count: parsed.windows,
+        });
+      }
       const inp = {
         ...createDefaultDrywallInput(marketStandard, unitSystem),
         scope: "room-walls" as const,
         wallLengthMm: parsed.lengthMm,
         roomWidthMm: parsed.widthMm,
         wallHeightMm: parsed.heightMm,
+        openings: dwOpenings,
       };
       const res = computeDrywall(inp);
       const meta = catalogMeta("drywall");
@@ -248,10 +268,37 @@ export function parseProjectBrief(
         materials: res.materials.map((m) => ({ ...m, id: `ai-paint-${m.id}` })),
       });
     } else if (scope === "tile") {
+      const baseTile = createDefaultTileInput(marketStandard, unitSystem);
+      const tileSizeMatch = prompt.match(/(\d{2,4})\s*(?:x|×)\s*(\d{2,4})\s*(?:mm|cm|in|")?\s*tile/i);
+      let tilePresetId = baseTile.tilePresetId;
+      let tileWidthMm = baseTile.tileWidthMm;
+      let tileLengthMm = baseTile.tileLengthMm;
+      if (tileSizeMatch) {
+        const a = Number(tileSizeMatch[1]);
+        const b = Number(tileSizeMatch[2]);
+        if (Number.isFinite(a) && Number.isFinite(b) && a >= 50 && b >= 50) {
+          const matchedPreset = TILE_STANDARDS[marketStandard].tiles.find(
+            (t) =>
+              (Math.abs(t.tileWidthMm - a) < 5 && Math.abs(t.tileLengthMm - b) < 5) ||
+              (Math.abs(t.tileWidthMm - b) < 5 && Math.abs(t.tileLengthMm - a) < 5),
+          );
+          if (matchedPreset) {
+            tilePresetId = matchedPreset.id;
+            tileWidthMm = matchedPreset.tileWidthMm;
+            tileLengthMm = matchedPreset.tileLengthMm;
+          } else {
+            tileWidthMm = a;
+            tileLengthMm = b;
+          }
+        }
+      }
       const inp = {
-        ...createDefaultTileInput(marketStandard, unitSystem),
+        ...baseTile,
         roomLengthMm: parsed.lengthMm,
         roomWidthMm: parsed.widthMm,
+        tilePresetId,
+        tileWidthMm,
+        tileLengthMm,
       };
       const res = computeTile(inp);
       const meta = catalogMeta("tile");
@@ -265,8 +312,26 @@ export function parseProjectBrief(
         materials: res.materials.map((m) => ({ ...m, id: `ai-tile-${m.id}` })),
       });
     } else if (scope === "insulation") {
+      const baseInsul = createDefaultInsulationInput(marketStandard, unitSystem);
+      const insulThickMatch = prompt.match(/(?:mineral wool|insulation|batt|batts|rockwool|wool)\s*(\d{2,3})\s*mm/i)
+        ?? prompt.match(/(\d{2,3})\s*mm\s*(?:mineral wool|insulation|batt|batts|rockwool|wool)/i);
+      let specId = baseInsul.specId;
+      let cavityDepthMm = baseInsul.cavityDepthMm;
+      if (insulThickMatch) {
+        const targetMm = Number(insulThickMatch[1]);
+        const specs = INSULATION_SPECS[marketStandard];
+        const closest = [...specs].sort(
+          (a, b) => Math.abs(a.thicknessMm - targetMm) - Math.abs(b.thicknessMm - targetMm),
+        )[0];
+        if (closest) {
+          specId = closest.id;
+          cavityDepthMm = closest.thicknessMm;
+        }
+      }
       const inp = {
-        ...createDefaultInsulationInput(marketStandard, unitSystem),
+        ...baseInsul,
+        specId,
+        cavityDepthMm,
         areaLengthMm: parsed.lengthMm,
         areaWidthMm: parsed.heightMm,
       };

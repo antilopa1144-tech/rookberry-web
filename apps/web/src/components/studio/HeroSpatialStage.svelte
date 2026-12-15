@@ -81,6 +81,31 @@
   let modelGroup: import("three").Group | null = null;
   let animId = 0;
   let resizeObserver: ResizeObserver | null = null;
+  let intersectionObserver: IntersectionObserver | null = null;
+  let handleVisibilityChange: (() => void) | null = null;
+  let isVisible = true;
+  let isTabActive = true;
+  let isInteracting = false;
+  let settleFrames = 0;
+
+  function renderFrame() {
+    animId = 0;
+    if (!renderer || !scene || !camera || !isVisible || !isTabActive) return;
+    controls?.update();
+    renderer.render(scene, camera);
+    const keepSpinning = Boolean(controls?.autoRotate) || isInteracting || settleFrames > 0;
+    if (settleFrames > 0) settleFrames -= 1;
+    if (keepSpinning) {
+      animId = requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function scheduleRender(frames = 1) {
+    settleFrames = Math.max(settleFrames, frames);
+    if (!animId && renderer && scene && camera && isVisible && isTabActive) {
+      animId = requestAnimationFrame(renderFrame);
+    }
+  }
 
   function makeConcreteTexture(THREE: typeof import("three")) {
     const c = document.createElement("canvas");
@@ -324,6 +349,7 @@
 
     modelGroup = group;
     scene.add(group);
+    scheduleRender(2);
   }
 
   function applyHeroCamera(mode: "iso" | "top") {
@@ -338,6 +364,7 @@
       controls.target.set(0, 0.85, 0);
     }
     controls.update();
+    scheduleRender(6);
   }
 
   onMount(async () => {
@@ -357,7 +384,7 @@
 
       camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 80);
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -385,7 +412,16 @@
       controls.autoRotate = true;
       controls.autoRotateSpeed = 0.45;
       controls.addEventListener("start", () => {
+        isInteracting = true;
         if (controls) controls.autoRotate = false;
+        scheduleRender(10);
+      });
+      controls.addEventListener("change", () => {
+        if (!controls?.autoRotate) scheduleRender(2);
+      });
+      controls.addEventListener("end", () => {
+        isInteracting = false;
+        scheduleRender(24);
       });
 
       modelGroup = new THREE.Group();
@@ -401,17 +437,39 @@
         camera.aspect = nw / nh;
         camera.updateProjectionMatrix();
         renderer.setSize(nw, nh);
+        scheduleRender(2);
       });
       resizeObserver.observe(canvasHost);
 
-      const animate = () => {
-        animId = requestAnimationFrame(animate);
-        controls?.update();
-        if (renderer && scene && camera) {
-          renderer.render(scene, camera);
+      isTabActive = !document.hidden;
+      handleVisibilityChange = () => {
+        isTabActive = !document.hidden;
+        if (isTabActive && isVisible) {
+          scheduleRender(2);
+        } else if (animId) {
+          cancelAnimationFrame(animId);
+          animId = 0;
         }
       };
-      animate();
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+
+      if (typeof IntersectionObserver !== "undefined") {
+        intersectionObserver = new IntersectionObserver(
+          (entries) => {
+            isVisible = entries.some((entry) => entry.isIntersecting);
+            if (isVisible && isTabActive) {
+              scheduleRender(2);
+            } else if (animId) {
+              cancelAnimationFrame(animId);
+              animId = 0;
+            }
+          },
+          { threshold: 0.01 },
+        );
+        intersectionObserver.observe(canvasHost);
+      }
+
+      scheduleRender(2);
     } catch {
       threeReady = false;
     }
@@ -419,6 +477,10 @@
 
   onDestroy(() => {
     if (animId) cancelAnimationFrame(animId);
+    if (handleVisibilityChange) {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
+    intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
     controls?.dispose();
     if (modelGroup) disposeGroup(modelGroup);

@@ -106,6 +106,19 @@ export function createDefaultPaintInput(
   };
 }
 
+function estimatePaintUnitPrice(
+  plan: ReturnType<typeof pickOptimalContainers>,
+  isUs: boolean,
+  baseStdCanPrice: number,
+): number {
+  if (plan.totalContainers <= 0) return baseStdCanPrice;
+  const stdSizeL = isUs ? GAL_US_IN_LITERS : 2.5;
+  const avgContainerL = plan.totalVolume / plan.totalContainers;
+  const ratio = avgContainerL / stdSizeL;
+  const bulkFactor = ratio >= 3.5 ? 0.84 : ratio >= 1.8 ? 0.9 : 1;
+  return Math.max(12, Math.round(baseStdCanPrice * ratio * bulkFactor));
+}
+
 export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   const isUs = raw.marketStandard === "us";
   const roomLengthMm = clamp(raw.roomLengthMm, 800, 30_000);
@@ -137,12 +150,12 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       id: "paint-walls",
       category: "finishing",
       name: `Interior Wall Paint (${raw.coats} coat${raw.coats > 1 ? "s" : ""})`,
-      subtitle: `Smart packaging: ${wallPaintPlan.displayName} (${SCENARIOS[raw.scenario].label})`,
+      subtitle: `Packaged: ${wallPaintPlan.displayName} (${formatLiquid(wallPaintPlan.totalVolume, raw.marketStandard)} total · ${SCENARIOS[raw.scenario].label})`,
       exactQtyLabel: formatLiquid(wallPaintLiters, raw.marketStandard),
       purchaseCount: wallPaintPlan.totalContainers,
       purchaseUnitLabel: wallPaintPlan.totalContainers === 1 ? "can" : "cans",
-      packSizeLabel: wallPaintPlan.displayName,
-      defaultUnitPrice: isUs ? 44 : 36,
+      packSizeLabel: `${wallPaintPlan.displayName} (${formatLiquid(wallPaintPlan.totalVolume, raw.marketStandard)})`,
+      defaultUnitPrice: estimatePaintUnitPrice(wallPaintPlan, isUs, isUs ? 44 : 36),
       affiliateQuery: "interior wall paint eggshell",
     },
   ];
@@ -154,12 +167,12 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       id: "paint-accent",
       category: "finishing",
       name: `Accent Wall Paint (${raw.coats} coats)`,
-      subtitle: `Smart packaging: ${accentPlan.displayName}`,
+      subtitle: `Packaged: ${accentPlan.displayName} (${formatLiquid(accentPlan.totalVolume, raw.marketStandard)} total)`,
       exactQtyLabel: formatLiquid(accentL, raw.marketStandard),
       purchaseCount: accentPlan.totalContainers,
       purchaseUnitLabel: accentPlan.totalContainers === 1 ? "can" : "cans",
-      packSizeLabel: accentPlan.displayName,
-      defaultUnitPrice: isUs ? 46 : 38,
+      packSizeLabel: `${accentPlan.displayName} (${formatLiquid(accentPlan.totalVolume, raw.marketStandard)})`,
+      defaultUnitPrice: estimatePaintUnitPrice(accentPlan, isUs, isUs ? 46 : 38),
       affiliateQuery: "accent wall interior paint",
     });
   }
@@ -172,12 +185,12 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       id: "paint-ceiling",
       category: "finishing",
       name: "Flat Ceiling Paint (2 coats)",
-      subtitle: `Smart packaging: ${ceilPlan.displayName}`,
+      subtitle: `Packaged: ${ceilPlan.displayName} (${formatLiquid(ceilPlan.totalVolume, raw.marketStandard)} total)`,
       exactQtyLabel: formatLiquid(ceilingPaintLiters, raw.marketStandard),
       purchaseCount: ceilPlan.totalContainers,
       purchaseUnitLabel: ceilPlan.totalContainers === 1 ? "can" : "cans",
-      packSizeLabel: ceilPlan.displayName,
-      defaultUnitPrice: isUs ? 36 : 30,
+      packSizeLabel: `${ceilPlan.displayName} (${formatLiquid(ceilPlan.totalVolume, raw.marketStandard)})`,
+      defaultUnitPrice: estimatePaintUnitPrice(ceilPlan, isUs, isUs ? 36 : 30),
       affiliateQuery: "flat white ceiling paint",
     });
   }
@@ -191,12 +204,12 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       id: "paint-primer",
       category: "finishing",
       name: "High-Build Primer / Sealer (1 coat)",
-      subtitle: `Smart packaging: ${primePlan.displayName}`,
+      subtitle: `Packaged: ${primePlan.displayName} (${formatLiquid(primePlan.totalVolume, raw.marketStandard)} total)`,
       exactQtyLabel: formatLiquid(primerLiters, raw.marketStandard),
       purchaseCount: primePlan.totalContainers,
       purchaseUnitLabel: primePlan.totalContainers === 1 ? "can" : "cans",
-      packSizeLabel: primePlan.displayName,
-      defaultUnitPrice: isUs ? 32 : 26,
+      packSizeLabel: `${primePlan.displayName} (${formatLiquid(primePlan.totalVolume, raw.marketStandard)})`,
+      defaultUnitPrice: estimatePaintUnitPrice(primePlan, isUs, isUs ? 32 : 26),
       affiliateQuery: "drywall primer sealer",
     });
   }

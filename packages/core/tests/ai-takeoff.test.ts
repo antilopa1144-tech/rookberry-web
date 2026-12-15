@@ -33,4 +33,27 @@ describe("AI & Natural-Language Project Brief Parser", () => {
     expect(res.parsed.thicknessMm).toBe(120);
     expect(res.detectedScopes).toEqual(expect.arrayContaining(["wire-gauge", "concrete", "paver-patio"]));
   });
+
+  it("A06: forwards explicit 0 doors/0 windows to drywall and avoids false drywall match on wallbox", () => {
+    const room = parseProjectBrief(
+      "5m x 4m, ceiling 2.5m, drywall and paint, 0 doors 0 windows",
+      "eu",
+      "metric",
+    );
+    expect(room.parsed.doors).toBe(0);
+    expect(room.parsed.windows).toBe(0);
+    const drywallMod = room.modules.find((m) => m.toolId === "drywall");
+    const paintMod = room.modules.find((m) => m.toolId === "paint");
+    expect(drywallMod).toBeDefined();
+    expect(paintMod).toBeDefined();
+    expect(drywallMod!.headlineMetric).toContain("20 sheets");
+
+    const ev = parseProjectBrief(
+      "11 kW 400V 3-phase wallbox 35m cable run",
+      "eu",
+      "metric",
+    );
+    expect(ev.detectedScopes).toContain("wire-gauge");
+    expect(ev.detectedScopes).not.toContain("drywall");
+  });
 });

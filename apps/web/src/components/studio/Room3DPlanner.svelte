@@ -2,6 +2,7 @@
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount, onDestroy } from "svelte";
   import {
+    AlertTriangle,
     Check,
     ChevronDown,
     ExternalLink,
@@ -80,6 +81,40 @@
   let roomGroup: import("three").Group | null = null;
   let animFrameId = 0;
   let resizeObserver: ResizeObserver | null = null;
+  let intersectionObserver: IntersectionObserver | null = null;
+  let handleVisibilityChange: (() => void) | null = null;
+  let isVisible = true;
+  let isTabActive = true;
+  let isInteracting = false;
+  let settleFrames = 0;
+  let pendingRender = false;
+
+  function renderFrame() {
+    animFrameId = 0;
+    if (!renderer || !scene || !camera || !isVisible || !isTabActive) {
+      pendingRender = true;
+      return;
+    }
+    pendingRender = false;
+    controls?.update();
+    renderer.render(scene, camera);
+    if (settleFrames > 0) settleFrames -= 1;
+    if (isInteracting || settleFrames > 0) {
+      animFrameId = requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function scheduleRender(frames = 1) {
+    settleFrames = Math.max(settleFrames, frames);
+    if (!renderer || !scene || !camera) return;
+    if (!isVisible || !isTabActive) {
+      pendingRender = true;
+      return;
+    }
+    if (!animFrameId) {
+      animFrameId = requestAnimationFrame(renderFrame);
+    }
+  }
 
   function makeFloorTexture(THREE: typeof import("three"), finish: RoomFloorFinish) {
     const canvas = document.createElement("canvas");
@@ -308,6 +343,7 @@
 
     roomGroup = group;
     scene.add(group);
+    scheduleRender(2);
   }
 
   function applyCameraPreset(preset: "iso" | "front" | "top" | "eye") {
@@ -332,6 +368,7 @@
       controls.target.set(0, 0.95, 0);
     }
     controls.update();
+    scheduleRender(6);
   }
 
   function applyPreset(id: string) {
@@ -399,7 +436,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "room-3d",
       result.materials.map((item) => ({
@@ -412,8 +449,12 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length}`;
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length}`;
+    } else {
+      addedMessage = "Storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -457,7 +498,7 @@
 
       camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -474,6 +515,17 @@
       controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
+      controls.addEventListener("start", () => {
+        isInteracting = true;
+        scheduleRender(12);
+      });
+      controls.addEventListener("change", () => {
+        scheduleRender(12);
+      });
+      controls.addEventListener("end", () => {
+        isInteracting = false;
+        scheduleRender(28);
+      });
 
       roomGroup = new THREE.Group();
       scene.add(roomGroup);
@@ -487,17 +539,39 @@
         camera.aspect = nw / h;
         camera.updateProjectionMatrix();
         renderer.setSize(nw, h);
+        scheduleRender(2);
       });
       resizeObserver.observe(canvasContainer);
 
-      const animate = () => {
-        animFrameId = requestAnimationFrame(animate);
-        controls?.update();
-        if (renderer && scene && camera) {
-          renderer.render(scene, camera);
+      isTabActive = !document.hidden;
+      handleVisibilityChange = () => {
+        isTabActive = !document.hidden;
+        if (isTabActive && isVisible && pendingRender) {
+          scheduleRender(2);
+        } else if (!isTabActive && animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = 0;
         }
       };
-      animate();
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+
+      if (typeof IntersectionObserver !== "undefined") {
+        intersectionObserver = new IntersectionObserver(
+          (entries) => {
+            isVisible = entries.some((entry) => entry.isIntersecting);
+            if (isVisible && isTabActive && pendingRender) {
+              scheduleRender(2);
+            } else if (!isVisible && animFrameId) {
+              cancelAnimationFrame(animFrameId);
+              animFrameId = 0;
+            }
+          },
+          { threshold: 0.01 },
+        );
+        intersectionObserver.observe(canvasContainer);
+      }
+
+      scheduleRender(2);
     } catch {
       threeError = "WebGL 3D preview unavailable in this browser; switched to 2D Plan.";
       viewTab = "2d";
@@ -506,6 +580,10 @@
 
   onDestroy(() => {
     if (animFrameId) cancelAnimationFrame(animFrameId);
+    if (handleVisibilityChange) {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
+    intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
     controls?.dispose();
     if (roomGroup) disposeGroup(roomGroup);
@@ -747,6 +825,19 @@
   <section id="plan" class="relative min-w-0 overflow-hidden" aria-label="3D viewport">
     {#if threeError}
       <p class="p-3 text-xs text-[var(--accent-brass)]">{threeError}</p>
+    {/if}
+    {#if result.warnings.length > 0}
+      <div
+        role="alert"
+        class="mx-3 mt-3 flex items-start gap-2 rounded-xl border border-[var(--status-waste)] bg-[var(--status-waste-soft)] px-3 py-2 text-xs text-[var(--status-waste)]"
+      >
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+        <div class="space-y-0.5">
+          {#each result.warnings as warning}
+            <p class="font-medium">{warning}</p>
+          {/each}
+        </div>
+      </div>
     {/if}
 
     {#if viewTab === "3d"}

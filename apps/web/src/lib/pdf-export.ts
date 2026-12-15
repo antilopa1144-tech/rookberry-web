@@ -31,6 +31,8 @@ import {
   type TileCalculatorResult,
   type UnitSystem,
   type WireGaugeResult,
+  type WorkshopPartInput,
+  type WorkshopSheetQuoteResult,
 } from "@kerfkit/core";
 import type { StoredBomItem, StoredQuoteSettings } from "./db";
 
@@ -1566,4 +1568,136 @@ export async function downloadBaseboardTrimPdf(options: {
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
+}
+
+export async function downloadWorkshopClientQuotePdf(options: {
+  projectTitle?: string;
+  stockLabel: string;
+  unitSystem: UnitSystem;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  quote: WorkshopSheetQuoteResult;
+  parts: WorkshopPartInput[];
+}) {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { stockLabel, unitSystem, paperFormat, currencySymbol, quote, parts } = options;
+  const projectTitle = options.projectTitle?.trim() || "Custom Panel Cutting & Edge Banding";
+
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const mono = await doc.embedFont(StandardFonts.Courier);
+  const [pageW, pageH] = getPageDimensions(paperFormat);
+
+  let page = doc.addPage([pageW, pageH]);
+  let y = pageH - 42;
+  const margin = 40;
+  const contentW = pageW - margin * 2;
+  const ink = rgb(0.08, 0.075, 0.067);
+  const muted = rgb(0.39, 0.365, 0.333);
+  const rule = rgb(0.86, 0.84, 0.8);
+  const brass = rgb(0.65, 0.41, 0.14);
+
+  const fmtMoney = (v: number) => toPdfSafeText(`${currencySymbol}${v.toFixed(2)}`);
+  const edgeLabel = (p: WorkshopPartInput["edgeBanding"]) =>
+    p === "all_four" ? "4 sides" : p === "two_long" ? "2 long" : "None";
+
+  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Client Cutting Quote`), {
+    x: margin,
+    y,
+    size: 16,
+    font: fontBold,
+    color: ink,
+  });
+  y -= 18;
+  page.drawText(
+    toPdfSafeText(`Project: ${projectTitle} | Stock: ${stockLabel} | Date: ${new Date().toISOString().slice(0, 10)}`),
+    { x: margin, y, size: 9.5, font, color: muted },
+  );
+  y -= 24;
+
+  // Pricing summary box (client-facing: never exposes internal shop markup %)
+  const summaryRows: Array<[string, string]> = [
+    [
+      `Sheet Material (${quote.sheetsCount} ${quote.sheetsCount === 1 ? "sheet" : "sheets"} — ${stockLabel})`,
+      fmtMoney(quote.sheetsCost),
+    ],
+  ];
+  if (quote.edgeBandingMeters > 0) {
+    summaryRows.push([
+      `Edge Banding (${formatLinear(quote.edgeBandingMeters, unitSystem)})`,
+      fmtMoney(quote.edgeBandingCost),
+    ]);
+  }
+  if (quote.setupFee > 0) {
+    summaryRows.push(["Machine Setup & CNC / Panel Saw Prep", fmtMoney(quote.setupFee)]);
+  }
+  if (quote.markupAmount > 0 && !quote.minimumApplied) {
+    summaryRows.push(["Fabrication & Handling", fmtMoney(quote.markupAmount)]);
+  }
+  if (quote.minimumApplied) {
+    summaryRows.push([`Minimum Shop Order Adjustment`, fmtMoney(quote.minimumOrder)]);
+  }
+  if (quote.taxAmount > 0) {
+    summaryRows.push(["Estimated Tax", fmtMoney(quote.taxAmount)]);
+  }
+
+  page.drawText("QUOTE SUMMARY", { x: margin, y, size: 9, font: fontBold, color: muted });
+  y -= 14;
+  for (const [label, amount] of summaryRows) {
+    page.drawText(toPdfSafeText(label), { x: margin, y, size: 9.5, font, color: ink });
+    const amtW = mono.widthOfTextAtSize(amount, 9.5);
+    page.drawText(amount, { x: margin + contentW - amtW, y, size: 9.5, font: mono, color: ink });
+    y -= 14;
+  }
+
+  page.drawLine({ start: { x: margin, y: y + 4 }, end: { x: margin + contentW, y: y + 4 }, thickness: 0.75, color: rule });
+  y -= 10;
+  const totalText = fmtMoney(quote.grandTotal);
+  page.drawText("TOTAL CLIENT ESTIMATE", { x: margin, y, size: 11, font: fontBold, color: ink });
+  const totW = fontBold.widthOfTextAtSize(totalText, 12);
+  page.drawText(totalText, { x: margin + contentW - totW, y, size: 12, font: fontBold, color: brass });
+  y -= 28;
+
+  // Part schedule
+  page.drawText("PANEL SCHEDULE", { x: margin, y, size: 9, font: fontBold, color: muted });
+  y -= 14;
+
+  const drawHeader = () => {
+    page.drawText("Part", { x: margin, y, size: 8.5, font: fontBold, color: muted });
+    page.drawText("Dimensions", { x: margin + 210, y, size: 8.5, font: fontBold, color: muted });
+    page.drawText("Qty", { x: margin + 355, y, size: 8.5, font: fontBold, color: muted });
+    page.drawText("Edge Banding", { x: margin + 405, y, size: 8.5, font: fontBold, color: muted });
+    y -= 6;
+    page.drawLine({ start: { x: margin, y }, end: { x: margin + contentW, y }, thickness: 0.5, color: rule });
+    y -= 12;
+  };
+  drawHeader();
+
+  for (const p of parts) {
+    if (y < 70) {
+      page = doc.addPage([pageW, pageH]);
+      y = pageH - 42;
+      drawHeader();
+    }
+    const dim = `${formatMm(p.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(p.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
+    page.drawText(toPdfSafeText(p.label.slice(0, 34)), { x: margin, y, size: 8.5, font, color: ink });
+    page.drawText(toPdfSafeText(dim), { x: margin + 210, y, size: 8.5, font: mono, color: ink });
+    page.drawText(String(p.quantity), { x: margin + 355, y, size: 8.5, font: mono, color: ink });
+    page.drawText(edgeLabel(p.edgeBanding), { x: margin + 405, y, size: 8.5, font, color: muted });
+    y -= 13;
+  }
+
+  y -= 18;
+  if (y < 70) {
+    page = doc.addPage([pageW, pageH]);
+    y = pageH - 42;
+  }
+  page.drawText(
+    "Client Approval: _________________________________    Date: _______________",
+    { x: margin, y, size: 8.5, font, color: muted },
+  );
+
+  const bytes = await saveBrandedPdf(doc, { headerMark: true });
+  triggerPdfDownload(bytes, "rookberry-client-cut-quote.pdf");
 }

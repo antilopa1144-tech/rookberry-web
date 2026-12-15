@@ -20,12 +20,14 @@
     formatMm,
     LINEAR_CUT_STARTERS,
     LINEAR_STOCK_PRESETS,
+    type LinearCutLayoutResult,
     type LinearCutPartInput,
     type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject, getDb } from "../../lib/db";
   import { downloadLinearCutPdf } from "../../lib/pdf-export";
+  import { runLinearCutAsync } from "../../lib/cut-runner";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
 
@@ -65,14 +67,41 @@
     presetsForMarket.find((p) => p.id === stockPresetId) ?? presetsForMarket[0]!,
   );
 
-  const result = $derived(
+  let computeSeq = 0;
+  let result = $state<LinearCutLayoutResult>(
     calculateLinearCutLayout({
+      stockLengthMm: 2438.4,
+      sawKerfMm: 3.175,
+      reusableOffcutMm: 304.8,
+      parts: LINEAR_CUT_STARTERS.us[0]!.parts.map((p) => ({ ...p })),
+    }),
+  );
+
+  $effect(() => {
+    const inputSnapshot = {
       stockLengthMm,
       sawKerfMm,
       reusableOffcutMm,
-      parts,
-    }),
-  );
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        lengthMm: p.lengthMm,
+        quantity: p.quantity,
+      })),
+    };
+    const seq = ++computeSeq;
+    runLinearCutAsync(inputSnapshot)
+      .then((next) => {
+        if (seq === computeSeq) {
+          result = next;
+        }
+      })
+      .catch(() => {
+        if (seq === computeSeq) {
+          result = calculateLinearCutLayout(inputSnapshot);
+        }
+      });
+  });
 
   function loadStarter(starterId: string) {
     const starter = startersForMarket.find((s) => s.id === starterId) ?? startersForMarket[0];

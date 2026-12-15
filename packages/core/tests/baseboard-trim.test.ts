@@ -61,4 +61,18 @@ describe("computeBaseboardTrim", () => {
     expect(res.cutList.stockCount).toBeGreaterThanOrEqual(4);
     expect(res.cutList.stock.length).toBe(res.cutList.stockCount);
   });
+
+  it("A05: distributes multiple doors across walls so cut-list exact length matches net linear run", () => {
+    const res = computeBaseboardTrim({
+      ...createDefaultBaseboardTrimInput("eu", "metric"),
+      roomShape: "rect",
+      roomLengthMm: 3000,
+      roomWidthMm: 3000,
+      doorCount: 4,
+      doorWidthMm: 900,
+    });
+
+    expect(res.netLinearM).toBe(8.4);
+    expect(res.cutList.exactLengthM).toBe(8.4);
+  });
 });

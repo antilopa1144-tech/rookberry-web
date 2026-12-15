@@ -4,9 +4,11 @@
   import {
     AlertTriangle,
     Check,
+    ClipboardPaste,
     Code2,
     ExternalLink,
     FileDown,
+    FileSpreadsheet,
     FolderPlus,
     Plus,
     RotateCcw,
@@ -16,6 +18,7 @@
   } from "@lucide/svelte";
   import {
     calculatePanelCutLayout,
+    computeWorkshopSheetQuote,
     decodeShareState,
     encodeShareState,
     formatArea,
@@ -23,15 +26,21 @@
     formatMm,
     PANEL_CUT_STARTERS,
     PANEL_STOCK_PRESETS,
+    parseCutListTable,
+    type EdgeBandingPreset,
     type MarketStandard,
     type PanelCutPartInput,
+    type PanelCutResult,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject, getDb } from "../../lib/db";
-  import { downloadPanelCutPdf } from "../../lib/pdf-export";
+  import { downloadPanelCutPdf, downloadWorkshopClientQuotePdf } from "../../lib/pdf-export";
+  import { runPanelCutAsync } from "../../lib/cut-runner";
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+
+  type SheetPartRow = PanelCutPartInput & { edgeBanding?: EdgeBandingPreset };
 
   interface SharePayload {
     v: 1;
@@ -43,7 +52,7 @@
     edgeTrimMm: number;
     minReusableOffcutMm: number;
     allowRotation: boolean;
-    parts: PanelCutPartInput[];
+    parts: SheetPartRow[];
   }
 
   let { embed = false }: { embed?: boolean } = $props();
@@ -56,17 +65,26 @@
   let minReusableOffcutMm = $state(304.8);
   let allowRotation = $state(true);
   let customUnitPrice = $state<number | null>(null);
-  let parts = $state<PanelCutPartInput[]>(
-    PANEL_CUT_STARTERS.us[0]!.parts.map((p) => ({ ...p })),
+  let parts = $state<SheetPartRow[]>(
+    PANEL_CUT_STARTERS.us[0]!.parts.map((p) => ({ ...p, edgeBanding: "none" as EdgeBandingPreset })),
   );
 
   let checkedPieceIds = $state<Set<string>>(new Set());
+  let hoveredPieceId = $state<string | null>(null);
   let hoveredPanel = $state<{ label: string; dims: string } | null>(null);
+  let pasteOpen = $state(false);
+  let pasteText = $state("");
+  let edgeBandingRatePerM = $state(2.5);
+  let workshopSetupFee = $state(15);
+  let workshopMinOrder = $state(0);
+  let workshopTaxPercent = $state(0);
   let embedModalOpen = $state(false);
   let shareCopied = $state(false);
   let addedMessage = $state<string | null>(null);
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
+  let isOptimizing = $state(false);
+  let computeSeq = 0;
 
   const market = $derived(regionStore.marketStandard);
   const unitSystem = $derived(regionStore.unitSystem);
@@ -79,15 +97,72 @@
   );
   const effectiveUnitPrice = $derived(customUnitPrice ?? activeStockPreset.unitPrice);
 
-  const result = $derived(
+  let result = $state<PanelCutResult>(
     calculatePanelCutLayout({
+      stockWidthMm: 1219.2,
+      stockHeightMm: 2438.4,
+      kerfMm: 3.175,
+      edgeTrimMm: 0,
+      minReusableOffcutMm: 304.8,
+      allowRotation: true,
+      parts: PANEL_CUT_STARTERS.us[0]!.parts.map((p) => ({ ...p })),
+    }),
+  );
+
+  $effect(() => {
+    const inputSnapshot = {
       stockWidthMm,
       stockHeightMm,
       kerfMm,
       edgeTrimMm,
       minReusableOffcutMm,
       allowRotation,
-      parts,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        canRotate: p.canRotate,
+      })),
+    };
+    const seq = ++computeSeq;
+    isOptimizing = true;
+    runPanelCutAsync(inputSnapshot)
+      .then((next) => {
+        if (seq === computeSeq) {
+          result = next;
+          isOptimizing = false;
+        }
+      })
+      .catch(() => {
+        if (seq === computeSeq) {
+          result = calculatePanelCutLayout(inputSnapshot);
+          isOptimizing = false;
+        }
+      });
+  });
+
+  const parsedPaste = $derived(
+    pasteText.trim() ? parseCutListTable(pasteText, unitSystem) : { rows: [], errors: [] },
+  );
+
+  const workshopQuote = $derived(
+    computeWorkshopSheetQuote({
+      sheetsCount: result.totalSheets,
+      sheetUnitPrice: effectiveUnitPrice,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        edgeBanding: p.edgeBanding ?? "none",
+      })),
+      edgeBandingRatePerM,
+      setupFee: workshopSetupFee,
+      minimumOrder: workshopMinOrder,
+      taxPercent: workshopTaxPercent,
     }),
   );
 
@@ -114,8 +189,25 @@
     minReusableOffcutMm = preset.minReusableOffcutMm;
     allowRotation = starter.allowRotation;
     customUnitPrice = null;
-    parts = starter.parts.map((p) => ({ ...p }));
+    parts = starter.parts.map((p) => ({ ...p, edgeBanding: "none" as EdgeBandingPreset }));
     checkedPieceIds = new Set();
+  }
+
+  function applyPastedRows(mode: "append" | "replace") {
+    if (parsedPaste.rows.length === 0) return;
+    const now = Date.now();
+    const mapped: SheetPartRow[] = parsedPaste.rows.map((r, i) => ({
+      id: `paste-${now}-${i}`,
+      label: r.label,
+      widthMm: r.widthMm,
+      heightMm: r.heightMm,
+      quantity: r.quantity,
+      canRotate: true,
+      edgeBanding: r.edgeBanding,
+    }));
+    parts = mode === "replace" ? mapped : [...parts, ...mapped];
+    pasteText = "";
+    pasteOpen = false;
   }
 
   function selectStockPreset(id: string) {
@@ -141,6 +233,7 @@
         heightMm: unitSystem === "metric" ? 800 : 762,
         quantity: 2,
         canRotate: true,
+        edgeBanding: "none",
       },
     ];
   }
@@ -199,8 +292,26 @@
     });
   }
 
+  async function handleExportClientQuotePdf() {
+    await downloadWorkshopClientQuotePdf({
+      stockLabel: activeStockPreset.label,
+      unitSystem,
+      paperFormat: regionStore.config.paperFormat,
+      currencySymbol,
+      quote: workshopQuote,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        edgeBanding: p.edgeBanding ?? "none",
+      })),
+    });
+  }
+
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(market, "sheet-cut", [
+    const items = [
       {
         name: activeStockPreset.label,
         category: "Sheet Goods & Plywood",
@@ -210,9 +321,25 @@
         exactLabel: `${formatArea(result.usedAreaM2, unitSystem)} net (${result.totalPieces} panels)`,
         unitPrice: effectiveUnitPrice,
       },
-    ]);
-    regionStore.setBomCount(totalCount);
-    addedMessage = "Added to Project BOM";
+    ];
+    if (workshopQuote.edgeBandingMeters > 0) {
+      items.push({
+        name: "Edge Banding Tape",
+        category: "Sheet Goods & Plywood",
+        purchaseCount: Math.ceil(workshopQuote.edgeBandingMeters),
+        purchaseUnitLabel: "m",
+        packSizeLabel: "Linear run",
+        exactLabel: `${formatLinear(workshopQuote.edgeBandingMeters, unitSystem)} banded`,
+        unitPrice: edgeBandingRatePerM,
+      });
+    }
+    const { totalCount, persisted } = await addItemsToActiveProject(market, "sheet-cut", items);
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = "Added to Project BOM";
+    } else {
+      addedMessage = "Browser storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -399,19 +526,79 @@
 
     <!-- Parts Table -->
     <div class="space-y-2.5">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs font-medium text-[var(--text-secondary)]">
           Required Panels ({parts.length} types, {result.totalPieces} placed)
         </span>
-        <button
-          type="button"
-          onclick={addPart}
-          class="inline-flex items-center gap-1 rounded-full bg-[var(--accent-blueprint)] px-3 py-1 text-xs font-semibold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
-        >
-          <Plus class="h-3.5 w-3.5" />
-          Add panel
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick={() => (pasteOpen = !pasteOpen)}
+            aria-expanded={pasteOpen}
+            class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+          >
+            <ClipboardPaste class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+            Paste Excel/CSV
+          </button>
+          <button
+            type="button"
+            onclick={addPart}
+            class="inline-flex items-center gap-1 rounded-full bg-[var(--accent-blueprint)] px-3 py-1 text-xs font-semibold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            Add panel
+          </button>
+        </div>
       </div>
+
+      {#if pasteOpen}
+        <div class="space-y-2 rounded-lg border border-[var(--accent-blueprint)] bg-[var(--bg-subtle)]/70 p-3">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[var(--text-primary)]">Bulk Paste Cut List (Excel / Google Sheets / CSV)</span>
+            <span class="font-mono-num text-[11px] text-[var(--text-secondary)]">
+              Label, Width, Length, Qty[, Edge]
+            </span>
+          </div>
+          <textarea
+            rows={4}
+            bind:value={pasteText}
+            placeholder={unitSystem === "metric"
+              ? "Side Panel, 580, 720, 2, 2 long\nTop Shelf, 864, 580, 3, 4 sides"
+              : "Side Panel, 23-1/2\", 30\", 2, 2 long\nShelf, 34\", 11-1/4\", 3, 4 sides"}
+            class="field-input font-mono-num w-full px-2.5 py-2 text-xs"
+          ></textarea>
+          {#if parsedPaste.errors.length > 0}
+            <div class="rounded border border-[var(--status-waste)] bg-[var(--status-waste-soft)] px-2.5 py-1.5 text-[11px] text-[var(--status-waste)]">
+              {#each parsedPaste.errors.slice(0, 4) as err}
+                <div>Line {err.lineNumber}: {err.reason}</div>
+              {/each}
+            </div>
+          {/if}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono-num text-[11px] text-[var(--text-secondary)]">
+              {parsedPaste.rows.length} valid {parsedPaste.rows.length === 1 ? "row" : "rows"} ready
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={parsedPaste.rows.length === 0}
+                onclick={() => applyPastedRows("append")}
+                class="rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)] disabled:opacity-40"
+              >
+                Append Rows
+              </button>
+              <button
+                type="button"
+                disabled={parsedPaste.rows.length === 0}
+                onclick={() => applyPastedRows("replace")}
+                class="rounded-full bg-[var(--accent-blueprint)] px-3 py-1 text-xs font-semibold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-40"
+              >
+                Replace List
+              </button>
+            </div>
+          </div>
+        </div>
+      {/if}
 
       <div class="space-y-2">
         {#each parts as part, index (part.id)}
@@ -479,6 +666,22 @@
                 maxMm={10000}
                 compact
               />
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[var(--text-secondary)]">
+              <span>Edge banding</span>
+              <select
+                aria-label={`Panel ${index + 1} edge banding`}
+                value={part.edgeBanding ?? "none"}
+                onchange={(e) => {
+                  part.edgeBanding = (e.currentTarget as HTMLSelectElement).value as EdgeBandingPreset;
+                }}
+                class="field-input px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
+              >
+                <option value="none">No edge</option>
+                <option value="two_long">2 long edges</option>
+                <option value="all_four">All 4 sides</option>
+              </select>
             </div>
           </div>
         {/each}
@@ -569,7 +772,16 @@
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
           <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-          PDF ({regionStore.config.paperFormat === "letter" ? "US Letter" : "A4"})
+          Shop Cut PDF ({regionStore.config.paperFormat === "letter" ? "Letter" : "A4"})
+        </button>
+
+        <button
+          type="button"
+          onclick={handleExportClientQuotePdf}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+        >
+          <FileSpreadsheet class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          Client Quote PDF
         </button>
 
         <button
@@ -611,6 +823,80 @@
             Reset ({checkedPieceIds.size})
           </button>
         {/if}
+      </div>
+      <!-- Workshop Quote & Edge Banding Bar -->
+      <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-[var(--text-primary)]">Workshop Pricing &amp; Edge Banding</span>
+            {#if workshopQuote.minimumApplied}
+              <span class="rounded-full bg-[var(--accent-brass-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-brass)]">
+                Min order applied
+              </span>
+            {/if}
+            {#if isOptimizing}
+              <span class="font-mono-num text-[10px] text-[var(--text-secondary)]">Optimizing…</span>
+            {/if}
+          </div>
+          <div class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
+            Client Total: {currencySymbol}{workshopQuote.grandTotal.toFixed(2)}
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+            Edge Rate ({currencySymbol}/m)
+            <input
+              type="number"
+              min={0}
+              step="0.25"
+              bind:value={edgeBandingRatePerM}
+              class="field-input font-mono-num px-2 py-1 text-xs text-[var(--text-primary)]"
+            />
+          </label>
+          <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+            Setup Fee ({currencySymbol})
+            <input
+              type="number"
+              min={0}
+              step="1"
+              bind:value={workshopSetupFee}
+              class="field-input font-mono-num px-2 py-1 text-xs text-[var(--text-primary)]"
+            />
+          </label>
+          <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+            Min Order ({currencySymbol})
+            <input
+              type="number"
+              min={0}
+              step="5"
+              bind:value={workshopMinOrder}
+              class="field-input font-mono-num px-2 py-1 text-xs text-[var(--text-primary)]"
+            />
+          </label>
+          <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+            Tax (%)
+            <input
+              type="number"
+              min={0}
+              max={50}
+              step="0.5"
+              bind:value={workshopTaxPercent}
+              class="field-input font-mono-num px-2 py-1 text-xs text-[var(--text-primary)]"
+            />
+          </label>
+        </div>
+        <div class="font-mono-num mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+          <span>Sheets: {currencySymbol}{workshopQuote.sheetsCost.toFixed(2)}</span>
+          <span>
+            Edge Banding: {formatLinear(workshopQuote.edgeBandingMeters, unitSystem)} ({currencySymbol}{workshopQuote.edgeBandingCost.toFixed(2)})
+          </span>
+          {#if workshopQuote.setupFee > 0}
+            <span>Setup: {currencySymbol}{workshopQuote.setupFee.toFixed(2)}</span>
+          {/if}
+          {#if workshopQuote.taxAmount > 0}
+            <span>Tax: {currencySymbol}{workshopQuote.taxAmount.toFixed(2)}</span>
+          {/if}
+        </div>
       </div>
     </div>
 
@@ -695,13 +981,21 @@
                 <!-- Placed panels -->
                 {#each sheet.placements as piece (piece.pieceId)}
                   {@const isDone = checkedPieceIds.has(piece.pieceId)}
+                  {@const isHovered = hoveredPieceId === piece.pieceId}
+                  {@const isDimmed = hoveredPieceId !== null && hoveredPieceId !== piece.pieceId}
                   {@const showText = piece.widthMm >= result.input.stockWidthMm * 0.14 && piece.heightMm >= result.input.stockHeightMm * 0.06}
                   {@const pieceDims = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
                   <g
                     role="button"
                     tabindex="0"
-                    onmouseenter={() => (hoveredPanel = { label: piece.label, dims: pieceDims })}
-                    onmouseleave={() => (hoveredPanel = null)}
+                    onmouseenter={() => {
+                      hoveredPieceId = piece.pieceId;
+                      hoveredPanel = { label: piece.label, dims: pieceDims };
+                    }}
+                    onmouseleave={() => {
+                      hoveredPieceId = null;
+                      hoveredPanel = null;
+                    }}
                     onclick={() => togglePieceCheck(piece.pieceId)}
                     onkeydown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -709,7 +1003,7 @@
                         togglePieceCheck(piece.pieceId);
                       }
                     }}
-                    class="cursor-pointer transition-opacity {isDone ? 'opacity-40' : 'hover:opacity-90'}"
+                    class="cursor-pointer transition-opacity {isDone ? 'opacity-40' : isDimmed ? 'opacity-65' : 'opacity-100'}"
                   >
                     <title>
                       {piece.label}: {formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}{piece.rotated ? " (Rotated 90°)" : ""}
@@ -719,8 +1013,8 @@
                       y={piece.yMm}
                       width={piece.widthMm}
                       height={piece.heightMm}
-                      stroke-width={Math.max(2, result.input.stockWidthMm * 0.0035)}
-                      class={colorForPart(piece.partId)}
+                      stroke-width={isHovered ? Math.max(5, result.input.stockWidthMm * 0.008) : Math.max(2, result.input.stockWidthMm * 0.0035)}
+                      class={isHovered ? `${colorForPart(piece.partId)} stroke-[var(--accent-brass)]` : colorForPart(piece.partId)}
                     />
                     {#if showText}
                       <text
@@ -751,12 +1045,24 @@
             <div class="mt-3 flex flex-wrap gap-1.5">
               {#each sheet.placements as piece (piece.pieceId)}
                 {@const isDone = checkedPieceIds.has(piece.pieceId)}
+                {@const isHovered = hoveredPieceId === piece.pieceId}
+                {@const chipDims = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
                 <button
                   type="button"
+                  onmouseenter={() => {
+                    hoveredPieceId = piece.pieceId;
+                    hoveredPanel = { label: piece.label, dims: chipDims };
+                  }}
+                  onmouseleave={() => {
+                    hoveredPieceId = null;
+                    hoveredPanel = null;
+                  }}
                   onclick={() => togglePieceCheck(piece.pieceId)}
                   class="font-mono-num inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] transition-colors {isDone
                     ? 'border-[var(--status-reusable)] bg-[var(--status-reusable-soft)] text-[var(--status-reusable)] line-through'
-                    : 'border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]'}"
+                    : isHovered
+                      ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]'}"
                 >
                   <span>{isDone ? "✓" : "○"}</span>
                   <span>{piece.label}</span>
