@@ -71,6 +71,7 @@
   {:else}
     <nav class="site-links" aria-label="Main">
       <a href="/#tools">Calculators</a>
+      <a href="/planners/room-takeoff">Room Quote</a>
       <a href="/workshop">Workshop</a>
       <a href="/guides">Guides</a>
       <a href="/widgets">Widgets</a>

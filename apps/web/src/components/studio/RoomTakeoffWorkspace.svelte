@@ -1,0 +1,774 @@
+<script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
+  import { onMount } from "svelte";
+  import {
+    ArrowRight,
+    Briefcase,
+    Check,
+    ExternalLink,
+    FileDown,
+    FolderPlus,
+    Share2,
+  } from "@lucide/svelte";
+  import {
+    computeRoomProject,
+    createDefaultRoomProjectInput,
+    decodeShareState,
+    encodeShareState,
+    formatArea,
+    formatLinear,
+    formatMm,
+    REGION_PRESETS,
+    ROOM_PROJECT_PRESETS,
+    SCENARIO_LIST,
+    type MarketStandard,
+    type RoomProjectInput,
+    type RoomTradeId,
+    type ScenarioId,
+    type TilePattern,
+  } from "@kerfkit/core";
+  import { regionStore } from "../../lib/region.svelte";
+  import { addItemsToActiveProject, getDb, setActiveProjectId } from "../../lib/db";
+  import { downloadRoomProjectPdf } from "../../lib/pdf-export";
+  import { trackFunnelEvent } from "../../lib/analytics";
+  import SmartDimensionInput from "./SmartDimensionInput.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
+
+  let input = $state<RoomProjectInput>(createDefaultRoomProjectInput("us"));
+  let customPrices = $state<Record<string, number>>({});
+  let shareCopied = $state(false);
+  let addedMessage = $state<string | null>(null);
+  let creatingQuote = $state(false);
+  let lastMarketSynced = $state<MarketStandard | null>(null);
+  let hydratedFromShare = $state(false);
+
+  const market = $derived(regionStore.marketStandard);
+  const unitSystem = $derived(regionStore.unitSystem);
+  const presets = $derived(ROOM_PROJECT_PRESETS[market]);
+  const currencySymbol = $derived(regionStore.config.currencySymbol);
+  const currencyCode = $derived(REGION_PRESETS[market].currency);
+
+  const effectiveInput = $derived<RoomProjectInput>({
+    ...input,
+    marketStandard: market,
+    unitSystem,
+  });
+
+  const result = $derived(computeRoomProject(effectiveInput));
+
+  const activeTrades = $derived(result.trades.filter((t) => t.enabled));
+
+  const tradeCost = (tradeId: RoomTradeId) => {
+    const t = result.trades.find((x) => x.id === tradeId);
+    if (!t || !t.enabled) return 0;
+    return t.materials.reduce((sum, item) => {
+      const price = customPrices[item.id] ?? item.defaultUnitPrice;
+      return sum + item.purchaseCount * price;
+    }, 0);
+  };
+
+  const estimatedTotalCost = $derived(
+    result.combinedMaterials.reduce((sum, item) => {
+      const price = customPrices[item.id] ?? item.defaultUnitPrice;
+      return sum + item.purchaseCount * price;
+    }, 0),
+  );
+
+  // Scaled 2D floor plan SVG geometry (rect or L-shape)
+  const floorSvg = $derived.by(() => {
+    const L = Math.max(1200, result.input.roomLengthMm);
+    const W = Math.max(1200, result.input.roomWidthMm);
+    const maxW = 420;
+    const maxH = 150;
+    const scale = Math.min(maxW / L, maxH / W);
+    const drawW = L * scale;
+    const drawH = W * scale;
+    const ox = (540 - drawW) / 2;
+    const oy = (200 - drawH) / 2;
+
+    if (result.input.roomShape === "l-shape" && result.input.cutoutLengthMm > 0 && result.input.cutoutWidthMm > 0) {
+      const cW = result.input.cutoutLengthMm * scale;
+      const cH = result.input.cutoutWidthMm * scale;
+      const pts = [
+        `${ox},${oy}`,
+        `${ox + drawW},${oy}`,
+        `${ox + drawW},${oy + drawH - cH}`,
+        `${ox + drawW - cW},${oy + drawH - cH}`,
+        `${ox + drawW - cW},${oy + drawH}`,
+        `${ox},${oy + drawH}`,
+      ].join(" ");
+      return { ox, oy, drawW, drawH, poly: pts, isL: true, cW, cH };
+    }
+
+    const pts = `${ox},${oy} ${ox + drawW},${oy} ${ox + drawW},${oy + drawH} ${ox},${oy + drawH}`;
+    return { ox, oy, drawW, drawH, poly: pts, isL: false, cW: 0, cH: 0 };
+  });
+
+  function applyPreset(id: string) {
+    const p = presets.find((item) => item.id === id);
+    if (!p) return;
+    input = {
+      ...input,
+      roomName: p.roomName,
+      roomShape: p.roomShape,
+      roomLengthMm: p.roomLengthMm,
+      roomWidthMm: p.roomWidthMm,
+      cutoutLengthMm: p.cutoutLengthMm,
+      cutoutWidthMm: p.cutoutWidthMm,
+      ceilingHeightMm: p.ceilingHeightMm,
+      doorCount: p.doorCount,
+      windowCount: p.windowCount,
+    };
+  }
+
+  async function copyShareUrl() {
+    const token = encodeShareState({
+      v: 1,
+      input: effectiveInput,
+      customPrices: Object.keys(customPrices).length > 0 ? customPrices : undefined,
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set("s", token);
+    await navigator.clipboard.writeText(url.toString());
+    window.history.replaceState({}, "", url.toString());
+    shareCopied = true;
+    setTimeout(() => (shareCopied = false), 2200);
+  }
+
+  async function handleExportPdf() {
+    trackFunnelEvent("quote_exported", { tool: "room-takeoff", market, format: "room-pdf" });
+    await downloadRoomProjectPdf({
+      result,
+      paperFormat: regionStore.config.paperFormat,
+      currencySymbol,
+      customPrices,
+    });
+  }
+
+  function buildBomRows() {
+    return result.combinedMaterials.map((item) => ({
+      name: item.name,
+      category: item.category,
+      purchaseCount: item.purchaseCount,
+      purchaseUnitLabel: item.purchaseUnitLabel,
+      packSizeLabel: item.packSizeLabel,
+      exactLabel: item.exactQtyLabel,
+      unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+    }));
+  }
+
+  async function handleAddToProject() {
+    if (result.combinedMaterials.length === 0) return;
+    const { totalCount, persisted } = await addItemsToActiveProject(
+      market,
+      "room-takeoff",
+      buildBomRows(),
+    );
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.combinedMaterials.length} items`;
+      trackFunnelEvent("bom_added", { tool: "room-takeoff", market });
+    } else {
+      addedMessage = "Storage blocked";
+    }
+    setTimeout(() => (addedMessage = null), 2400);
+  }
+
+  async function handleCreateProjectAndQuote() {
+    if (result.combinedMaterials.length === 0 || creatingQuote) return;
+    creatingQuote = true;
+    try {
+      const db = getDb();
+      if (db) {
+        const now = Date.now();
+        const projId = `proj-room-${now}`;
+        const name = (input.roomName || "Room Remodel").trim().slice(0, 60);
+        await db.projects.put({
+          id: projId,
+          name,
+          marketStandard: market,
+          createdAt: now,
+          updatedAt: now,
+        });
+        setActiveProjectId(projId);
+      }
+      const { totalCount, persisted } = await addItemsToActiveProject(
+        market,
+        "room-takeoff",
+        buildBomRows(),
+      );
+      if (persisted) {
+        regionStore.setBomCount(totalCount);
+        trackFunnelEvent("quote_valid", { tool: "room-takeoff", market });
+        window.location.href = "/projects";
+      } else {
+        addedMessage = "Storage blocked";
+        setTimeout(() => (addedMessage = null), 2400);
+      }
+    } finally {
+      creatingQuote = false;
+    }
+  }
+
+  onMount(() => {
+    const params = new URLSearchParams(window.location.search);
+    const regionParam = params.get("region") as MarketStandard | null;
+    if (!regionStore.initialized || regionParam) {
+      regionStore.initFromEnvironment(regionParam);
+    }
+    const shareParam = params.get("s");
+    if (shareParam) {
+      const decoded = decodeShareState<{
+        v: 1;
+        input: RoomProjectInput;
+        customPrices?: Record<string, number>;
+      }>(shareParam);
+      if (decoded?.v === 1 && decoded.input) {
+        hydratedFromShare = true;
+        regionStore.applyRegionPreset(decoded.input.marketStandard, false);
+        regionStore.setUnitSystem(decoded.input.unitSystem, false);
+        input = decoded.input;
+        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
+        lastMarketSynced = decoded.input.marketStandard;
+      }
+    }
+    if (!hydratedFromShare) {
+      lastMarketSynced = regionStore.marketStandard;
+      input = createDefaultRoomProjectInput(regionStore.marketStandard, regionStore.unitSystem);
+    }
+    trackFunnelEvent("tool_open", { tool: "room-takeoff", market: regionStore.marketStandard });
+  });
+
+  $effect(() => {
+    const currentMarket = regionStore.marketStandard;
+    if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
+      lastMarketSynced = currentMarket;
+      input = createDefaultRoomProjectInput(currentMarket, regionStore.unitSystem);
+      customPrices = {};
+    }
+  });
+</script>
+
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+
+  <!-- Shared 2D Architectural Room Floor Plan -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          Shared Room Measurement — {input.roomName || "Room Remodel"}
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Floor {formatArea(result.geometry.floorAreaM2, unitSystem)} · Net Walls {formatArea(result.geometry.netWallAreaM2, unitSystem)} · Perimeter {formatLinear(result.geometry.perimeterM, unitSystem)}
+        </p>
+      </div>
+      <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
+        {activeTrades.length} of 4 trades linked
+      </span>
+    </div>
+
+    <svg
+      viewBox="0 0 540 220"
+      class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/85"
+      role="img"
+      aria-label="2D architectural room floor plan driving drywall, paint, tile, and trim quantities"
+    >
+      <polygon
+        points={floorSvg.poly}
+        class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+        stroke-width="2"
+      />
+      <!-- Length dimension (top) -->
+      <text
+        x={floorSvg.ox + floorSvg.drawW / 2}
+        y={Math.max(16, floorSvg.oy - 8)}
+        text-anchor="middle"
+        class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
+      >
+        Length: {formatMm(result.input.roomLengthMm, unitSystem)}
+      </text>
+      <!-- Width dimension (left) -->
+      <text
+        x={Math.max(12, floorSvg.ox - 10)}
+        y={floorSvg.oy + floorSvg.drawH / 2}
+        text-anchor="end"
+        class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
+      >
+        {formatMm(result.input.roomWidthMm, unitSystem)}
+      </text>
+      <!-- Center geometry summary -->
+      <text
+        x={floorSvg.ox + floorSvg.drawW * (floorSvg.isL ? 0.36 : 0.5)}
+        y={floorSvg.oy + floorSvg.drawH * 0.48}
+        text-anchor="middle"
+        class="fill-[var(--text-primary)] font-mono-num text-[13px] font-bold"
+      >
+        {formatArea(result.geometry.floorAreaM2, unitSystem)}
+      </text>
+      <text
+        x={floorSvg.ox + floorSvg.drawW * (floorSvg.isL ? 0.36 : 0.5)}
+        y={floorSvg.oy + floorSvg.drawH * 0.48 + 16}
+        text-anchor="middle"
+        class="fill-[var(--text-secondary)] font-mono-num text-[10px]"
+      >
+        H {formatMm(result.input.ceilingHeightMm, unitSystem)} · {result.input.doorCount}d / {result.input.windowCount}w
+      </text>
+      {#if floorSvg.isL}
+        <text
+          x={floorSvg.ox + floorSvg.drawW - floorSvg.cW / 2}
+          y={floorSvg.oy + floorSvg.drawH - floorSvg.cH / 2 + 4}
+          text-anchor="middle"
+          class="fill-[var(--text-secondary)] font-mono-num text-[10px]"
+        >
+          Notch
+        </text>
+      {/if}
+    </svg>
+  </div>
+
+  <!-- RIGHT CONTROLS: One Room Measurement + 4 Trade Toggles -->
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Shared room measurement inputs">
+    <div class="border-b border-[var(--border-structural)] pb-3">
+      <h2 class="text-base font-semibold text-[var(--text-primary)]">Measure Once, Price 4 Trades</h2>
+      <p class="text-xs text-[var(--text-secondary)]">
+        Every dimension and opening feeds Drywall, Paint, Tile, and Baseboard simultaneously — no re-entering room sizes.
+      </p>
+    </div>
+
+    <!-- Room Presets -->
+    <div class="space-y-1.5">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Room Presets</span>
+      <div class="flex flex-wrap gap-1.5">
+        {#each presets as p (p.id)}
+          <button
+            type="button"
+            onclick={() => applyPreset(p.id)}
+            class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+          >
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Room Name + Shape -->
+    <div class="space-y-3">
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Room / Zone Name
+        <input
+          type="text"
+          bind:value={input.roomName}
+          placeholder="Master Bedroom Remodel"
+          class="field-input px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      </label>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onclick={() => (input.roomShape = "rect")}
+          class="rounded-xl border px-3 py-2 text-xs font-semibold {input.roomShape === 'rect'
+            ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+            : 'border-[var(--border-structural)] bg-[var(--field)] text-[var(--text-secondary)]'}"
+        >
+          Rectangular Room
+        </button>
+        <button
+          type="button"
+          onclick={() => {
+            input.roomShape = "l-shape";
+            if (!input.cutoutLengthMm) input.cutoutLengthMm = Math.round(input.roomLengthMm * 0.35);
+            if (!input.cutoutWidthMm) input.cutoutWidthMm = Math.round(input.roomWidthMm * 0.35);
+          }}
+          class="rounded-xl border px-3 py-2 text-xs font-semibold {input.roomShape === 'l-shape'
+            ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+            : 'border-[var(--border-structural)] bg-[var(--field)] text-[var(--text-secondary)]'}"
+        >
+          L-Shaped Room
+        </button>
+      </div>
+    </div>
+
+    <!-- Dimensions -->
+    <div class="grid grid-cols-1 gap-3">
+      <SmartDimensionInput
+        label="Room Length"
+        bind:valueMm={input.roomLengthMm}
+        {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+        minMm={1200}
+        maxMm={30000}
+      />
+      <SmartDimensionInput
+        label="Room Width"
+        bind:valueMm={input.roomWidthMm}
+        {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+        minMm={1200}
+        maxMm={30000}
+      />
+      <SmartDimensionInput
+        label="Ceiling Height"
+        bind:valueMm={input.ceilingHeightMm}
+        {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+        minMm={1800}
+        maxMm={6000}
+      />
+    </div>
+
+    {#if input.roomShape === "l-shape"}
+      <div class="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 p-3">
+        <SmartDimensionInput
+          label="Notch Length"
+          bind:valueMm={input.cutoutLengthMm}
+          {unitSystem}
+          defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+          minMm={300}
+          maxMm={Math.max(400, input.roomLengthMm - 600)}
+        />
+        <SmartDimensionInput
+          label="Notch Width"
+          bind:valueMm={input.cutoutWidthMm}
+          {unitSystem}
+          defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+          minMm={300}
+          maxMm={Math.max(400, input.roomWidthMm - 600)}
+        />
+      </div>
+    {/if}
+
+    <!-- Shared Openings -->
+    <div class="grid grid-cols-2 gap-3">
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Doors
+        <input
+          type="number"
+          min={0}
+          max={12}
+          bind:value={input.doorCount}
+          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      </label>
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Windows
+        <input
+          type="number"
+          min={0}
+          max={20}
+          bind:value={input.windowCount}
+          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      </label>
+    </div>
+
+    <!-- Connected Trades Scope -->
+    <div class="space-y-2.5 border-t border-[var(--border-structural)] pt-4">
+      <span class="block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+        Included Trades (4-in-1 Scope)
+      </span>
+
+      <div class="space-y-2">
+        <!-- Drywall -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.drywall} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              {market === "uk" ? "Plasterboard & Drylining" : "Drywall & Finishing"}
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.drywall ? `${currencySymbol}${tradeCost("drywall").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+          {#if input.trades.drywall}
+            <div class="mt-2 flex flex-wrap gap-3 pl-6 text-xs text-[var(--text-secondary)]">
+              <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" bind:checked={input.drywallIncludeCeiling} class="accent-[var(--accent-brass)]" />
+                Include ceiling
+              </label>
+              <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" bind:checked={input.drywallIncludeFraming} class="accent-[var(--accent-brass)]" />
+                Include studs/tracks
+              </label>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Paint -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.paint} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Paint &amp; Primer
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.paint ? `${currencySymbol}${tradeCost("paint").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+          {#if input.trades.paint}
+            <div class="mt-2 flex flex-wrap items-center gap-3 pl-6 text-xs text-[var(--text-secondary)]">
+              <label class="inline-flex items-center gap-1.5">
+                Coats
+                <select bind:value={input.paintCoats} class="field-input px-2 py-0.5 text-xs">
+                  <option value={1}>1</option>
+                  <option value={2}>2</option>
+                  <option value={3}>3</option>
+                </select>
+              </label>
+              <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" bind:checked={input.paintIncludeCeiling} class="accent-[var(--accent-brass)]" />
+                Ceiling
+              </label>
+              <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" bind:checked={input.paintIncludePrimer} class="accent-[var(--accent-brass)]" />
+                Primer
+              </label>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Floor Tile -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.tile} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Floor Tile &amp; Grout
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.tile ? `${currencySymbol}${tradeCost("tile").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+          {#if input.trades.tile}
+            <div class="mt-2 pl-6 text-xs text-[var(--text-secondary)]">
+              <label class="inline-flex items-center gap-2">
+                Pattern
+                <select
+                  value={input.tilePattern}
+                  onchange={(e) => (input.tilePattern = (e.currentTarget as HTMLSelectElement).value as TilePattern)}
+                  class="field-input px-2 py-0.5 text-xs"
+                >
+                  <option value="straight">Straight Grid</option>
+                  <option value="offset-half">Half Offset (Running Bond)</option>
+                  <option value="offset-third">1/3 Offset (Large Format)</option>
+                  <option value="diagonal">45° Diagonal</option>
+                </select>
+              </label>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Baseboard & Trim -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.baseboard} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              {market === "uk" ? "Skirting & Architrave" : "Baseboard & Door Casing"}
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.baseboard ? `${currencySymbol}${tradeCost("baseboard").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+          {#if input.trades.baseboard}
+            <div class="mt-2 pl-6 text-xs text-[var(--text-secondary)]">
+              <label class="inline-flex items-center gap-1.5">
+                <input type="checkbox" bind:checked={input.baseboardIncludeCasing} class="accent-[var(--accent-brass)]" />
+                Include door casing trim
+              </label>
+            </div>
+          {/if}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEFT OUTPUT: Unified Room Takeoff & Quote Launcher -->
+  <section id="estimate" class="studio-output space-y-5" aria-label="Unified multi-trade room estimate">
+    <div class="surface-card space-y-4 p-4 sm:p-5">
+      <div class="studio-modes" role="group" aria-label="Waste allowance scenario">
+        {#each SCENARIO_LIST as sc (sc.id)}
+          <button
+            type="button"
+            aria-pressed={input.scenario === sc.id}
+            onclick={() => (input.scenario = sc.id as ScenarioId)}
+            class="text-xs"
+          >
+            {sc.shortLabel}
+          </button>
+        {/each}
+      </div>
+
+      <div class="studio-total">
+        <div>
+          <div class="text-xs font-medium text-[var(--text-secondary)]">
+            Combined Room Materials ({activeTrades.length} {activeTrades.length === 1 ? "trade" : "trades"} · {currencyCode})
+          </div>
+          <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
+            {currencySymbol}{estimatedTotalCost.toFixed(0)}
+          </div>
+          <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
+            {result.combinedMaterials.length} purchase lines · Floor {formatArea(result.geometry.floorAreaM2, unitSystem)} · Walls {formatArea(result.geometry.netWallAreaM2, unitSystem)}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={result.combinedMaterials.length === 0 || creatingQuote}
+            onclick={handleCreateProjectAndQuote}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-40"
+          >
+            <Briefcase class="h-3.5 w-3.5" />
+            <span>{creatingQuote ? "Opening Quote…" : "Build Client Quote"}</span>
+            <ArrowRight class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={result.combinedMaterials.length === 0}
+            onclick={handleAddToProject}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+          >
+            {#if addedMessage}
+              <Check class="h-3.5 w-3.5 text-[var(--status-reusable)]" />
+              {addedMessage}
+            {:else}
+              <FolderPlus class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+              Add to Active BOM
+            {/if}
+          </button>
+          <button
+            type="button"
+            disabled={result.combinedMaterials.length === 0}
+            onclick={handleExportPdf}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+            Room PDF
+          </button>
+          <button
+            type="button"
+            onclick={copyShareUrl}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+          >
+            {#if shareCopied}
+              <Check class="h-3.5 w-3.5 text-[var(--status-reusable)]" />
+              Copied
+            {:else}
+              <Share2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+              Share
+            {/if}
+          </button>
+        </div>
+      </div>
+
+      <!-- Connected Trade Summary Grid -->
+      <div class="grid grid-cols-1 gap-3 border-t border-[var(--border-structural)] pt-4 sm:grid-cols-2">
+        {#each result.trades as trade (trade.id)}
+          <div
+            class="flex flex-col justify-between rounded-xl border p-3.5 {trade.enabled
+              ? 'border-[var(--border-structural)] bg-[var(--field)]'
+              : 'border-dashed border-[var(--border-structural)] bg-[var(--bg-subtle)]/35 opacity-55'}"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-[var(--text-secondary)]">{trade.title}</div>
+                <div class="font-mono-num mt-0.5 text-xl font-bold text-[var(--text-primary)]">
+                  {trade.enabled ? trade.headlineMetric : "Excluded"}
+                </div>
+                <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{trade.summary}</p>
+              </div>
+              {#if trade.enabled}
+                <span class="font-mono-num rounded-full bg-[var(--accent-brass-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-brass)]">
+                  {currencySymbol}{tradeCost(trade.id).toFixed(0)}
+                </span>
+              {/if}
+            </div>
+            <div class="mt-3 flex items-center justify-between border-t border-[var(--border-structural)] pt-2 text-xs">
+              <span class="font-mono-num text-[var(--text-secondary)]">{trade.badge}</span>
+              <a
+                href={trade.deepLinkHref}
+                class="inline-flex items-center gap-1 font-semibold text-[var(--accent-brass)] hover:underline"
+              >
+                Fine-tune studio
+                <ExternalLink class="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Unified Editable Shopping List Grouped by Trade -->
+    {#if activeTrades.length > 0}
+      <div class="surface-card space-y-4 p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+            Unified Material Schedule ({result.combinedMaterials.length} lines)
+          </h3>
+          <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
+            Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
+          </span>
+        </div>
+
+        {#each activeTrades as trade (trade.id)}
+          <div class="space-y-1">
+            <div class="font-mono-num flex items-center justify-between rounded-lg bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <span>{trade.title}</span>
+              <span>{currencySymbol}{tradeCost(trade.id).toFixed(0)}</span>
+            </div>
+            <div class="divide-y divide-[var(--border-structural)]">
+              {#each trade.materials as item (item.id)}
+                {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
+                <div class="flex flex-col justify-between gap-2 py-2.5 sm:flex-row sm:items-center">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline gap-2">
+                      <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2 py-0.5 text-xs font-bold text-[var(--accent-blueprint)]">
+                        {item.purchaseCount} {item.purchaseUnitLabel}
+                      </span>
+                      <span class="text-sm font-semibold text-[var(--text-primary)]">{item.name}</span>
+                    </div>
+                    <p class="mt-0.5 text-xs text-[var(--text-secondary)]">
+                      {item.subtitle} · Exact: <span class="font-mono-num">{item.exactQtyLabel}</span>
+                    </p>
+                  </div>
+
+                  <div class="flex items-center gap-2 self-end sm:self-center">
+                    <label class="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                      <span>{currencySymbol}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        aria-label={`Unit price for ${item.name}`}
+                        value={unitPrice}
+                        oninput={(e) => {
+                          const val = Number((e.currentTarget as HTMLInputElement).value);
+                          customPrices = { ...customPrices, [item.id]: Number.isFinite(val) ? val : 0 };
+                        }}
+                        class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                      />
+                    </label>
+                    <span class="font-mono-num w-16 text-right text-xs font-semibold text-[var(--text-primary)]">
+                      {currencySymbol}{(item.purchaseCount * unitPrice).toFixed(0)}
+                    </span>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="surface-card p-6 text-center text-sm text-[var(--text-secondary)]">
+        Enable at least one trade on the right to compute a room material schedule.
+      </div>
+    {/if}
+  </section>
+
+  <StickyEstimateBar
+    headline={`${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    sublabel={`${activeTrades.length} trades · ${result.combinedMaterials.length} items`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+  />
+</div>

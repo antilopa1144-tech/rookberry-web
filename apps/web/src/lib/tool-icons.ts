@@ -27,6 +27,7 @@ export type LucideIconComponent = typeof Box;
 const ICON_MAP: Record<string, LucideIconComponent> = {
   "ai-takeoff": Sparkles,
   "room-3d": Box,
+  "room-takeoff": SquareStack,
   "cut-list": Ruler,
   "board-foot": Layers,
   "sheet-cut": LayoutGrid,

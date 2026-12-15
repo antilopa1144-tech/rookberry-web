@@ -26,6 +26,7 @@ import {
   type QuoteResult,
   type RoofingCalculatorResult,
   type Room3DResult,
+  type RoomProjectResult,
   type SidingResult,
   type StairCalculatorResult,
   type TileCalculatorResult,
@@ -1384,6 +1385,24 @@ export async function downloadAiTakeoffPdf(options: {
     title: "Multi-Trade Project Takeoff Summary",
     subtitle: `Trades: ${result.modules.map((m) => m.title).join(", ")} | Total Lines: ${result.combinedMaterials.length}`,
     filename: "rookberry-project-takeoff.pdf",
+    materials: applyCustomPrices(result.combinedMaterials, customPrices),
+    paperFormat: options.paperFormat,
+    currencySymbol: options.currencySymbol,
+  });
+}
+
+export async function downloadRoomProjectPdf(options: {
+  result: RoomProjectResult;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  customPrices?: Record<string, number>;
+}) {
+  const { result, customPrices } = options;
+  const activeTradeNames = result.trades.filter((t) => t.enabled).map((t) => t.title);
+  await downloadSimpleChecklistPdf({
+    title: `${result.input.roomName || "Room"} — Multi-Trade Takeoff`,
+    subtitle: `Floor: ${formatArea(result.geometry.floorAreaM2, result.input.unitSystem)} | Net Walls: ${formatArea(result.geometry.netWallAreaM2, result.input.unitSystem)} | Trades: ${activeTradeNames.join(", ")}`,
+    filename: "rookberry-room-multi-trade-takeoff.pdf",
     materials: applyCustomPrices(result.combinedMaterials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,

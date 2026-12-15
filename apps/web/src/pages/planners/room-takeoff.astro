@@ -1,0 +1,31 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import RoomTakeoffWorkspace from "../../components/studio/RoomTakeoffWorkspace.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/planners/room-takeoff`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Multi-Trade Room Quote & Material Takeoff Studio",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any (Web Browser)",
+  url: pageUrl,
+  description:
+    "Measure one room once to calculate drywall, paint, floor tile, and baseboard trim in a single Bill of Materials and client quote.",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+---
+
+<WorkspaceLayout
+  title={`Multi-Trade Room Quote Studio (Drywall, Paint, Tile & Trim) — ${SITE_CONFIG.name}`}
+  description="Measure a room once and calculate drywall sheets, paint cans, floor tile boxes, and baseboard trim sticks together — then build a unified project BOM and client quote PDF."
+  canonicalPath="/planners/room-takeoff"
+  discipline="Room-to-Quote Workflow"
+  heading="Measure once. Quote four trades."
+  subtitle="One shared room measurement drives Drywall, Paint, Floor Tile, and Baseboard Trim into a single purchase schedule and client quote."
+  jsonLd={jsonLd}
+>
+  <RoomTakeoffWorkspace client:load />
+</WorkspaceLayout>

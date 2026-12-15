@@ -19,6 +19,7 @@ export * from "./calculators/board-foot";
 export * from "./calculators/roofing";
 export * from "./calculators/landscape";
 export * from "./calculators/room3d";
+export * from "./calculators/room-project";
 export * from "./calculators/framing";
 export * from "./calculators/paint";
 export * from "./calculators/fence";

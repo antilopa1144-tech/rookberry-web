@@ -35,6 +35,7 @@ export type BomSourceTool =
   | "roofing"
   | "landscape"
   | "room-3d"
+  | "room-takeoff"
   | "framing"
   | "paint"
   | "fence"
