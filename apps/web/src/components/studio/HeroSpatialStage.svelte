@@ -18,6 +18,10 @@
 
   let canvasHost = $state<HTMLDivElement | null>(null);
   let threeReady = $state(false);
+  let threeLoading = $state(false);
+  let prefersReducedMotion = $state(false);
+  let idleHandle: number | null = null;
+  let idleTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const market = $derived(regionStore.marketStandard);
   const unitSystem = $derived(regionStore.unitSystem);
@@ -367,7 +371,9 @@
     scheduleRender(6);
   }
 
-  onMount(async () => {
+  async function mountThreeScene() {
+    if (threeReady || threeLoading || !canvasHost) return;
+    threeLoading = true;
     try {
       const [THREE, { OrbitControls }] = await Promise.all([
         import("three"),
@@ -409,7 +415,7 @@
       controls.enablePan = false;
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
-      controls.autoRotate = true;
+      controls.autoRotate = !prefersReducedMotion;
       controls.autoRotateSpeed = 0.45;
       controls.addEventListener("start", () => {
         isInteracting = true;
@@ -427,7 +433,7 @@
       modelGroup = new THREE.Group();
       scene.add(modelGroup);
       rebuildSpatialCutaway();
-      applyHeroCamera("iso");
+      applyHeroCamera(cameraView);
       threeReady = true;
 
       resizeObserver = new ResizeObserver(() => {
@@ -472,10 +478,37 @@
       scheduleRender(2);
     } catch {
       threeReady = false;
+    } finally {
+      threeLoading = false;
+    }
+  }
+
+  onMount(() => {
+    prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    // P1.1 Performance: keep mobile initial load WebGL-free (zero TBT penalty);
+    // on desktop without reduced motion, defer Three.js initialization until idle.
+    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 900;
+    if (isDesktop && !prefersReducedMotion) {
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === "function") {
+        idleHandle = win.requestIdleCallback(() => void mountThreeScene(), { timeout: 1400 });
+      } else {
+        idleTimeout = setTimeout(() => void mountThreeScene(), 900);
+      }
     }
   });
 
   onDestroy(() => {
+    const win = typeof window !== "undefined"
+      ? (window as Window & { cancelIdleCallback?: (id: number) => void })
+      : null;
+    if (idleHandle !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleHandle);
+    if (idleTimeout !== null) clearTimeout(idleTimeout);
     if (animId) cancelAnimationFrame(animId);
     if (handleVisibilityChange) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -548,18 +581,55 @@
             H {formatMm(ceilingMm, unitSystem)}
           </span>
 
-          <!-- Three.js WebGL Mount (Instant crisp SVG preview underneath before Three loads) -->
-          <div bind:this={canvasHost} class="h-full w-full cursor-grab active:cursor-grabbing">
-            <svg viewBox="0 0 420 260" class="h-full w-full" aria-label="Interactive L-room architectural preview">
-              <polygon
-                points="70,80 260,30 355,75 245,105 245,175 160,200 70,150"
-                fill="var(--accent-brass-soft)"
-                stroke="var(--accent-blueprint)"
-                stroke-width="2"
-              />
-              <polygon points="70,80 260,30 260,110 70,160" fill="var(--bg-surface)" fill-opacity="0.85" stroke="var(--border-strong)" stroke-width="1.5" />
+          <!-- Three.js WebGL Mount (Instant high-craft architectural SVG poster before/without WebGL) -->
+          <div
+            bind:this={canvasHost}
+            onpointerenter={() => {
+              if (!threeReady && !threeLoading && !prefersReducedMotion && window.innerWidth >= 900) {
+                void mountThreeScene();
+              }
+            }}
+            class="h-full w-full cursor-grab active:cursor-grabbing"
+          >
+            <svg viewBox="0 0 460 300" class="h-full w-full" role="img" aria-label="Interactive L-room architectural cutaway preview">
+              <!-- Soft ground shadow -->
+              <polygon points="75,208 272,148 392,198 292,232 292,256 178,284 75,232" fill="rgba(35,30,28,0.08)" />
+              <!-- Concrete L-floor slab -->
+              <polygon points="78,196 270,140 384,188 286,220 286,244 176,272 78,220" fill="#dcd4c8" stroke="#9e9386" stroke-width="1.5" />
+              <!-- Concrete slab edge thickness -->
+              <polygon points="78,220 176,272 176,282 78,230" fill="#bfb5a8" stroke="#8f8477" stroke-width="1.2" />
+              <polygon points="176,272 286,244 286,254 176,282" fill="#cfc6ba" stroke="#8f8477" stroke-width="1.2" />
+              <polygon points="286,220 384,188 384,198 286,230" fill="#cfc6ba" stroke="#8f8477" stroke-width="1.2" />
+              <!-- Back North Concrete Wall -->
+              <polygon points="78,104 270,48 270,140 78,196" fill="#ebe5dc" stroke="#a69b8e" stroke-width="1.5" />
+              <!-- Right East Concrete Wall -->
+              <polygon points="270,48 384,96 384,188 270,140" fill="#dfd8ce" stroke="#a69b8e" stroke-width="1.5" />
+              <!-- Interior White Accent Partition -->
+              <polygon points="222,126 270,112 270,186 222,200" fill="#fffdf9" stroke="#bfb5a8" stroke-width="1.2" />
+              <!-- Corner Glazing -->
+              <polygon points="78,104 176,156 176,248 78,196" fill="#dbeafe" fill-opacity="0.34" stroke="#7c8794" stroke-width="1.2" />
+              <polygon points="176,156 286,128 286,220 176,248" fill="#dbeafe" fill-opacity="0.24" stroke="#7c8794" stroke-width="1.2" />
+              <!-- Douglas Fir Structural Ring Beams & Posts -->
+              <polygon points="78,96 270,40 278,44 86,100" fill="#d9b384" stroke="#9a6830" stroke-width="1.2" />
+              <polygon points="270,40 384,88 376,92 262,44" fill="#cfa26b" stroke="#9a6830" stroke-width="1.2" />
+              <polygon points="78,96 176,148 184,144 86,92" fill="#d9b384" stroke="#9a6830" stroke-width="1.2" />
+              <polygon points="176,148 286,120 286,129 176,157" fill="#cfa26b" stroke="#9a6830" stroke-width="1.2" />
+              <rect x="171" y="150" width="11" height="122" fill="#d4a570" stroke="#9a6830" stroke-width="1.2" />
+              <rect x="280" y="122" width="11" height="122" fill="#c7955d" stroke="#9a6830" stroke-width="1.2" />
             </svg>
           </div>
+
+          {#if !threeReady}
+            <button
+              type="button"
+              onclick={() => void mountThreeScene()}
+              disabled={threeLoading}
+              class="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] shadow-sm backdrop-blur-xs hover:border-[var(--accent-brass)]"
+            >
+              <Box class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+              <span>{threeLoading ? "Loading 3D…" : "Interactive 3D"}</span>
+            </button>
+          {/if}
         </div>
       </div>
     </div>

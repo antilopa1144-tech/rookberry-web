@@ -285,7 +285,7 @@
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Stair Geometry &amp; Framing</h2>
       <p class="text-xs text-[var(--text-secondary)]">
-        Auto-checks {result.codeName} compliance, bottom-riser tread deduction, and stringer throat depth.
+        Checks {result.codeName} rise/run geometry reference limits, bottom-riser tread deduction, and stringer throat depth.
       </p>
     </div>
 
@@ -416,16 +416,16 @@
     {/if}
 
 
-    <!-- Code Compliance & Hero Summary -->
+    <!-- Reference Geometry Check & Hero Summary -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          {result.codeName} Compliance Check
+          {result.codeName} Geometry Reference Check
         </h3>
         <span class="font-mono-num rounded-full px-2.5 py-0.5 text-xs font-semibold {result.allCodesPassed
           ? 'bg-[var(--status-reusable-soft)] text-[var(--status-reusable)]'
           : 'bg-[var(--status-waste-soft)] text-[var(--status-waste)]'}">
-          {result.allCodesPassed ? "All Checks Passed" : "Review Warnings"}
+          {result.allCodesPassed ? "Within Reference Limits" : "Review Warnings"}
         </span>
       </div>
 

@@ -10,6 +10,7 @@
   } from "../../lib/db";
   import { regionStore } from "../../lib/region.svelte";
   import { downloadProjectBomPdf } from "../../lib/pdf-export";
+  import { focusTrap } from "../../lib/focus-trap";
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -93,6 +94,7 @@
 {#if open}
   <div
     use:portal
+    use:focusTrap
     class="fixed inset-0 z-[100] flex justify-end"
     role="dialog"
     aria-modal="true"

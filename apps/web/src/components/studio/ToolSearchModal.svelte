@@ -4,6 +4,7 @@
   import { TOOL_CATALOG } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { getToolIcon } from "../../lib/tool-icons";
+  import { focusTrap } from "../../lib/focus-trap";
 
   let open = $state(false);
   let query = $state("");
@@ -161,6 +162,7 @@
 {#if open}
   <div
     use:portal
+    use:focusTrap
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) closeModal();

@@ -237,12 +237,13 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Visuelle Baukalkulatoren für Deutschland & Europa: 1D-Zuschnittoptimierer, Trockenbau (1250×2000), Beton, Terrasse, Fliesen, Treppen, Dach, Zaun und 3D-Raumplaner.",
     heroTitle: "Visuelle Baukalkulatoren & Schnittpläne für Europa (Metrisch)",
     heroSubtitle:
-      "Berechne exakte Mengen, optimiere Verschnitt mit Sägeblattbreite (mm) und erstelle komplette Einkaufslisten für OBI, Hornbach oder Bauhaus — ohne Anmeldung, inkl. A4-PDF-Export.",
+      "Berechne exakte Mengen, optimiere Verschnitt mit Sägeblattbreite (mm) und erstelle komplette Einkaufslisten für OBI, Hornbach oder Bauhaus — ohne Anmeldung, inkl. A4-PDF-Export. Hinweis: Die Rechner-Oberfläche startet auf Englisch mit voreingestellten EU-Metrik-Standards (mm / EUR / A4).",
     metricBadge: "EU-Metrik Standard · DIN & mm · A4 PDF",
     openToolCta: "Studio öffnen",
-    toolsHeading: "Alle 21 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
+    toolsHeading: "Alle 22 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
     toolSummaries: {
       "ai-takeoff": { title: "KI-Projektkalkulator (AI Takeoff)", desc: "Projektbeschreibung eingeben und sofort komplette Stücklisten über mehrere Gewerke erhalten." },
+      "board-foot": { title: "Schnittholz-Volumen & Board-Foot-Rechner", desc: "Holzvolumen aus gemischten Brettmaßen (mm oder Zoll), Verschnittzuschlag und Gesamtpreis berechnen." },
       "room-3d": { title: "3D-Raum- & Badplaner", desc: "Raum in 3D drehen, Türen/Fenster setzen und Fliesen, Vinyl, Farbe sowie Sockelleisten berechnen." },
       "cut-list": { title: "1D-Zuschnittoptimierer", desc: "Latten, KVH-Balken, Profile und Sockelleisten verlustarm auf Standardlängen aufteilen." },
       "sheet-cut": { title: "2D-Plattenzuschnitt (Sperrholz / OSB / MDF)", desc: "2D-Zuschnittplan für 2500×1250 & 2440×1220 Platten mit Sägeblattbreite und Maserrichtung." },
@@ -285,12 +286,13 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Calculadoras de obra y bricolaje en sistema métrico: optimizador de cortes, pladur, hormigón, tarima exterior, azulejos, escaleras, tejados, pintura y planificador 3D.",
     heroTitle: "Calculadoras visuales de obra y planos de corte (Sistema Métrico)",
     heroSubtitle:
-      "Calcula materiales exactos con margen de desperdicio, optimiza cortes en milímetros y exporta tu lista de compra para Leroy Merlin, Bricomart u Obramat en PDF A4.",
+      "Calcula materiales exactos con margen de desperdicio, optimiza cortes en milímetros y exporta tu lista de compra para Leroy Merlin, Bricomart u Obramat en PDF A4. Nota: la interfaz de los estudios se abre en inglés con medidas métricas europeas (mm / EUR / A4).",
     metricBadge: "Estándar Métrico EU · mm / m² / m³ · PDF A4",
     openToolCta: "Abrir estudio",
-    toolsHeading: "Los 21 estudios interactivos (preconfigurados en métrico)",
+    toolsHeading: "Los 22 estudios interactivos (preconfigurados en métrico)",
     toolSummaries: {
       "ai-takeoff": { title: "Presupuesto IA por Descripción", desc: "Describe tu reforma y obtén al instante mediciones combinadas y enlaces preconfigurados." },
+      "board-foot": { title: "Volumen de Madera y Pies Tablares", desc: "Calcula volumen de madera de varias escuadrías, tablas de reserva y coste total." },
       "room-3d": { title: "Planificador 3D de Habitaciones y Baños", desc: "Visualiza en 3D, añade puertas/ventanas y calcula suelo, pintura o alicatado." },
       "cut-list": { title: "Optimizador de Corte Lineal", desc: "Optimiza listones, perfiles y rodapiés descontando el grosor de disco." },
       "sheet-cut": { title: "Optimizador 2D de Tableros (MDF / OSB)", desc: "Despiece 2D para tableros 2500×1250 y 2440×1220 mm con veta bloqueada y ancho de corte." },
@@ -329,12 +331,13 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Darmowe kalkulatory budowlane z wizualizacją 2D i 3D: rozkrój liniowy, płyty GK, beton i zbrojenie, tarasy, płytki, schody, dachy, farby i ogrodzenia.",
     heroTitle: "Wizualne kalkulatory budowlane i plany rozkroju (System Metryczny)",
     heroSubtitle:
-      "Policz dokładne ilości materiałów z zapasem, zoptymalizuj cięcie w milimetrach i wygeneruj listę zakupów do Castorama, Leroy Merlin lub Obi w PDF A4.",
+      "Policz dokładne ilości materiałów z zapasem, zoptymalizuj cięcie w milimetrach i wygeneruj listę zakupów do Castorama, Leroy Merlin lub Obi w PDF A4. Uwaga: interfejs kalkulatorów otwiera się po angielsku z europejskimi ustawieniami metrycznymi (mm / EUR / A4).",
     metricBadge: "Standard Metryczny EU · mm / m² / m³ · PDF A4",
     openToolCta: "Otwórz narzędzie",
-    toolsHeading: "Wszystkie 21 interaktywnych kalkulatorów (tryb metryczny)",
+    toolsHeading: "Wszystkie 22 interaktywne kalkulatory (tryb metryczny)",
     toolSummaries: {
       "ai-takeoff": { title: "Asystent Kosztorysu AI", desc: "Opisz remont własnymi słowami i wygeneruj zbiorczą listę materiałów jednym kliknięciem." },
+      "board-foot": { title: "Objętość Tarcicy i Board Feet", desc: "Oblicz objętość drewna z różnych wymiarów desek, zapas całych sztuk i szacunkowy koszt." },
       "room-3d": { title: "Planer Pokoju i Łazienki 3D", desc: "Model 3D z drzwiami i oknami oraz wyceną podłóg, płytek, farby i listew." },
       "cut-list": { title: "Optymalizator Rozkroju Liniowego", desc: "Rozkład cięć desek, profili i listew z uwzględnieniem rzazu piły i odpadów." },
       "sheet-cut": { title: "Optymalizator Rozkroju Płyt 2D (Sklejka / OSB)", desc: "Plan cięcia 2D dla płyt 2500×1250 i 2440×1220 mm z kierunkiem słojów i rzazem." },

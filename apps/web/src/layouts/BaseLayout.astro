@@ -96,9 +96,10 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || ""
     )}
   </head>
   <body class="flex min-h-screen flex-col">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <RegionalBar client:load />
     <StudioSidebar currentPath={canonicalPath} client:load transition:persist="studio-sidebar" />
-    <main class="site-main flex-1">
+    <main id="main-content" class="site-main flex-1">
       <slot />
     </main>
 

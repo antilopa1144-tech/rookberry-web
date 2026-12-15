@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Check, Copy, X } from "@lucide/svelte";
   import { SITE_CONFIG, type MarketStandard } from "@kerfkit/core";
+  import { focusTrap } from "../../lib/focus-trap";
 
   let {
     open = $bindable<boolean>(false),
@@ -44,6 +45,14 @@
 
 {#if open}
   <div
+    use:focusTrap
+    tabindex="-1"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) open = false;
+    }}
+    onkeydown={(e) => {
+      if (e.key === "Escape") open = false;
+    }}
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     role="dialog"
     aria-modal="true"
