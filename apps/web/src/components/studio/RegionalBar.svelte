@@ -45,6 +45,10 @@
       bomDrawerOpen = true;
     };
     const handlePageLoad = () => {
+      const urlRegion = new URLSearchParams(window.location.search).get("region") as MarketStandard | null;
+      if (urlRegion && REGION_PRESETS[urlRegion]) {
+        regionStore.initFromEnvironment(urlRegion);
+      }
       void getActiveBomCount().then((c) => regionStore.setBomCount(c));
     };
     window.addEventListener("click", handleDocClick);

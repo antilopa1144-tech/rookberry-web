@@ -50,6 +50,7 @@
       result,
       paperFormat: regionStore.config.paperFormat,
       currencySymbol,
+      customPrices,
     });
   }
 

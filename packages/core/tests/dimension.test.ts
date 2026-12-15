@@ -37,6 +37,21 @@ describe("parseDimensionToMm", () => {
     expect(parseDimensionToMm("245cm", { unitSystem: "metric" })?.mm).toBe(2450);
   });
 
+  it("P0.1: parses European decimal commas accurately without 10x/100x blowup (DE/ES/PL)", () => {
+    expect(parseDimensionToMm("3,5 m", { unitSystem: "metric" })?.mm).toBe(3500);
+    expect(parseDimensionToMm("3,5", { unitSystem: "metric", defaultBareUnit: "m" })?.mm).toBe(3500);
+    expect(parseDimensionToMm("12,5 mm", { unitSystem: "metric" })?.mm).toBe(12.5);
+    expect(parseDimensionToMm("1,20 m", { unitSystem: "metric" })?.mm).toBe(1200);
+    expect(parseDimensionToMm("1 250,5 mm", { unitSystem: "metric" })?.mm).toBe(1250.5);
+    expect(parseDimensionToMm("1.250,5 mm", { unitSystem: "metric" })?.mm).toBe(1250.5);
+    expect(parseDimensionToMm("1,250.5 mm", { unitSystem: "metric" })?.mm).toBe(1250.5);
+    expect(parseDimensionToMm("1,250 mm", { unitSystem: "metric" })?.mm).toBe(1250);
+    expect(parseDimensionToMm("1,250 m", { unitSystem: "metric" })?.mm).toBe(1250);
+    expect(parseDimensionToMm("0,125 m", { unitSystem: "metric" })?.mm).toBe(125);
+    // Ambiguous bare 3-digit comma must be rejected rather than silently multiplied by 1000
+    expect(parseDimensionToMm("1,234", { unitSystem: "metric", defaultBareUnit: "m" })).toBeNull();
+  });
+
   it("rejects empty, zero, and malformed inputs", () => {
     expect(parseDimensionToMm("", { unitSystem: "metric" })).toBeNull();
     expect(parseDimensionToMm("0", { unitSystem: "metric" })).toBeNull();

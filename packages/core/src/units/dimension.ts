@@ -49,8 +49,73 @@ function defaultBareForSystem(unitSystem: UnitSystem): BareDimensionUnit {
   return unitSystem === "metric" ? "mm" : "in";
 }
 
+function normalizeNumericSeparators(text: string): string {
+  // Collapse space-grouped European thousands when clearly followed by a decimal comma (e.g. "1 250,5 mm")
+  // or when using NBSP / narrow NBSP thousands grouping ("1\u00A0250 mm").
+  let out = text
+    .replace(/(\d{1,3})[\u00A0\u202F](\d{3})(?=(?:[\u00A0\u202F]\d{3})*(?:[.,]\d+)?(?:\s|$|[a-zA-Z"']))/g, "$1$2")
+    .replace(/(\d{1,3}) (\d{3})(?=,\d)/g, "$1$2");
+
+  // Process each numeric token containing commas (with optional trailing unit for disambiguation).
+  out = out.replace(
+    /(\d[\d.,]*,[\d.,]*)(\s*(?:mm|cm|m|in|inch|inches|ft|foot|feet|"|'))?/gi,
+    (full, numToken: string, unitPart: string | undefined) => {
+      const unit = (unitPart ?? "").trim().toLowerCase();
+      const hasDot = numToken.includes(".");
+      const commaCount = (numToken.match(/,/g) ?? []).length;
+
+      // Case A: Both dot and comma present
+      if (hasDot) {
+        const lastComma = numToken.lastIndexOf(",");
+        const lastDot = numToken.lastIndexOf(".");
+        if (lastDot > lastComma) {
+          // US/UK style: 1,250.5 -> 1250.5
+          return `${numToken.replace(/,/g, "")}${unitPart ?? ""}`;
+        }
+        // European style: 1.250,5 -> 1250.5
+        return `${numToken.replace(/\./g, "").replace(",", ".")}${unitPart ?? ""}`;
+      }
+
+      // Case B: Multiple commas, no dot (e.g. 1,200,000)
+      if (commaCount > 1) {
+        if (/^\d{1,3}(?:,\d{3})+$/.test(numToken)) {
+          return `${numToken.replace(/,/g, "")}${unitPart ?? ""}`;
+        }
+        return full;
+      }
+
+      // Case C: Exactly one comma, no dot
+      const [whole = "", frac = ""] = numToken.split(",");
+      if (!whole || !frac) return full;
+
+      // 1 or 2 decimal digits (3,5 / 12,5 / 1,20 / 1250,5) or leading zero (0,125) or 4+ decimal digits -> decimal
+      if (frac.length === 1 || frac.length === 2 || frac.length >= 4 || whole === "0") {
+        return `${whole}.${frac}${unitPart ?? ""}`;
+      }
+
+      // Exactly 3 digits after comma with non-zero whole part (e.g. 1,250 mm vs 1,250 m vs bare 1,234)
+      if (unit === "m" || unit === "ft" || unit === "foot" || unit === "feet" || unit === "'") {
+        // 1,250 m is 1.250 m (1250 mm), not 1,250 meters
+        return `${whole}.${frac}${unitPart ?? ""}`;
+      }
+      if (
+        (unit === "mm" || unit === "cm" || unit === "in" || unit === "inch" || unit === "inches" || unit === '"') &&
+        whole.length <= 3
+      ) {
+        // 1,250 mm or 2,400 mm -> thousands grouping
+        return `${whole}${frac}${unitPart ?? ""}`;
+      }
+
+      // Ambiguous bare 3-digit comma (e.g. "1,234" without unit): keep comma so parser rejects explicitly
+      return full;
+    },
+  );
+
+  return out;
+}
+
 function normalizeInputText(raw: string): string {
-  return raw
+  const pre = raw
     .trim()
     .replace(/[\u2018\u2019\u2032]/g, "'")
     .replace(/[\u201C\u201D\u2033]/g, '"')
@@ -61,8 +126,9 @@ function normalizeInputText(raw: string): string {
     .replace(/\u215B/g, " 1/8")
     .replace(/\u215C/g, " 3/8")
     .replace(/\u215D/g, " 5/8")
-    .replace(/\u215E/g, " 7/8")
-    .replace(/,/g, "")
+    .replace(/\u215E/g, " 7/8");
+
+  return normalizeNumericSeparators(pre)
     .replace(/\s+/g, " ")
     .trim();
 }

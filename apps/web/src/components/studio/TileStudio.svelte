@@ -93,7 +93,7 @@
   }
 
   async function copyShareUrl() {
-    const token = encodeShareState({ v: 1, input: effectiveInput });
+    const token = encodeShareState({ v: 1, input: effectiveInput, customPrices: Object.keys(customPrices).length > 0 ? customPrices : undefined });
     const url = new URL(window.location.href);
     url.searchParams.set("s", token);
     await navigator.clipboard.writeText(url.toString());
@@ -107,6 +107,7 @@
       result,
       paperFormat: regionStore.config.paperFormat,
       currencySymbol,
+      customPrices,
     });
   }
 
@@ -142,12 +143,13 @@
 
     const shareParam = params.get("s");
     if (shareParam) {
-      const decoded = decodeShareState<{ v: 1; input: TileCalculatorInput }>(shareParam);
+      const decoded = decodeShareState<{ v: 1; input: TileCalculatorInput; customPrices?: Record<string, number> }>(shareParam);
       if (decoded?.v === 1 && decoded.input) {
         hydratedFromShare = true;
         regionStore.applyRegionPreset(decoded.input.marketStandard, false);
         regionStore.setUnitSystem(decoded.input.unitSystem, false);
         input = decoded.input;
+        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
         lastMarketSynced = decoded.input.marketStandard;
       }
     }

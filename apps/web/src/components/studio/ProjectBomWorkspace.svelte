@@ -70,8 +70,12 @@
   );
   const projectMarket = $derived(activeProject?.marketStandard ?? regionStore.marketStandard);
   const taxMeta = $derived(DEFAULT_QUOTE_TAX[projectMarket]);
+  const currencyCode = $derived(REGION_PRESETS[projectMarket].currency);
   const currencySymbol = $derived(REGION_PRESETS[projectMarket].currencySymbol);
   const paperFormat = $derived(REGION_PRESETS[projectMarket].paperFormat);
+  const mixedCurrencyItems = $derived(
+    items.filter((i) => i.marketStandard && i.marketStandard !== projectMarket),
+  );
   const totalCost = $derived(
     items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice, 0),
   );
@@ -215,7 +219,7 @@
   }
 
   function exportCsv() {
-    const header = ["Checked", "Category", "Item", "Qty", "Unit", "Pack Size", "Unit Price", "Total"];
+    const header = ["Checked", "Category", "Item", "Qty", "Unit", "Pack Size", "Currency", "Unit Price", "Total"];
     const rows = items.map((i) => [
       i.checked ? "Yes" : "No",
       i.category,
@@ -223,6 +227,7 @@
       i.purchaseCount,
       i.purchaseUnitLabel,
       `"${i.packSizeLabel.replace(/"/g, '""')}"`,
+      i.currencyCode ?? currencyCode,
       i.unitPrice.toFixed(2),
       (i.purchaseCount * i.unitPrice).toFixed(2),
     ]);
@@ -311,10 +316,13 @@
             class="field-input ml-2 px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)]"
           >
             {#each projects as p (p.id)}
-              <option value={p.id}>{p.name}</option>
+              <option value={p.id}>{p.name} ({REGION_PRESETS[p.marketStandard].currency})</option>
             {/each}
           </select>
         </label>
+        <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-brass)]">
+          {projectMarket.toUpperCase()} · {currencyCode} ({currencySymbol})
+        </span>
 
         <div class="flex items-center gap-2">
           <input
@@ -393,6 +401,12 @@
         {/if}
       </div>
     </div>
+
+    {#if mixedCurrencyItems.length > 0}
+      <p role="alert" class="rounded-lg border border-[var(--status-waste)] bg-[var(--status-waste-soft)] px-3 py-2 text-xs font-medium text-[var(--status-waste)]">
+        Draft warning: {mixedCurrencyItems.length} item(s) originated from a different market/currency than {currencyCode}. Verify or edit their unit prices before issuing a client quote.
+      </p>
+    {/if}
 
     {#if backupStatus}
       <p role="status" class="font-mono-num rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]">

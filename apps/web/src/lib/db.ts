@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { MarketStandard } from "@kerfkit/core";
+import { REGION_PRESETS, type MarketStandard } from "@kerfkit/core";
 
 export interface StoredQuoteSettings {
   companyName: string;
@@ -60,6 +60,9 @@ export interface StoredBomItem {
   packSizeLabel: string;
   exactLabel: string;
   unitPrice: number;
+  marketStandard?: MarketStandard;
+  currencyCode?: string;
+  priceUpdatedAt?: number;
   checked: boolean;
   createdAt: number;
 }
@@ -198,19 +201,56 @@ export async function ensureActiveProject(marketStandard: MarketStandard): Promi
 export async function addItemsToActiveProject(
   marketStandard: MarketStandard,
   sourceTool: BomSourceTool,
-  items: Array<Omit<StoredBomItem, "id" | "projectId" | "sourceTool" | "checked" | "createdAt">>,
-): Promise<{ project: StoredProject; totalCount: number; persisted: boolean }> {
-  const project = await ensureActiveProject(marketStandard);
+  items: Array<
+    Omit<
+      StoredBomItem,
+      "id" | "projectId" | "sourceTool" | "checked" | "createdAt" | "marketStandard" | "currencyCode" | "priceUpdatedAt"
+    >
+  >,
+): Promise<{ project: StoredProject; totalCount: number; persisted: boolean; switchedProject?: boolean }> {
+  let project = await ensureActiveProject(marketStandard);
   const db = getDb();
   if (!db) return { project, totalCount: 0, persisted: false };
 
+  let switchedProject = false;
   try {
     const now = Date.now();
+    // P0.3: Never mix items priced in one market/currency into a project locked to another currency.
+    if (project.marketStandard !== marketStandard) {
+      const sameMarketProject = await db.projects
+        .where("marketStandard")
+        .equals(marketStandard)
+        .reverse()
+        .sortBy("updatedAt")
+        .then((list) => list[0]);
+
+      if (sameMarketProject) {
+        project = sameMarketProject;
+      } else {
+        const cfg = REGION_PRESETS[marketStandard];
+        const newProj: StoredProject = {
+          id: `proj-${marketStandard}-${now}`,
+          name: `${marketStandard.toUpperCase()} Project (${cfg.currency})`,
+          marketStandard,
+          createdAt: now,
+          updatedAt: now,
+        };
+        await db.projects.put(newProj);
+        project = newProj;
+      }
+      setActiveProjectId(project.id);
+      switchedProject = true;
+    }
+
+    const currencyCode = REGION_PRESETS[marketStandard].currency;
     const rows: StoredBomItem[] = items.map((item, idx) => ({
       ...item,
       id: `${sourceTool}-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       projectId: project.id,
       sourceTool,
+      marketStandard,
+      currencyCode,
+      priceUpdatedAt: now,
       checked: false,
       createdAt: now + idx,
     }));
@@ -218,7 +258,7 @@ export async function addItemsToActiveProject(
     await db.bomItems.bulkPut(rows);
     await db.projects.update(project.id, { updatedAt: now });
     const totalCount = await db.bomItems.where("projectId").equals(project.id).count();
-    return { project, totalCount, persisted: true };
+    return { project, totalCount, persisted: true, switchedProject };
   } catch {
     dbUnavailable = true;
     return { project, totalCount: 0, persisted: false };

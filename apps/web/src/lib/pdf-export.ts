@@ -66,6 +66,22 @@ function getPageDimensions(paper: PaperFormat): [number, number] {
   return paper === "letter" ? [612, 792] : [595.28, 841.89];
 }
 
+function applyCustomPrices(
+  materials: MaterialLineItem[],
+  customPrices?: Record<string, number>,
+  priceMultiplier = 1,
+): MaterialLineItem[] {
+  if (!customPrices && priceMultiplier === 1) return materials;
+  return materials.map((item) => {
+    const overridden = customPrices?.[item.id];
+    const base =
+      overridden !== undefined && Number.isFinite(overridden) && overridden >= 0
+        ? overridden
+        : item.defaultUnitPrice;
+    return { ...item, defaultUnitPrice: base * priceMultiplier };
+  });
+}
+
 const BRAND_MARK_URL = "/brand/rookberry-mark-128.png";
 let brandMarkBytesPromise: Promise<Uint8Array | null> | null = null;
 
@@ -269,10 +285,12 @@ export async function downloadDrywallPdf(options: {
   result: DrywallCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
+  const materials = applyCustomPrices(result.materials, customPrices);
 
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -345,13 +363,16 @@ export async function downloadDrywallPdf(options: {
   });
   y -= 18;
 
-  for (const item of result.materials) {
+  let grandTotal = 0;
+  for (const item of materials) {
     if (y < 60) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 42;
     }
+    const lineCost = item.purchaseCount * item.defaultUnitPrice;
+    grandTotal += lineCost;
     const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} - ${item.name} (${item.packSizeLabel})`;
-    const price = `${currencySymbol}${(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}`;
+    const price = `${currencySymbol}${lineCost.toFixed(0)}`;
     page.drawText(toPdfSafeText(line.slice(0, 74)), {
       x: margin,
       y,
@@ -360,7 +381,7 @@ export async function downloadDrywallPdf(options: {
       color: rgb(0.13, 0.122, 0.11),
     });
     page.drawText(toPdfSafeText(price), {
-      x: pageW - margin - 45,
+      x: pageW - margin - 52,
       y,
       size: 9.5,
       font: mono,
@@ -368,6 +389,15 @@ export async function downloadDrywallPdf(options: {
     });
     y -= 16;
   }
+
+  y -= 6;
+  page.drawText(toPdfSafeText(`Estimated Total: ${currencySymbol}${grandTotal.toFixed(0)}`), {
+    x: margin,
+    y,
+    size: 11,
+    font: fontBold,
+    color: rgb(0.08, 0.075, 0.067),
+  });
 
   const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-drywall-takeoff.pdf");
@@ -723,9 +753,10 @@ export async function downloadConcretePdf(options: {
   result: ConcreteCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -760,7 +791,7 @@ export async function downloadConcretePdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -775,9 +806,10 @@ export async function downloadDeckPdf(options: {
   result: DeckCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -843,7 +875,7 @@ export async function downloadDeckPdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -858,9 +890,10 @@ export async function downloadTilePdf(options: {
   result: TileCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -927,7 +960,7 @@ export async function downloadTilePdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -942,9 +975,10 @@ export async function downloadStairsPdf(options: {
   result: StairCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -979,7 +1013,7 @@ export async function downloadStairsPdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -994,9 +1028,10 @@ export async function downloadRoofingPdf(options: {
   result: RoofingCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -1031,7 +1066,7 @@ export async function downloadRoofingPdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -1046,9 +1081,10 @@ export async function downloadLandscapePdf(options: {
   result: LandscapeCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -1083,7 +1119,7 @@ export async function downloadLandscapePdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices),
     currencySymbol,
     font,
     fontBold,
@@ -1098,9 +1134,11 @@ export async function downloadRoom3dPdf(options: {
   result: Room3DResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
+  priceMultiplier?: number;
 }) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-  const { result, paperFormat, currencySymbol } = options;
+  const { result, paperFormat, currencySymbol, customPrices, priceMultiplier = 1 } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
@@ -1135,7 +1173,7 @@ export async function downloadRoom3dPdf(options: {
     y,
     pageSize,
     margin,
-    result.materials,
+    applyCustomPrices(result.materials, customPrices, priceMultiplier),
     currencySymbol,
     font,
     fontBold,
@@ -1203,13 +1241,14 @@ export async function downloadFramingPdf(options: {
   result: FramingCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Wall Framing & Board Feet Sheet",
     subtitle: `Wall: ${formatMm(result.input.wallLengthMm, result.input.unitSystem)} x ${formatMm(result.input.wallHeightMm, result.input.unitSystem)} | Studs: ${result.totalStudSticks} | Volume: ${result.totalBoardFeet} BF`,
     filename: "rookberry-wall-framing.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1219,13 +1258,14 @@ export async function downloadPaintPdf(options: {
   result: PaintCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Paint & Primer Shopping Sheet",
     subtitle: `Net Walls: ${formatArea(result.netWallAreaM2, result.input.unitSystem)} | Paint: ${formatLiquid(result.wallPaintLiters, result.input.marketStandard)} (${result.wallPaintPlan.displayName})`,
     filename: "rookberry-paint-takeoff.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1235,13 +1275,14 @@ export async function downloadFencePdf(options: {
   result: FenceCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Fence Post, Picket & Concrete Sheet",
     subtitle: `Run: ${formatLinear(result.totalRunMm / 1000, result.input.unitSystem)} | Posts: ${result.postCount} | Pickets: ${result.picketCount} | Concrete: ${result.concreteBags} bags`,
     filename: "rookberry-fence-takeoff.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1251,13 +1292,14 @@ export async function downloadLightingPdf(options: {
   result: LightingCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Recessed Lighting Ceiling Plan",
     subtitle: `Room: ${formatArea(result.roomAreaM2, result.input.unitSystem)} | Fixtures: ${result.actualCount} (${result.columns}x${result.rows}) | Output: ${result.achievedLux} lx (${result.achievedFootCandles} fc)`,
     filename: "rookberry-lighting-plan.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1267,13 +1309,14 @@ export async function downloadWireGaugePdf(options: {
   result: WireGaugeResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Wire Gauge & Voltage Drop Sheet",
     subtitle: `Circuit: ${result.input.loadAmps}A @ ${result.input.voltage}V (${result.input.phase}) | Wire: ${result.recommendedSize?.shortLabel ?? "Exceeds table"} | Drop: ${result.voltageDropPercent}% (${result.deliveredVoltage}V) | Breaker: ${result.breakerRatingAmps}A`,
     filename: "rookberry-wire-gauge.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1283,13 +1326,14 @@ export async function downloadInsulationPdf(options: {
   result: InsulationCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Insulation R-Value & Takeoff Sheet",
     subtitle: `Effective Area: ${formatArea(result.effectiveAreaM2, result.input.unitSystem)} | Spec: ${result.spec.shortLabel} (R-${result.rValueUs} / U=${result.uValueWm2K}) | Order: ${result.activeScenario.purchasePacks} packs`,
     filename: "rookberry-insulation-takeoff.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1299,13 +1343,14 @@ export async function downloadPaverPatioPdf(options: {
   result: PaverPatioResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Paver Patio, Base & Edging Takeoff",
     subtitle: `Area: ${formatArea(result.areaM2, result.input.unitSystem)} | Pavers: ${result.activeScenario.purchasePavers} (${result.activeScenario.purchasePacks} packs) | Base: ${formatVolume(result.gravelBaseVolumeM3, result.input.unitSystem)}`,
     filename: "rookberry-paver-patio.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1315,13 +1360,14 @@ export async function downloadHvacPdf(options: {
   result: HvacCalculatorResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "HVAC BTU & Mini-Split Sizing Sheet",
     subtitle: `Area: ${formatArea(result.areaM2, result.input.unitSystem)} | Peak Load: ${result.adjustedBtuPerHr} BTU/h (${result.adjustedKw} kW) | Recommended Unit: ${result.activeScenario.equipmentLabel}`,
     filename: "rookberry-hvac-sizing.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1331,13 +1377,14 @@ export async function downloadAiTakeoffPdf(options: {
   result: AiTakeoffResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Multi-Trade Project Takeoff Summary",
     subtitle: `Trades: ${result.modules.map((m) => m.title).join(", ")} | Total Lines: ${result.combinedMaterials.length}`,
     filename: "rookberry-project-takeoff.pdf",
-    materials: result.combinedMaterials,
+    materials: applyCustomPrices(result.combinedMaterials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1542,13 +1589,14 @@ export async function downloadSidingPdf(options: {
   result: SidingResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Siding, Cladding & Exterior Trim Takeoff",
     subtitle: `Net Area: ${formatArea(result.netAreaM2, result.input.unitSystem)} (${result.squaresUs} sq) | Wall: ${formatArea(result.wallAreaM2, result.input.unitSystem)} | Gable: ${formatArea(result.gableAreaM2, result.input.unitSystem)}`,
     filename: "rookberry-siding-takeoff.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });
@@ -1558,13 +1606,14 @@ export async function downloadBaseboardTrimPdf(options: {
   result: BaseboardTrimResult;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  customPrices?: Record<string, number>;
 }) {
-  const { result } = options;
+  const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Baseboard, Crown & Trim Cut List",
     subtitle: `Net Run: ${formatLinear(result.netLinearM, result.input.unitSystem)} | Corners: ${result.insideCorners} in / ${result.outsideCorners} out | Exact Sticks: ${result.cutList.stockCount}`,
     filename: "rookberry-baseboard-trim.pdf",
-    materials: result.materials,
+    materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });

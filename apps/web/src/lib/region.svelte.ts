@@ -26,6 +26,8 @@ class RegionStore {
   theme = $state<ThemeMode>("dark");
   bomCount = $state<number>(0);
   initialized = $state<boolean>(false);
+  private explicitLock = false;
+  private edgeSyncSeq = 0;
 
   get config(): RegionConfig {
     return REGION_PRESETS[this.marketStandard];
@@ -37,35 +39,58 @@ class RegionStore {
     // ThemeInit has already resolved the embed URL, saved choice and default.
     this.setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light", false);
 
-    if (overrideMarket && REGION_PRESETS[overrideMarket]) {
-      this.applyRegionPreset(overrideMarket, false);
+    // Priority 1: Explicit argument or URL ?region= parameter (never overwritten by edge geolocation)
+    const params = new URLSearchParams(window.location.search);
+    const urlRegion = params.get("region") as MarketStandard | null;
+    const urlShare = params.get("s");
+    const explicitMarket =
+      (overrideMarket && REGION_PRESETS[overrideMarket] ? overrideMarket : null) ??
+      (urlRegion && REGION_PRESETS[urlRegion] ? urlRegion : null);
+
+    if (explicitMarket) {
+      this.explicitLock = true;
+      this.edgeSyncSeq += 1;
+      this.applyRegionPreset(explicitMarket, false);
       this.initialized = true;
       return;
     }
 
+    // If a share state (?s=...) is present, lock out late geolocation overrides so the studio can hydrate it.
+    if (urlShare) {
+      this.explicitLock = true;
+      this.edgeSyncSeq += 1;
+    }
+
+    // Priority 2: User's saved localStorage preference
     const savedMarket = readPreference(STORAGE_KEY_MARKET) as MarketStandard | null;
     const savedUnits = readPreference(STORAGE_KEY_UNITS) as UnitSystem | null;
 
     if (savedMarket && REGION_PRESETS[savedMarket]) {
+      this.explicitLock = true;
+      this.edgeSyncSeq += 1;
       this.marketStandard = savedMarket;
       this.unitSystem =
         savedUnits === "imperial_frac" || savedUnits === "imperial_dec" || savedUnits === "metric"
           ? savedUnits
           : REGION_PRESETS[savedMarket].unitSystem;
     } else {
+      // Priority 3: Browser timezone/locale fallback + async edge geolocation (only if unlocked)
       const detected = detectDefaultRegionFromEnv(
         Intl.DateTimeFormat().resolvedOptions().timeZone,
         navigator.languages,
       );
       this.marketStandard = detected;
       this.unitSystem = REGION_PRESETS[detected].unitSystem;
-      void this.syncRegionFromEdge();
+      if (!this.explicitLock) {
+        const seq = ++this.edgeSyncSeq;
+        void this.syncRegionFromEdge(seq);
+      }
     }
 
     this.initialized = true;
   }
 
-  private async syncRegionFromEdge() {
+  private async syncRegionFromEdge(seq: number) {
     if (typeof window === "undefined") return;
     try {
       const res = await fetch("/api/region", { headers: { Accept: "application/json" } });
@@ -74,13 +99,19 @@ class RegionStore {
         detected?: boolean;
         marketStandard?: MarketStandard;
       };
+      const params = new URLSearchParams(window.location.search);
       if (
-        data.detected === true &&
-        data.marketStandard &&
-        REGION_PRESETS[data.marketStandard] &&
-        !readPreference(STORAGE_KEY_MARKET)
+        this.explicitLock ||
+        seq !== this.edgeSyncSeq ||
+        params.get("region") ||
+        params.get("s") ||
+        readPreference(STORAGE_KEY_MARKET)
       ) {
-        this.applyRegionPreset(data.marketStandard, false);
+        return;
+      }
+      if (data.detected === true && data.marketStandard && REGION_PRESETS[data.marketStandard]) {
+        this.marketStandard = data.marketStandard;
+        this.unitSystem = REGION_PRESETS[data.marketStandard].unitSystem;
       }
     } catch {
       // Static preview or offline mode: keep client timezone/locale fallback.
@@ -88,6 +119,8 @@ class RegionStore {
   }
 
   applyRegionPreset(market: MarketStandard, persist = true) {
+    this.explicitLock = true;
+    this.edgeSyncSeq += 1;
     this.marketStandard = market;
     this.unitSystem = REGION_PRESETS[market].unitSystem;
     if (persist && typeof window !== "undefined") {
@@ -97,6 +130,8 @@ class RegionStore {
   }
 
   setUnitSystem(unitSystem: UnitSystem, persist = true) {
+    this.explicitLock = true;
+    this.edgeSyncSeq += 1;
     this.unitSystem = unitSystem;
     if (persist && typeof window !== "undefined") {
       savePreference(STORAGE_KEY_MARKET, this.marketStandard);
