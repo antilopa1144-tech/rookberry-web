@@ -5,7 +5,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <BaseLayout
   title={`Terms of Use — ${SITE_CONFIG.name}`}
-  description="Terms of use, construction code verification disclaimer, and embed licensing for Rookberry calculators."
+  description="Terms of use, engineering and building code verification disclaimer, pricing accuracy notice, and embed terms for Rookberry."
   canonicalPath="/terms"
 >
   <article class="mx-auto max-w-4xl space-y-6 px-4 pt-8 pb-14 sm:px-6">
@@ -14,29 +14,34 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Terms of Use
       </h1>
       <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-        Last updated: {SITE_CONFIG.lastReviewed}
+        Last updated: 2026-12-15 · Service: {SITE_CONFIG.name} ({SITE_CONFIG.domain})
       </p>
     </header>
 
-    <section class="surface-card space-y-3 p-6 text-sm leading-relaxed text-[var(--text-secondary)]">
-      <h2 class="text-base font-bold text-[var(--text-primary)]">1. Informational Planning Estimates Only</h2>
+    <section class="surface-card space-y-4 p-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <h2 class="text-base font-bold text-[var(--text-primary)]">1. Preliminary Planning &amp; Estimating Aids Only</h2>
       <p>
-        {SITE_CONFIG.name} calculators, 2D cut maps, 3D room plans, electrical wire-gauge checks, stair geometry checks, and HVAC sizing tools are provided strictly for preliminary planning and estimation. They do not replace licensed structural engineering, electrical, mechanical, or architectural sign-off. Always verify local building codes (IRC, IBC, NEC, UK Building Regulations, DIN, Eurocode) and manufacturer installation instructions before purchasing materials or building.
+        {SITE_CONFIG.name} calculators, 2D cut diagrams, 3D room plans, electrical wire-gauge tables, stair geometry reference checks, and HVAC sizing tools are provided strictly as preliminary planning and estimating aids. They are not engineering certifications and do not replace licensed structural, electrical, mechanical, or architectural sign-off. Always verify structural spans, conductor sizing, load calculations, manufacturer installation specs, and local building codes (IRC, IBC, NEC, UK Building Regulations, DIN, Eurocode, or local AHJ requirements) before ordering materials or constructing work.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">2. Embedded Calculators</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">2. Default Prices, Tax Rates &amp; Client Quotes</h2>
       <p>
-        You are welcome to embed any public <span class="font-mono-num">/embed/*</span> widget on construction blogs, supplier portals, or project guides via <span class="font-mono-num">&lt;iframe&gt;</span> provided the visible {SITE_CONFIG.embedAttributionLabel} attribution link remains intact and unobstructed.
+        Default material unit prices and regional tax/VAT percentages shown in calculators are illustrative examples only. You are solely responsible for verifying current supplier pricing, waste allowances, delivery fees, and applicable tax rules before issuing any quote or purchase order to a client.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">3. Limitation of Liability</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">3. Embedded Calculators</h2>
       <p>
-        All tools on <span class="font-mono-num">{SITE_CONFIG.domain}</span> are provided &ldquo;as is&rdquo; without warranty of any kind. {SITE_CONFIG.name} is not liable for material overages, shortages, structural defects, or project delays resulting from use of these estimates.
+        You may embed any public <span class="font-mono-num">/embed/*</span> widget on construction blogs, supplier sites, or project guides via <span class="font-mono-num">&lt;iframe&gt;</span> provided the visible {SITE_CONFIG.embedAttributionLabel} attribution link remains intact and unobstructed.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. Contact</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. Limitation of Liability</h2>
       <p>
-        For licensing or legal inquiries, contact{" "}
+        All tools and generated documents on <span class="font-mono-num">{SITE_CONFIG.domain}</span> are provided &ldquo;as is&rdquo; without warranty of any kind. {SITE_CONFIG.name} is not liable for material overages, shortages, pricing discrepancies, structural defects, code violations, or project delays arising from reliance on these estimates.
+      </p>
+
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">5. Contact</h2>
+      <p>
+        For licensing, commercial workshop inquiries, or legal notices, contact{" "}
         <a href={`mailto:${SITE_CONFIG.supportEmail}`} class="font-semibold text-[var(--accent-blueprint)] hover:underline">
           {SITE_CONFIG.supportEmail}
         </a>.

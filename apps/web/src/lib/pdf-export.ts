@@ -63,6 +63,117 @@ function toPdfSafeText(text: string): string {
     .replace(/[^\x20-\x7E]/g, " ");
 }
 
+function pdfText(text: string, unicode: boolean): string {
+  if (unicode) {
+    // Preserve full Unicode (Latin-Ext, Cyrillic, €, £, ×, ², ³, —); strip only control chars
+    return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, " ");
+  }
+  return toPdfSafeText(text);
+}
+
+function wrapPdfText(
+  text: string,
+  font: import("pdf-lib").PDFFont,
+  size: number,
+  maxWidth: number,
+  unicode: boolean,
+): string[] {
+  const clean = pdfText(text, unicode).replace(/\r\n/g, "\n");
+  const paragraphs = clean.split("\n");
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines.push("");
+      continue;
+    }
+    let current = words[0]!;
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${current} ${words[i]}`;
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i]!;
+      }
+    }
+    lines.push(current);
+  }
+  return lines;
+}
+
+const PDF_FONT_URLS = {
+  regular: "/fonts/IBMPlexSans-Regular.ttf",
+  bold: "/fonts/IBMPlexSans-Bold.ttf",
+  mono: "/fonts/IBMPlexMono-Regular.ttf",
+} as const;
+
+interface UnicodeFontBundle {
+  regular: Uint8Array;
+  bold: Uint8Array;
+  mono: Uint8Array;
+}
+
+interface EmbeddedPdfFonts {
+  font: import("pdf-lib").PDFFont;
+  fontBold: import("pdf-lib").PDFFont;
+  mono: import("pdf-lib").PDFFont;
+  unicode: boolean;
+}
+
+let unicodeFontBytesPromise: Promise<UnicodeFontBundle | null> | null = null;
+
+function loadUnicodeFontBytes(): Promise<UnicodeFontBundle | null> {
+  if (typeof fetch === "undefined") return Promise.resolve(null);
+  if (!unicodeFontBytesPromise) {
+    const fetchBytes = (url: string) =>
+      fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? new Uint8Array(buf) : null))
+        .catch(() => null);
+
+    unicodeFontBytesPromise = Promise.all([
+      fetchBytes(PDF_FONT_URLS.regular),
+      fetchBytes(PDF_FONT_URLS.bold),
+      fetchBytes(PDF_FONT_URLS.mono),
+    ]).then(([regular, bold, mono]) => {
+      if (regular && bold && mono) {
+        return { regular, bold, mono };
+      }
+      return null;
+    });
+  }
+  return unicodeFontBytesPromise;
+}
+
+async function embedPdfFonts(doc: import("pdf-lib").PDFDocument): Promise<EmbeddedPdfFonts> {
+  const { StandardFonts } = await import("pdf-lib");
+  const bytes = await loadUnicodeFontBytes();
+  if (bytes) {
+    try {
+      const fontkitMod = await import("@pdf-lib/fontkit");
+      const fontkit =
+        (fontkitMod as { default?: Parameters<typeof doc.registerFontkit>[0] }).default ??
+        (fontkitMod as unknown as Parameters<typeof doc.registerFontkit>[0]);
+      doc.registerFontkit(fontkit);
+      const [font, fontBold, mono] = await Promise.all([
+        doc.embedFont(bytes.regular, { subset: true }),
+        doc.embedFont(bytes.bold, { subset: true }),
+        doc.embedFont(bytes.mono, { subset: true }),
+      ]);
+      return { font, fontBold, mono, unicode: true };
+    } catch {
+      // Fall back silently to StandardFonts if fontkit or TTF embedding fails
+    }
+  }
+  const [font, fontBold, mono] = await Promise.all([
+    doc.embedFont(StandardFonts.Helvetica),
+    doc.embedFont(StandardFonts.HelveticaBold),
+    doc.embedFont(StandardFonts.Courier),
+  ]);
+  return { font, fontBold, mono, unicode: false };
+}
+
 function getPageDimensions(paper: PaperFormat): [number, number] {
   return paper === "letter" ? [612, 792] : [595.28, 841.89];
 }
@@ -103,12 +214,18 @@ function loadBrandMarkBytes(): Promise<Uint8Array | null> {
  */
 async function saveBrandedPdf(
   doc: import("pdf-lib").PDFDocument,
-  options: { headerMark?: boolean; footerLabel?: string } = {},
+  options: {
+    headerMark?: boolean;
+    footerLabel?: string;
+    font?: import("pdf-lib").PDFFont;
+    unicode?: boolean;
+  } = {},
 ): Promise<Uint8Array> {
   const { StandardFonts, rgb } = await import("pdf-lib");
   const headerMark = options.headerMark ?? true;
-  const footerLabel = options.footerLabel ?? `${SITE_CONFIG.name} | ${SITE_CONFIG.domain}`;
-  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const footerLabel = options.footerLabel ?? `${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`;
+  const font = options.font ?? (await doc.embedFont(StandardFonts.Helvetica));
+  const unicode = options.unicode ?? false;
 
   let mark: import("pdf-lib").PDFImage | null = null;
   const markBytes = await loadBrandMarkBytes();
@@ -147,7 +264,7 @@ async function saveBrandedPdf(
       page.drawImage(mark, { x: margin, y: 17, width: 10, height: 10 });
       textX += 14;
     }
-    page.drawText(toPdfSafeText(footerLabel), { x: textX, y: 19.5, size: 7.5, font, color: ink });
+    page.drawText(pdfText(footerLabel, unicode), { x: textX, y: 19.5, size: 7.5, font, color: ink });
 
     const pageLabel = `Page ${index + 1} of ${total}`;
     const labelW = font.widthOfTextAtSize(pageLabel, 7.5);
@@ -174,13 +291,11 @@ export async function downloadLinearCutPdf(options: {
   paperFormat: PaperFormat;
   stockLabel: string;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, unitSystem, paperFormat, stockLabel } = options;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
 
   let page = doc.addPage([pageW, pageH]);
@@ -194,7 +309,7 @@ export async function downloadLinearCutPdf(options: {
   };
 
   // Header
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Linear Cut List & Shop Sheet`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Linear Cut List & Shop Sheet`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -203,8 +318,9 @@ export async function downloadLinearCutPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Stock: ${stockLabel} | Kerf: ${formatMm(result.input.sawKerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Boards needed: ${result.stockCount} | Waste: ${result.wastePercent}%`,
+      unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -215,8 +331,9 @@ export async function downloadLinearCutPdf(options: {
     if (y < 90) newPage();
 
     page.drawText(
-      toPdfSafeText(
+      pdfText(
         `Board #${board.index}   Offcut: ${formatMm(board.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}${board.reusable ? " (Reusable)" : ""}`,
+        unicode,
       ),
       { x: margin, y, size: 10, font: fontBold, color: rgb(0.08, 0.075, 0.067) },
     );
@@ -248,8 +365,9 @@ export async function downloadLinearCutPdf(options: {
         borderWidth: 0.6,
       });
       if (pw > 38) {
-        const label = toPdfSafeText(
+        const label = pdfText(
           formatMm(piece.lengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" }),
+          unicode,
         );
         page.drawText(label, {
           x: px + 3,
@@ -268,7 +386,7 @@ export async function downloadLinearCutPdf(options: {
           `[ ] ${p.label}: ${formatMm(p.lengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
       )
       .join("   ");
-    page.drawText(toPdfSafeText(cutsLine.slice(0, 105)), {
+    page.drawText(pdfText(cutsLine.slice(0, 105), unicode), {
       x: margin,
       y,
       size: 8,
@@ -278,7 +396,7 @@ export async function downloadLinearCutPdf(options: {
     y -= 18;
   }
 
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-cut-list.pdf");
 }
 
@@ -288,15 +406,13 @@ export async function downloadDrywallPdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
   const materials = applyCustomPrices(result.materials, customPrices);
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
 
   let page = doc.addPage([pageW, pageH]);
@@ -304,7 +420,7 @@ export async function downloadDrywallPdf(options: {
   const margin = 40;
   const contentW = pageW - margin * 2;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Drywall Takeoff & Shopping List`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Drywall Takeoff & Shopping List`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -313,8 +429,9 @@ export async function downloadDrywallPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Net Area: ${formatArea(result.geometry.netAreaM2, unitSystem)} | Sheet: ${result.sheetPreset.shortLabel} | Scenario: ${result.activeScenario.label}`,
+      unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -372,17 +489,18 @@ export async function downloadDrywallPdf(options: {
     }
     const lineCost = item.purchaseCount * item.defaultUnitPrice;
     grandTotal += lineCost;
-    const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} - ${item.name} (${item.packSizeLabel})`;
-    const price = `${currencySymbol}${lineCost.toFixed(0)}`;
-    page.drawText(toPdfSafeText(line.slice(0, 74)), {
+    const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
+    const price = pdfText(`${currencySymbol}${lineCost.toFixed(0)}`, unicode);
+    page.drawText(pdfText(line.slice(0, 72), unicode), {
       x: margin,
       y,
       size: 9.5,
       font,
       color: rgb(0.13, 0.122, 0.11),
     });
-    page.drawText(toPdfSafeText(price), {
-      x: pageW - margin - 52,
+    const priceW = mono.widthOfTextAtSize(price, 9.5);
+    page.drawText(price, {
+      x: pageW - margin - priceW,
       y,
       size: 9.5,
       font: mono,
@@ -392,7 +510,7 @@ export async function downloadDrywallPdf(options: {
   }
 
   y -= 6;
-  page.drawText(toPdfSafeText(`Estimated Total: ${currencySymbol}${grandTotal.toFixed(0)}`), {
+  page.drawText(pdfText(`Estimated Total: ${currencySymbol}${grandTotal.toFixed(0)}`, unicode), {
     x: margin,
     y,
     size: 11,
@@ -400,7 +518,7 @@ export async function downloadDrywallPdf(options: {
     color: rgb(0.08, 0.075, 0.067),
   });
 
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-drywall-takeoff.pdf");
 }
 
@@ -410,69 +528,94 @@ export async function downloadProjectBomPdf(options: {
   paperFormat: PaperFormat;
   currencySymbol: string;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { projectName, items, paperFormat, currencySymbol } = options;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
 
   let page = doc.addPage([pageW, pageH]);
   let y = pageH - 42;
   const margin = 40;
+  const contentW = pageW - margin * 2;
+  const ink = rgb(0.08, 0.075, 0.067);
+  const muted = rgb(0.42, 0.395, 0.36);
+  const paper = rgb(0.957, 0.933, 0.894);
+  const sienna = rgb(0.84, 0.34, 0.16);
+  const hairline = rgb(0.86, 0.84, 0.8);
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Project Bill of Materials`), {
-    x: margin,
-    y,
-    size: 16,
+  // Field Job Ticket header strip
+  const headerH = 54;
+  page.drawRectangle({ x: margin, y: y - headerH + 14, width: contentW, height: headerH, color: paper });
+  page.drawRectangle({ x: margin, y: y - headerH + 14, width: 3.5, height: headerH, color: sienna });
+
+  page.drawText(pdfText("FIELD BILL OF MATERIALS", unicode), {
+    x: margin + 12,
+    y: y - 2,
+    size: 8,
+    font: mono,
+    color: sienna,
+  });
+  page.drawText(pdfText(projectName, unicode), {
+    x: margin + 12,
+    y: y - 19,
+    size: 15,
     font: fontBold,
-    color: rgb(0.08, 0.075, 0.067),
+    color: ink,
   });
-  y -= 18;
-  page.drawText(toPdfSafeText(`Project: ${projectName} | Items: ${items.length}`), {
-    x: margin,
-    y,
-    size: 10,
-    font,
-    color: rgb(0.42, 0.395, 0.36),
-  });
-  y -= 24;
+  page.drawText(
+    pdfText(`${items.length} line items · Generated ${new Date().toISOString().slice(0, 10)}`, unicode),
+    { x: margin + 12, y: y - 33, size: 8.5, font, color: muted },
+  );
+  y -= headerH + 14;
 
   let total = 0;
   for (const item of items) {
-    if (y < 60) {
+    if (y < 64) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 42;
     }
     const lineCost = item.purchaseCount * item.unitPrice;
     total += lineCost;
     const mark = item.checked ? "[x]" : "[ ]";
+    const priceText = pdfText(`${currencySymbol}${lineCost.toFixed(2)}`, unicode);
     page.drawText(
-      toPdfSafeText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} - ${item.name}`.slice(0, 72)),
+      pdfText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name}`.slice(0, 70), unicode),
       { x: margin, y, size: 9.5, font, color: rgb(0.13, 0.122, 0.11) },
     );
-    page.drawText(toPdfSafeText(`${currencySymbol}${lineCost.toFixed(2)}`), {
-      x: pageW - margin - 60,
+    const priceW = mono.widthOfTextAtSize(priceText, 9.5);
+    page.drawText(priceText, {
+      x: pageW - margin - priceW,
       y,
       size: 9.5,
       font: mono,
       color: rgb(0.13, 0.122, 0.11),
     });
-    y -= 16;
+    y -= 5;
+    page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 0.4, color: hairline });
+    y -= 13;
   }
 
-  y -= 10;
-  page.drawText(toPdfSafeText(`Estimated Total: ${currencySymbol}${total.toFixed(2)}`), {
+  y -= 8;
+  const totalText = pdfText(`${currencySymbol}${total.toFixed(2)}`, unicode);
+  page.drawText("ESTIMATED MATERIAL TOTAL", {
     x: margin,
     y,
-    size: 12,
+    size: 10.5,
     font: fontBold,
-    color: rgb(0.604, 0.424, 0.184),
+    color: ink,
+  });
+  const totalW = fontBold.widthOfTextAtSize(totalText, 12.5);
+  page.drawText(totalText, {
+    x: pageW - margin - totalW,
+    y,
+    size: 12.5,
+    font: fontBold,
+    color: sienna,
   });
 
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-project-bom.pdf");
 }
 
@@ -484,105 +627,182 @@ export async function downloadClientQuotePdf(options: {
   paperFormat: PaperFormat;
   currencySymbol: string;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { projectName, quote, settings, taxLabel, paperFormat, currencySymbol } = options;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
 
   let page = doc.addPage([pageW, pageH]);
   const margin = 42;
   const contentW = pageW - margin * 2;
-  let y = pageH - 46;
+  let y = pageH - 42;
+
+  const ink = rgb(0.08, 0.075, 0.067);
+  const bodyInk = rgb(0.16, 0.15, 0.135);
+  const muted = rgb(0.42, 0.395, 0.36);
+  const paper = rgb(0.957, 0.933, 0.894);
+  const paperSubtle = rgb(0.98, 0.972, 0.957);
+  const hairline = rgb(0.86, 0.84, 0.8);
+  const sienna = rgb(0.84, 0.34, 0.16);
 
   const issuer = settings.companyName.trim() || `${SITE_CONFIG.name} Estimate`;
   const client = settings.clientName.trim() || "Valued Client";
   const quoteNum = settings.quoteNumber.trim() || "Q-1001";
   const todayStr = new Date().toISOString().slice(0, 10);
+  const fmtMoney = (v: number) => pdfText(`${currencySymbol}${v.toFixed(2)}`, unicode);
 
-  page.drawText(toPdfSafeText(issuer), {
-    x: margin,
-    y,
-    size: 18,
-    font: fontBold,
-    color: rgb(0.08, 0.075, 0.067),
+  // Field Job Ticket header card
+  const cardH = 78;
+  const cardBottom = y - cardH;
+  page.drawRectangle({ x: margin, y: cardBottom, width: contentW, height: cardH, color: paper });
+  page.drawRectangle({ x: margin, y: cardBottom, width: 3.5, height: cardH, color: sienna });
+
+  page.drawText(pdfText("CLIENT PROPOSAL & JOB TICKET", unicode), {
+    x: margin + 14,
+    y: y - 16,
+    size: 8,
+    font: mono,
+    color: sienna,
   });
-  page.drawText(toPdfSafeText(`PROPOSAL #${quoteNum}`), {
-    x: pageW - margin - 130,
-    y,
-    size: 12,
+  page.drawText(pdfText(issuer, unicode), {
+    x: margin + 14,
+    y: y - 35,
+    size: 16.5,
     font: fontBold,
-    color: rgb(0.13, 0.122, 0.11),
+    color: ink,
   });
-  y -= 18;
+
+  const numLabel = pdfText(`PROPOSAL #${quoteNum}`, unicode);
+  const numW = mono.widthOfTextAtSize(numLabel, 10);
+  page.drawText(numLabel, {
+    x: pageW - margin - 12 - numW,
+    y: y - 20,
+    size: 10,
+    font: mono,
+    color: ink,
+  });
+  const dateLabel = pdfText(`Issued ${todayStr} · Valid ${settings.validDays}d`, unicode);
+  const dateW = font.widthOfTextAtSize(dateLabel, 8.5);
+  page.drawText(dateLabel, {
+    x: pageW - margin - 12 - dateW,
+    y: y - 34,
+    size: 8.5,
+    font,
+    color: muted,
+  });
+
+  page.drawLine({
+    start: { x: margin + 14, y: cardBottom + 28 },
+    end: { x: pageW - margin - 12, y: cardBottom + 28 },
+    thickness: 0.5,
+    color: hairline,
+  });
   page.drawText(
-    toPdfSafeText(`Prepared for: ${client}  |  Project: ${projectName}`),
-    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
+    pdfText(`Prepared for: ${client}   ·   Project: ${projectName}`, unicode),
+    { x: margin + 14, y: cardBottom + 12, size: 9, font, color: bodyInk },
   );
-  y -= 14;
-  page.drawText(
-    toPdfSafeText(`Date: ${todayStr}  |  Valid for ${settings.validDays} days`),
-    { x: margin, y, size: 9, font, color: rgb(0.5, 0.475, 0.44) },
-  );
-  y -= 24;
+
+  y = cardBottom - 20;
 
   // Table header
-  page.drawRectangle({
-    x: margin,
-    y: y - 4,
-    width: contentW,
-    height: 18,
-    color: rgb(0.933, 0.918, 0.886),
-  });
-  page.drawText("Description", { x: margin + 6, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
-  page.drawText("Qty", { x: pageW - margin - 175, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
-  page.drawText("Unit", { x: pageW - margin - 120, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
-  page.drawText("Amount", { x: pageW - margin - 56, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
-  y -= 20;
+  const colQtyRight = pageW - margin - 148;
+  const colUnitRight = pageW - margin - 78;
+  const colAmtRight = pageW - margin - 6;
 
-  for (const line of quote.lines) {
-    if (y < 110) {
+  const drawTableHeader = () => {
+    page.drawRectangle({
+      x: margin,
+      y: y - 5,
+      width: contentW,
+      height: 20,
+      color: rgb(0.933, 0.918, 0.886),
+    });
+    page.drawText("Description", { x: margin + 8, y: y + 1, size: 8.5, font: fontBold, color: ink });
+    const qtyH = "Qty";
+    page.drawText(qtyH, {
+      x: colQtyRight - fontBold.widthOfTextAtSize(qtyH, 8.5),
+      y: y + 1,
+      size: 8.5,
+      font: fontBold,
+      color: ink,
+    });
+    const unitH = "Unit Price";
+    page.drawText(unitH, {
+      x: colUnitRight - fontBold.widthOfTextAtSize(unitH, 8.5),
+      y: y + 1,
+      size: 8.5,
+      font: fontBold,
+      color: ink,
+    });
+    const amtH = "Amount";
+    page.drawText(amtH, {
+      x: colAmtRight - fontBold.widthOfTextAtSize(amtH, 8.5),
+      y: y + 1,
+      size: 8.5,
+      font: fontBold,
+      color: ink,
+    });
+    y -= 22;
+  };
+  drawTableHeader();
+
+  for (let i = 0; i < quote.lines.length; i++) {
+    const line = quote.lines[i]!;
+    if (y < 115) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 46;
+      drawTableHeader();
     }
-    page.drawText(toPdfSafeText(line.name.slice(0, 54)), {
-      x: margin + 6,
+    if (i % 2 === 1) {
+      page.drawRectangle({
+        x: margin,
+        y: y - 4,
+        width: contentW,
+        height: 16,
+        color: paperSubtle,
+      });
+    }
+    page.drawText(pdfText(line.name.slice(0, 52), unicode), {
+      x: margin + 8,
       y,
       size: 9,
       font,
-      color: rgb(0.13, 0.122, 0.11),
+      color: bodyInk,
     });
-    page.drawText(toPdfSafeText(`${line.quantity} ${line.unitLabel}`.slice(0, 12)), {
-      x: pageW - margin - 175,
+    const qtyStr = pdfText(`${line.quantity} ${line.unitLabel}`.slice(0, 14), unicode);
+    page.drawText(qtyStr, {
+      x: colQtyRight - mono.widthOfTextAtSize(qtyStr, 8.5),
+      y,
+      size: 8.5,
+      font: mono,
+      color: muted,
+    });
+    const unitStr = fmtMoney(line.clientUnitPrice);
+    page.drawText(unitStr, {
+      x: colUnitRight - mono.widthOfTextAtSize(unitStr, 8.5),
+      y,
+      size: 8.5,
+      font: mono,
+      color: muted,
+    });
+    const amtStr = fmtMoney(line.clientLineTotal);
+    page.drawText(amtStr, {
+      x: colAmtRight - mono.widthOfTextAtSize(amtStr, 9),
       y,
       size: 9,
       font: mono,
-      color: rgb(0.39, 0.365, 0.333),
+      color: ink,
     });
-    page.drawText(toPdfSafeText(`${currencySymbol}${line.clientUnitPrice.toFixed(2)}`), {
-      x: pageW - margin - 120,
-      y,
-      size: 9,
-      font: mono,
-      color: rgb(0.39, 0.365, 0.333),
-    });
-    page.drawText(toPdfSafeText(`${currencySymbol}${line.clientLineTotal.toFixed(2)}`), {
-      x: pageW - margin - 62,
-      y,
-      size: 9,
-      font: mono,
-      color: rgb(0.08, 0.075, 0.067),
-    });
-    y -= 15;
+    y -= 16;
   }
 
   if (quote.laborTotal > 0) {
-    if (y < 110) {
+    if (y < 115) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 46;
+      drawTableHeader();
     }
     const laborDesc =
       quote.input.laborHours > 0 && quote.input.laborFlatFee > 0
@@ -590,101 +810,137 @@ export async function downloadClientQuotePdf(options: {
         : quote.input.laborHours > 0
           ? `Installation Labor (${quote.input.laborHours} hrs @ ${currencySymbol}${quote.input.laborRate}/hr)`
           : "Installation & Project Labor (Flat Fee)";
-    page.drawText(toPdfSafeText(laborDesc.slice(0, 62)), {
-      x: margin + 6,
+    page.drawLine({
+      start: { x: margin, y: y + 11 },
+      end: { x: pageW - margin, y: y + 11 },
+      thickness: 0.4,
+      color: hairline,
+    });
+    page.drawText(pdfText(laborDesc.slice(0, 62), unicode), {
+      x: margin + 8,
       y,
       size: 9,
       font: fontBold,
-      color: rgb(0.13, 0.122, 0.11),
+      color: bodyInk,
     });
-    page.drawText(toPdfSafeText(`${currencySymbol}${quote.laborTotal.toFixed(2)}`), {
-      x: pageW - margin - 62,
+    const laborStr = fmtMoney(quote.laborTotal);
+    page.drawText(laborStr, {
+      x: colAmtRight - mono.widthOfTextAtSize(laborStr, 9),
       y,
       size: 9,
       font: mono,
-      color: rgb(0.08, 0.075, 0.067),
+      color: ink,
     });
     y -= 18;
   }
 
-  // Totals block
+  // Totals block (right-aligned card)
+  if (y < 150) {
+    page = doc.addPage([pageW, pageH]);
+    y = pageH - 46;
+  }
   y -= 8;
-  page.drawLine({
-    start: { x: pageW - margin - 220, y: y + 6 },
-    end: { x: pageW - margin, y: y + 6 },
-    thickness: 0.8,
-    color: rgb(0.773, 0.741, 0.69),
+  const totalsW = 228;
+  const totalsLeft = pageW - margin - totalsW;
+  page.drawRectangle({
+    x: totalsLeft,
+    y: y - 58,
+    width: totalsW,
+    height: 66,
+    color: paper,
+    borderColor: hairline,
+    borderWidth: 0.6,
   });
 
-  const totalsX = pageW - margin - 210;
-  const valX = pageW - margin - 68;
-
-  page.drawText("Subtotal:", { x: totalsX, y: y - 8, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) });
-  page.drawText(toPdfSafeText(`${currencySymbol}${quote.preTaxSubtotal.toFixed(2)}`), {
-    x: valX,
-    y: y - 8,
-    size: 9.5,
+  const subStr = fmtMoney(quote.preTaxSubtotal);
+  page.drawText("Subtotal", { x: totalsLeft + 12, y: y - 10, size: 9, font, color: muted });
+  page.drawText(subStr, {
+    x: colAmtRight - mono.widthOfTextAtSize(subStr, 9),
+    y: y - 10,
+    size: 9,
     font: mono,
-    color: rgb(0.13, 0.122, 0.11),
+    color: bodyInk,
   });
 
-  page.drawText(toPdfSafeText(`${taxLabel} (${quote.input.taxPercent}%):`), {
-    x: totalsX,
-    y: y - 24,
-    size: 9.5,
+  const taxStr = fmtMoney(quote.taxAmount);
+  page.drawText(pdfText(`${taxLabel} (${quote.input.taxPercent}%)`, unicode), {
+    x: totalsLeft + 12,
+    y: y - 26,
+    size: 9,
     font,
-    color: rgb(0.39, 0.365, 0.333),
+    color: muted,
   });
-  page.drawText(toPdfSafeText(`${currencySymbol}${quote.taxAmount.toFixed(2)}`), {
-    x: valX,
-    y: y - 24,
-    size: 9.5,
+  page.drawText(taxStr, {
+    x: colAmtRight - mono.widthOfTextAtSize(taxStr, 9),
+    y: y - 26,
+    size: 9,
     font: mono,
-    color: rgb(0.13, 0.122, 0.11),
+    color: bodyInk,
   });
 
-  page.drawText("Total Estimate:", {
-    x: totalsX,
-    y: y - 44,
-    size: 12,
-    font: fontBold,
-    color: rgb(0.08, 0.075, 0.067),
-  });
-  page.drawText(toPdfSafeText(`${currencySymbol}${quote.grandTotal.toFixed(2)}`), {
-    x: valX,
-    y: y - 44,
-    size: 12,
-    font: fontBold,
-    color: rgb(0.604, 0.424, 0.184),
+  page.drawLine({
+    start: { x: totalsLeft + 10, y: y - 35 },
+    end: { x: pageW - margin - 6, y: y - 35 },
+    thickness: 0.6,
+    color: hairline,
   });
 
-  y -= 74;
-  if (settings.notes.trim() && y > 80) {
-    page.drawText("Scope & Terms:", { x: margin, y, size: 9.5, font: fontBold, color: rgb(0.18, 0.17, 0.15) });
+  const totalStr = fmtMoney(quote.grandTotal);
+  page.drawText("TOTAL ESTIMATE", {
+    x: totalsLeft + 12,
+    y: y - 50,
+    size: 10,
+    font: fontBold,
+    color: ink,
+  });
+  page.drawText(totalStr, {
+    x: colAmtRight - fontBold.widthOfTextAtSize(totalStr, 12.5),
+    y: y - 50,
+    size: 12.5,
+    font: fontBold,
+    color: sienna,
+  });
+
+  y -= 80;
+  if (settings.notes.trim()) {
+    const wrappedNotes = wrapPdfText(settings.notes.trim(), font, 8.5, contentW, unicode).slice(0, 8);
+    if (y - wrappedNotes.length * 12 < 78) {
+      page = doc.addPage([pageW, pageH]);
+      y = pageH - 46;
+    }
+    page.drawText("Scope & Terms", { x: margin, y, size: 9.5, font: fontBold, color: ink });
     y -= 13;
-    page.drawText(toPdfSafeText(settings.notes.trim().slice(0, 180)), {
-      x: margin,
-      y,
-      size: 8.5,
-      font,
-      color: rgb(0.42, 0.395, 0.36),
-    });
-    y -= 28;
+    for (const nLine of wrappedNotes) {
+      page.drawText(nLine, { x: margin, y, size: 8.5, font, color: muted });
+      y -= 11.5;
+    }
+    y -= 14;
   }
 
-  if (y > 60) {
-    page.drawText("Client Acceptance Signature: ___________________________    Date: _______________", {
-      x: margin,
-      y: Math.max(46, y),
-      size: 9,
-      font,
-      color: rgb(0.39, 0.365, 0.333),
-    });
+  if (y < 68) {
+    page = doc.addPage([pageW, pageH]);
+    y = pageH - 46;
   }
+  page.drawLine({
+    start: { x: margin, y: y + 4 },
+    end: { x: pageW - margin, y: y + 4 },
+    thickness: 0.5,
+    color: hairline,
+  });
+  y -= 16;
+  page.drawText("Client Acceptance Signature: ___________________________    Date: _______________", {
+    x: margin,
+    y: Math.max(46, y),
+    size: 9,
+    font,
+    color: muted,
+  });
 
   const bytes = await saveBrandedPdf(doc, {
     headerMark: false,
-    footerLabel: `Estimate prepared with ${SITE_CONFIG.name} | ${SITE_CONFIG.domain}`,
+    footerLabel: `Estimate prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
+    font,
+    unicode,
   });
   triggerPdfDownload(bytes, "rookberry-client-quote.pdf");
 }
@@ -701,6 +957,7 @@ async function appendMaterialChecklistToPdf(
   fontBold: import("pdf-lib").PDFFont,
   mono: import("pdf-lib").PDFFont,
   rgb: typeof import("pdf-lib").rgb,
+  unicode = false,
 ) {
   const [pageW, pageH] = pageSize;
   let page = startPage;
@@ -720,17 +977,18 @@ async function appendMaterialChecklistToPdf(
       page = doc.addPage([pageW, pageH]);
       y = pageH - 42;
     }
-    const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} - ${item.name} (${item.packSizeLabel})`;
-    const price = `${currencySymbol}${(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}`;
-    page.drawText(toPdfSafeText(line.slice(0, 72)), {
+    const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
+    const price = pdfText(`${currencySymbol}${(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}`, unicode);
+    page.drawText(pdfText(line.slice(0, 72), unicode), {
       x: margin,
       y,
       size: 9.5,
       font,
       color: rgb(0.13, 0.122, 0.11),
     });
-    page.drawText(toPdfSafeText(price), {
-      x: pageW - margin - 50,
+    const priceW = mono.widthOfTextAtSize(price, 9.5);
+    page.drawText(price, {
+      x: pageW - margin - priceW,
       y,
       size: 9.5,
       font: mono,
@@ -740,7 +998,7 @@ async function appendMaterialChecklistToPdf(
   }
 
   if (materials.length === 0) {
-    page.drawText("Out of standard catalog range - engineered selection required (no items scheduled).", {
+    page.drawText("Out of standard catalog range — engineered selection required (no items scheduled).", {
       x: margin,
       y,
       size: 9.5,
@@ -756,21 +1014,19 @@ export async function downloadConcretePdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Concrete Volume & Materials Sheet`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Concrete Volume & Materials Sheet`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -779,8 +1035,9 @@ export async function downloadConcretePdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Shape: ${result.input.shape.toUpperCase()} | Net: ${formatVolume(result.exactVolumeM3, unitSystem)} | Order: ${result.activeScenario.orderDisplay} (${result.activeScenario.label})`,
+      unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -798,8 +1055,9 @@ export async function downloadConcretePdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-concrete-takeoff.pdf");
 }
 
@@ -809,14 +1067,12 @@ export async function downloadDeckPdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
@@ -824,7 +1080,7 @@ export async function downloadDeckPdf(options: {
   const contentW = pageW - margin * 2;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Deck Board Layout & Framing Plan`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Deck Board Layout & Framing Plan`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -833,8 +1089,9 @@ export async function downloadDeckPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Area: ${formatArea(result.deckAreaM2, unitSystem)} | Boards: ${result.activeScenario.purchaseBoards} (${result.wastePercent}% cut waste) | Joists: ${result.joistCount}`,
+      unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -882,8 +1139,9 @@ export async function downloadDeckPdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-deck-plan.pdf");
 }
 
@@ -893,14 +1151,12 @@ export async function downloadTilePdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
@@ -908,7 +1164,7 @@ export async function downloadTilePdf(options: {
   const contentW = pageW - margin * 2;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Tile Layout & Materials Sheet`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Tile Layout & Materials Sheet`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -917,8 +1173,9 @@ export async function downloadTilePdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Area: ${formatArea(result.roomAreaM2, unitSystem)} | Boxes: ${result.activeScenario.purchaseBoxes} (${result.activeScenario.purchaseTiles} tiles) | Pattern: ${result.input.pattern}`,
+      unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -967,8 +1224,9 @@ export async function downloadTilePdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-tile-layout.pdf");
 }
 
@@ -978,21 +1236,19 @@ export async function downloadStairsPdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Stair Stringer Blueprint & Cut Sheet`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Stair Stringer Blueprint & Cut Sheet`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1001,8 +1257,9 @@ export async function downloadStairsPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Risers: ${result.riserCount} @ ${formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Treads: ${result.treadCount} @ ${formatMm(result.input.treadRunMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Throat: ${formatMm(result.throatDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
+      unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -1020,8 +1277,9 @@ export async function downloadStairsPdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-stair-stringer.pdf");
 }
 
@@ -1031,21 +1289,19 @@ export async function downloadRoofingPdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Roofing Pitch & Materials Takeoff`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — Roofing Pitch & Materials Takeoff`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1054,8 +1310,9 @@ export async function downloadRoofingPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
-      `Area: ${formatArea(result.roofAreaM2, unitSystem)} (${result.roofSquares} sq) | Pitch: ${result.input.pitchRisePer12}:12 (${result.pitchAngleDeg} deg) | Order: ${formatArea(result.activeScenario.areaM2, unitSystem)}`,
+    pdfText(
+      `Area: ${formatArea(result.roofAreaM2, unitSystem)} (${result.roofSquares} sq) | Pitch: ${result.input.pitchRisePer12}:12 (${result.pitchAngleDeg}°) | Order: ${formatArea(result.activeScenario.areaM2, unitSystem)}`,
+      unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -1073,8 +1330,9 @@ export async function downloadRoofingPdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-roofing-takeoff.pdf");
 }
 
@@ -1084,21 +1342,19 @@ export async function downloadLandscapePdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - ${result.materialSpec.label} Takeoff`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — ${result.materialSpec.label} Takeoff`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1107,8 +1363,9 @@ export async function downloadLandscapePdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Footprint: ${formatArea(result.totalAreaM2, unitSystem)} | Order: ${result.activeScenario.orderDisplay} (${formatWeight(result.activeScenario.weightKg, result.input.marketStandard)})`,
+      unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -1126,8 +1383,9 @@ export async function downloadLandscapePdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-landscape-takeoff.pdf");
 }
 
@@ -1138,21 +1396,19 @@ export async function downloadRoom3dPdf(options: {
   customPrices?: Record<string, number>;
   priceMultiplier?: number;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, paperFormat, currencySymbol, customPrices, priceMultiplier = 1 } = options;
   const { unitSystem } = result.input;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - 3D Room & Finish Schedule`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — 3D Room & Finish Schedule`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1161,8 +1417,9 @@ export async function downloadRoom3dPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
-      `Room: ${formatMm(result.input.roomLengthMm, unitSystem)} x ${formatMm(result.input.roomWidthMm, unitSystem)} x ${formatMm(result.input.ceilingHeightMm, unitSystem)} | Floor: ${formatArea(result.floorAreaM2, unitSystem)} | Net Walls: ${formatArea(result.netWallAreaM2, unitSystem)}`,
+    pdfText(
+      `Room: ${formatMm(result.input.roomLengthMm, unitSystem)} × ${formatMm(result.input.roomWidthMm, unitSystem)} × ${formatMm(result.input.ceilingHeightMm, unitSystem)} | Floor: ${formatArea(result.floorAreaM2, unitSystem)} | Net Walls: ${formatArea(result.netWallAreaM2, unitSystem)}`,
+      unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -1180,8 +1437,9 @@ export async function downloadRoom3dPdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-room-3d-schedule.pdf");
 }
 
@@ -1193,18 +1451,16 @@ async function downloadSimpleChecklistPdf(options: {
   paperFormat: PaperFormat;
   currencySymbol: string;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const pageSize = getPageDimensions(options.paperFormat);
   const [pageW, pageH] = pageSize;
   const page = doc.addPage([pageW, pageH]);
   const margin = 40;
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - ${options.title}`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — ${options.title}`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1212,7 +1468,7 @@ async function downloadSimpleChecklistPdf(options: {
     color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
-  page.drawText(toPdfSafeText(options.subtitle), {
+  page.drawText(pdfText(options.subtitle, unicode), {
     x: margin,
     y,
     size: 9.5,
@@ -1233,8 +1489,9 @@ async function downloadSimpleChecklistPdf(options: {
     fontBold,
     mono,
     rgb,
+    unicode,
   );
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, options.filename);
 }
 
@@ -1397,16 +1654,170 @@ export async function downloadRoomProjectPdf(options: {
   currencySymbol: string;
   customPrices?: Record<string, number>;
 }) {
-  const { result, customPrices } = options;
-  const activeTradeNames = result.trades.filter((t) => t.enabled).map((t) => t.title);
-  await downloadSimpleChecklistPdf({
-    title: `${result.input.roomName || "Room"} — Multi-Trade Takeoff`,
-    subtitle: `Floor: ${formatArea(result.geometry.floorAreaM2, result.input.unitSystem)} | Net Walls: ${formatArea(result.geometry.netWallAreaM2, result.input.unitSystem)} | Trades: ${activeTradeNames.join(", ")}`,
-    filename: "rookberry-room-multi-trade-takeoff.pdf",
-    materials: applyCustomPrices(result.combinedMaterials, customPrices),
-    paperFormat: options.paperFormat,
-    currencySymbol: options.currencySymbol,
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const { result, paperFormat, currencySymbol, customPrices } = options;
+  const { unitSystem } = result.input;
+
+  const doc = await PDFDocument.create();
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
+  const [pageW, pageH] = getPageDimensions(paperFormat);
+  const margin = 40;
+  const contentW = pageW - margin * 2;
+  let page = doc.addPage([pageW, pageH]);
+  let y = pageH - 42;
+
+  const ink = rgb(0.08, 0.075, 0.067);
+  const bodyInk = rgb(0.16, 0.15, 0.135);
+  const muted = rgb(0.42, 0.395, 0.36);
+  const paper = rgb(0.957, 0.933, 0.894);
+  const hairline = rgb(0.86, 0.84, 0.8);
+  const sienna = rgb(0.84, 0.34, 0.16);
+
+  const roomName = result.input.roomName?.trim() || "Room Remodel";
+  const activeTrades = result.trades.filter((t) => t.enabled);
+  const dimsText = `${formatMm(result.input.roomLengthMm, unitSystem)} × ${formatMm(result.input.roomWidthMm, unitSystem)} × ${formatMm(result.input.ceilingHeightMm, unitSystem)}`;
+
+  // Field Job Ticket header band
+  const cardH = 74;
+  const cardBottom = y - cardH;
+  page.drawRectangle({ x: margin, y: cardBottom, width: contentW, height: cardH, color: paper });
+  page.drawRectangle({ x: margin, y: cardBottom, width: 3.5, height: cardH, color: sienna });
+
+  page.drawText(pdfText("MULTI-TRADE ROOM JOB TICKET", unicode), {
+    x: margin + 12,
+    y: y - 16,
+    size: 8,
+    font: mono,
+    color: sienna,
   });
+  page.drawText(pdfText(roomName, unicode), {
+    x: margin + 12,
+    y: y - 34,
+    size: 16,
+    font: fontBold,
+    color: ink,
+  });
+
+  const dateText = pdfText(new Date().toISOString().slice(0, 10), unicode);
+  page.drawText(dateText, {
+    x: pageW - margin - 42 - mono.widthOfTextAtSize(dateText, 8.5),
+    y: y - 18,
+    size: 8.5,
+    font: mono,
+    color: muted,
+  });
+
+  page.drawLine({
+    start: { x: margin + 12, y: cardBottom + 26 },
+    end: { x: pageW - margin - 12, y: cardBottom + 26 },
+    thickness: 0.5,
+    color: hairline,
+  });
+  page.drawText(
+    pdfText(
+      `Dimensions: ${dimsText}  ·  Floor: ${formatArea(result.geometry.floorAreaM2, unitSystem)}  ·  Net Walls: ${formatArea(result.geometry.netWallAreaM2, unitSystem)}`,
+      unicode,
+    ),
+    { x: margin + 12, y: cardBottom + 10, size: 8.5, font, color: bodyInk },
+  );
+
+  y = cardBottom - 20;
+
+  let grandTotal = 0;
+  for (const trade of activeTrades) {
+    const priced = applyCustomPrices(trade.materials, customPrices);
+    if (priced.length === 0) continue;
+
+    if (y < 96) {
+      page = doc.addPage([pageW, pageH]);
+      y = pageH - 42;
+    }
+
+    const tradeTotal = priced.reduce((sum, m) => sum + m.purchaseCount * m.defaultUnitPrice, 0);
+    grandTotal += tradeTotal;
+
+    // Trade section bar
+    page.drawRectangle({
+      x: margin,
+      y: y - 4,
+      width: contentW,
+      height: 18,
+      color: rgb(0.933, 0.918, 0.886),
+    });
+    page.drawText(pdfText(`${trade.title.toUpperCase()} — ${trade.headlineMetric}`, unicode), {
+      x: margin + 8,
+      y: y + 1,
+      size: 8.5,
+      font: fontBold,
+      color: ink,
+    });
+    const tradeSub = pdfText(`${currencySymbol}${tradeTotal.toFixed(0)}`, unicode);
+    page.drawText(tradeSub, {
+      x: pageW - margin - 8 - mono.widthOfTextAtSize(tradeSub, 8.5),
+      y: y + 1,
+      size: 8.5,
+      font: mono,
+      color: sienna,
+    });
+    y -= 20;
+
+    for (const item of priced) {
+      if (y < 64) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 42;
+      }
+      const lineCost = item.purchaseCount * item.defaultUnitPrice;
+      const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
+      const price = pdfText(`${currencySymbol}${lineCost.toFixed(0)}`, unicode);
+      page.drawText(pdfText(line.slice(0, 74), unicode), {
+        x: margin + 6,
+        y,
+        size: 9,
+        font,
+        color: bodyInk,
+      });
+      page.drawText(price, {
+        x: pageW - margin - 6 - mono.widthOfTextAtSize(price, 9),
+        y,
+        size: 9,
+        font: mono,
+        color: ink,
+      });
+      y -= 15;
+    }
+    y -= 8;
+  }
+
+  if (y < 84) {
+    page = doc.addPage([pageW, pageH]);
+    y = pageH - 42;
+  }
+
+  page.drawLine({
+    start: { x: margin, y: y + 4 },
+    end: { x: pageW - margin, y: y + 4 },
+    thickness: 0.8,
+    color: hairline,
+  });
+  y -= 16;
+  const totalLabel = pdfText(`${currencySymbol}${grandTotal.toFixed(0)}`, unicode);
+  page.drawText("ESTIMATED MULTI-TRADE MATERIAL TOTAL", {
+    x: margin,
+    y,
+    size: 10.5,
+    font: fontBold,
+    color: ink,
+  });
+  page.drawText(totalLabel, {
+    x: pageW - margin - fontBold.widthOfTextAtSize(totalLabel, 13),
+    y,
+    size: 13,
+    font: fontBold,
+    color: sienna,
+  });
+
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
+  triggerPdfDownload(bytes, "rookberry-room-multi-trade-takeoff.pdf");
 }
 
 export async function downloadPanelCutPdf(options: {
@@ -1417,13 +1828,11 @@ export async function downloadPanelCutPdf(options: {
   currencySymbol: string;
   unitPrice: number;
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { result, stockLabel, unitSystem, paperFormat, currencySymbol, unitPrice } = options;
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
   const margin = 38;
   const contentW = pageW - margin * 2;
@@ -1431,7 +1840,7 @@ export async function downloadPanelCutPdf(options: {
   let page = doc.addPage([pageW, pageH]);
   let y = pageH - 42;
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - 2D Plywood & Sheet Cut Plan`), {
+  page.drawText(pdfText(`${SITE_CONFIG.name} — 2D Plywood & Sheet Cut Plan`, unicode), {
     x: margin,
     y,
     size: 16,
@@ -1440,8 +1849,9 @@ export async function downloadPanelCutPdf(options: {
   });
   y -= 18;
   page.drawText(
-    toPdfSafeText(
+    pdfText(
       `Sheet: ${stockLabel} | Kerf: ${formatMm(result.input.kerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Total Sheets: ${result.totalSheets} (${currencySymbol}${(result.totalSheets * unitPrice).toFixed(0)}) | Waste: ${result.wastePercent}%`,
+      unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
@@ -1464,8 +1874,9 @@ export async function downloadPanelCutPdf(options: {
     }
 
     page.drawText(
-      toPdfSafeText(
-        `Sheet #${sheet.index} - ${sheet.placements.length} pieces | Used: ${sheet.usedAreaM2} m2 | Waste: ${sheet.wastePercent}%`,
+      pdfText(
+        `Sheet #${sheet.index} — ${sheet.placements.length} pieces | Used: ${sheet.usedAreaM2} m² | Waste: ${sheet.wastePercent}%`,
+        unicode,
       ),
       { x: margin, y, size: 10.5, font: fontBold, color: rgb(0.08, 0.075, 0.067) },
     );
@@ -1514,8 +1925,9 @@ export async function downloadPanelCutPdf(options: {
       });
 
       if (pw > 38 && ph > 18) {
-        const labelText = toPdfSafeText(
+        const labelText = pdfText(
           `${piece.label.slice(0, 12)}${piece.rotated ? " (R)" : ""}`,
+          unicode,
         );
         page.drawText(labelText, {
           x: px + 4,
@@ -1524,8 +1936,9 @@ export async function downloadPanelCutPdf(options: {
           font: fontBold,
           color: rgb(0.08, 0.075, 0.067),
         });
-        const dimText = toPdfSafeText(
-          `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}x${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
+        const dimText = pdfText(
+          `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}×${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
+          unicode,
         );
         if (ph > 26) {
           page.drawText(dimText, {
@@ -1555,9 +1968,9 @@ export async function downloadPanelCutPdf(options: {
     for (let i = 0; i < sheet.placements.length; i++) {
       if (listY < originY + 8) break;
       const piece = sheet.placements[i]!;
-      const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
+      const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
       page.drawText(
-        toPdfSafeText(`#${i + 1} [ ] ${piece.label.slice(0, 13)} (${dim})${piece.rotated ? " R" : ""}`),
+        pdfText(`#${i + 1} [ ] ${piece.label.slice(0, 13)} (${dim})${piece.rotated ? " R" : ""}`, unicode),
         { x: listX, y: listY, size: 7.5, font: mono, color: rgb(0.24, 0.225, 0.2) },
       );
       listY -= 10.5;
@@ -1573,7 +1986,7 @@ export async function downloadPanelCutPdf(options: {
         y = pageH - 42;
       }
       page.drawText(
-        toPdfSafeText(`Sheet #${sheet.index} Checklist Continued (#${placedInSide + 1}-#${sheet.placements.length}):`),
+        pdfText(`Sheet #${sheet.index} Checklist Continued (#${placedInSide + 1}–#${sheet.placements.length}):`, unicode),
         { x: margin, y, size: 8.5, font: fontBold, color: rgb(0.18, 0.17, 0.15) },
       );
       y -= 13;
@@ -1588,9 +2001,9 @@ export async function downloadPanelCutPdf(options: {
           const idx = i + col;
           if (idx >= sheet.placements.length) break;
           const piece = sheet.placements[idx]!;
-          const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
+          const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
           page.drawText(
-            toPdfSafeText(`#${idx + 1} [ ] ${piece.label.slice(0, 20)} (${dim})${piece.rotated ? " R" : ""}`),
+            pdfText(`#${idx + 1} [ ] ${piece.label.slice(0, 20)} (${dim})${piece.rotated ? " R" : ""}`, unicode),
             { x: margin + col * colW, y, size: 7.5, font: mono, color: rgb(0.24, 0.225, 0.2) },
           );
         }
@@ -1600,7 +2013,7 @@ export async function downloadPanelCutPdf(options: {
     }
   }
 
-  const bytes = await saveBrandedPdf(doc);
+  const bytes = await saveBrandedPdf(doc, { font, unicode });
   triggerPdfDownload(bytes, "rookberry-sheet-cut-plan.pdf");
 }
 
@@ -1647,14 +2060,12 @@ export async function downloadWorkshopClientQuotePdf(options: {
   quote: WorkshopSheetQuoteResult;
   parts: WorkshopPartInput[];
 }) {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, rgb } = await import("pdf-lib");
   const { stockLabel, unitSystem, paperFormat, currencySymbol, quote, parts } = options;
   const projectTitle = options.projectTitle?.trim() || "Custom Panel Cutting & Edge Banding";
 
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
   const [pageW, pageH] = getPageDimensions(paperFormat);
 
   let page = doc.addPage([pageW, pageH]);
@@ -1664,25 +2075,38 @@ export async function downloadWorkshopClientQuotePdf(options: {
   const ink = rgb(0.08, 0.075, 0.067);
   const muted = rgb(0.39, 0.365, 0.333);
   const rule = rgb(0.86, 0.84, 0.8);
-  const brass = rgb(0.65, 0.41, 0.14);
+  const paper = rgb(0.957, 0.933, 0.894);
+  const sienna = rgb(0.84, 0.34, 0.16);
 
-  const fmtMoney = (v: number) => toPdfSafeText(`${currencySymbol}${v.toFixed(2)}`);
+  const fmtMoney = (v: number) => pdfText(`${currencySymbol}${v.toFixed(2)}`, unicode);
   const edgeLabel = (p: WorkshopPartInput["edgeBanding"]) =>
     p === "all_four" ? "4 sides" : p === "two_long" ? "2 long" : "None";
 
-  page.drawText(toPdfSafeText(`${SITE_CONFIG.name} - Client Cutting Quote`), {
-    x: margin,
-    y,
-    size: 16,
+  // Field Job Ticket header strip
+  const cardH = 58;
+  const cardBottom = y - cardH + 10;
+  page.drawRectangle({ x: margin, y: cardBottom, width: contentW, height: cardH, color: paper });
+  page.drawRectangle({ x: margin, y: cardBottom, width: 3.5, height: cardH, color: sienna });
+
+  page.drawText(pdfText("WORKSHOP CLIENT CUTTING QUOTE", unicode), {
+    x: margin + 12,
+    y: y - 4,
+    size: 8,
+    font: mono,
+    color: sienna,
+  });
+  page.drawText(pdfText(projectTitle, unicode), {
+    x: margin + 12,
+    y: y - 22,
+    size: 15,
     font: fontBold,
     color: ink,
   });
-  y -= 18;
   page.drawText(
-    toPdfSafeText(`Project: ${projectTitle} | Stock: ${stockLabel} | Date: ${new Date().toISOString().slice(0, 10)}`),
-    { x: margin, y, size: 9.5, font, color: muted },
+    pdfText(`Stock: ${stockLabel}  ·  Date: ${new Date().toISOString().slice(0, 10)}`, unicode),
+    { x: margin + 12, y: y - 37, size: 8.5, font, color: muted },
   );
-  y -= 24;
+  y = cardBottom - 20;
 
   // Pricing summary box (client-facing: never exposes internal shop markup %)
   const summaryRows: Array<[string, string]> = [
@@ -1710,25 +2134,25 @@ export async function downloadWorkshopClientQuotePdf(options: {
     summaryRows.push(["Estimated Tax", fmtMoney(quote.taxAmount)]);
   }
 
-  page.drawText("QUOTE SUMMARY", { x: margin, y, size: 9, font: fontBold, color: muted });
+  page.drawText("QUOTE SUMMARY", { x: margin, y, size: 8.5, font: fontBold, color: muted });
   y -= 14;
   for (const [label, amount] of summaryRows) {
-    page.drawText(toPdfSafeText(label), { x: margin, y, size: 9.5, font, color: ink });
+    page.drawText(pdfText(label, unicode), { x: margin, y, size: 9.5, font, color: ink });
     const amtW = mono.widthOfTextAtSize(amount, 9.5);
     page.drawText(amount, { x: margin + contentW - amtW, y, size: 9.5, font: mono, color: ink });
-    y -= 14;
+    y -= 14.5;
   }
 
   page.drawLine({ start: { x: margin, y: y + 4 }, end: { x: margin + contentW, y: y + 4 }, thickness: 0.75, color: rule });
-  y -= 10;
+  y -= 11;
   const totalText = fmtMoney(quote.grandTotal);
   page.drawText("TOTAL CLIENT ESTIMATE", { x: margin, y, size: 11, font: fontBold, color: ink });
-  const totW = fontBold.widthOfTextAtSize(totalText, 12);
-  page.drawText(totalText, { x: margin + contentW - totW, y, size: 12, font: fontBold, color: brass });
+  const totW = fontBold.widthOfTextAtSize(totalText, 12.5);
+  page.drawText(totalText, { x: margin + contentW - totW, y, size: 12.5, font: fontBold, color: sienna });
   y -= 28;
 
   // Part schedule
-  page.drawText("PANEL SCHEDULE", { x: margin, y, size: 9, font: fontBold, color: muted });
+  page.drawText("PANEL SCHEDULE", { x: margin, y, size: 8.5, font: fontBold, color: muted });
   y -= 14;
 
   const drawHeader = () => {
@@ -1748,9 +2172,9 @@ export async function downloadWorkshopClientQuotePdf(options: {
       y = pageH - 42;
       drawHeader();
     }
-    const dim = `${formatMm(p.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(p.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
-    page.drawText(toPdfSafeText(p.label.slice(0, 34)), { x: margin, y, size: 8.5, font, color: ink });
-    page.drawText(toPdfSafeText(dim), { x: margin + 210, y, size: 8.5, font: mono, color: ink });
+    const dim = `${formatMm(p.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(p.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
+    page.drawText(pdfText(p.label.slice(0, 34), unicode), { x: margin, y, size: 8.5, font, color: ink });
+    page.drawText(pdfText(dim, unicode), { x: margin + 210, y, size: 8.5, font: mono, color: ink });
     page.drawText(String(p.quantity), { x: margin + 355, y, size: 8.5, font: mono, color: ink });
     page.drawText(edgeLabel(p.edgeBanding), { x: margin + 405, y, size: 8.5, font, color: muted });
     y -= 13;
@@ -1766,6 +2190,6 @@ export async function downloadWorkshopClientQuotePdf(options: {
     { x: margin, y, size: 8.5, font, color: muted },
   );
 
-  const bytes = await saveBrandedPdf(doc, { headerMark: true });
+  const bytes = await saveBrandedPdf(doc, { headerMark: true, font, unicode });
   triggerPdfDownload(bytes, "rookberry-client-cut-quote.pdf");
 }

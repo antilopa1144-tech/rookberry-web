@@ -5,7 +5,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <BaseLayout
   title={`Privacy Policy — ${SITE_CONFIG.name}`}
-  description="How Rookberry handles calculations, local IndexedDB project storage, cookieless analytics, and optional AI Takeoff queries."
+  description="How Rookberry handles local IndexedDB project storage, self-hosted fonts, cookieless Cloudflare Web Analytics, and your GDPR / CCPA data rights."
   canonicalPath="/privacy"
 >
   <article class="mx-auto max-w-4xl space-y-6 px-4 pt-8 pb-14 sm:px-6">
@@ -14,34 +14,44 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Privacy Policy
       </h1>
       <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-        Last updated: {SITE_CONFIG.lastReviewed}
+        Last updated: 2026-12-15 · Service: {SITE_CONFIG.name} ({SITE_CONFIG.domain})
       </p>
     </header>
 
-    <section class="surface-card space-y-3 p-6 text-sm leading-relaxed text-[var(--text-secondary)]">
-      <h2 class="text-base font-bold text-[var(--text-primary)]">1. Client-Side Calculations &amp; Local Storage</h2>
+    <section class="surface-card space-y-4 p-6 text-sm leading-relaxed text-[var(--text-secondary)]">
+      <h2 class="text-base font-bold text-[var(--text-primary)]">1. Local-First Architecture (No User Accounts or Central Project Database)</h2>
       <p>
-        The calculators, cut-list optimizers, PDF exports, and 3D room layouts run locally inside your browser. Saved Project Bills of Materials, checked cut ticks, and regional unit preferences are stored only on your device via browser <span class="font-mono-num">IndexedDB</span> (<span class="font-mono-num">rookberry_v1</span>) and <span class="font-mono-num">localStorage</span>. We do not create user accounts or upload your project measurements to a central database.
+        Every calculator, cut-list optimizer, room planner, and PDF generator on <span class="font-mono-num">{SITE_CONFIG.domain}</span> runs locally inside your browser. Saved Project Bills of Materials, cut revisions, custom unit prices, checked cut items, and regional preferences are stored exclusively on your device via browser <span class="font-mono-num">IndexedDB</span> (<span class="font-mono-num">rookberry_v1</span>) and <span class="font-mono-num">localStorage</span>. We do not collect, receive, or store your room dimensions, client names, pricing, or project files on our servers.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">2. Analytics &amp; Edge Region Detection</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">2. Self-Hosted Fonts &amp; Zero Advertising Trackers</h2>
       <p>
-        {SITE_CONFIG.name} uses privacy-first Cloudflare Web Analytics (no tracking cookies, no cross-site fingerprinting) and a lightweight Edge endpoint (<span class="font-mono-num">/api/region</span>) that inspects only your connection country code to pre-select US Imperial, UK, or EU Metric defaults before falling back to your browser settings.
+        All interface and PDF fonts (<span class="font-mono-num">Instrument Sans</span>, <span class="font-mono-num">IBM Plex Sans</span>, and <span class="font-mono-num">IBM Plex Mono</span>) are self-hosted directly on <span class="font-mono-num">{SITE_CONFIG.domain}</span>. Loading pages does not send requests to Google Fonts or third-party ad networks.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">3. Optional AI Takeoff Queries</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">3. Cookieless Analytics &amp; Edge Region Detection</h2>
       <p>
-        The instant parser on <span class="font-mono-num">/tools/ai-takeoff</span> runs 100% deterministically in your browser without sending text over the network. If you explicitly trigger cloud AI refinement when enabled, your submitted prompt text is forwarded through Cloudflare AI Gateway strictly to generate the structured takeoff response. Do not include personal or confidential information in AI prompts.
+        Main pages on <span class="font-mono-num">{SITE_CONFIG.domain}</span> use privacy-first Cloudflare Web Analytics, which measures aggregate page visits without cookies, localStorage tracking, or cross-site fingerprinting. Embedded calculator widgets (<span class="font-mono-num">/embed/*</span>) do not load any analytics beacon. When you have not selected a region, a lightweight Edge endpoint (<span class="font-mono-num">/api/region</span>) reads only the Cloudflare connection country header to suggest US, UK, or EU measurement defaults; your IP address is not stored by {SITE_CONFIG.name}.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. External Retailer Links</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">4. Shared Links &amp; Portable Backups</h2>
       <p>
-        Outbound links to building supply retailers (such as Home Depot, Lowe's, Amazon, Screwfix, B&amp;Q, Hornbach, OBI, or Leroy Merlin) are provided for price checking. Once you leave <span class="font-mono-num">{SITE_CONFIG.domain}</span>, the destination store's privacy policy applies.
+        When you click &ldquo;Share Link&rdquo;, your calculation inputs are compressed directly into the URL query parameter (<span class="font-mono-num">?s=...</span>) inside your browser — nothing is saved on a server. Portable <span class="font-mono-num">.rookberry.json</span> backup files are generated and read strictly on your device.
       </p>
 
-      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">5. Contact</h2>
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">5. Your Rights (GDPR, UK GDPR &amp; CCPA)</h2>
       <p>
-        Privacy questions can be sent to{" "}
+        Because your project data never leaves your browser, you have full, immediate control over it: export all saved projects at any time from <span class="font-mono-num">/projects</span> using &ldquo;Backup&rdquo;, or erase all locally stored data at any time by clearing site storage in your browser settings. We do not sell or share personal information.
+      </p>
+
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">6. External Retailer Links</h2>
+      <p>
+        Outbound links to building supply retailers (such as Home Depot, Lowe&apos;s, Screwfix, B&amp;Q, Hornbach, OBI, or Leroy Merlin) are provided for convenience. Once you leave <span class="font-mono-num">{SITE_CONFIG.domain}</span>, the destination store&apos;s privacy policy applies.
+      </p>
+
+      <h2 class="pt-2 text-base font-bold text-[var(--text-primary)]">7. Contact</h2>
+      <p>
+        Privacy requests or inquiries regarding {SITE_CONFIG.name} can be sent to{" "}
         <a href={`mailto:${SITE_CONFIG.supportEmail}`} class="font-semibold text-[var(--accent-blueprint)] hover:underline">
           {SITE_CONFIG.supportEmail}
         </a>.
