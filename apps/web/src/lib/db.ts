@@ -51,6 +51,7 @@ export type BomSourceTool =
   | "cabinet-box"
   | "flooring"
   | "wallpaper"
+  | "countertop"
   | "ai-takeoff"
   | "custom";
 

@@ -34,5 +34,6 @@ export * from "./calculators/baseboard-trim";
 export * from "./calculators/siding";
 export * from "./calculators/flooring";
 export * from "./calculators/wallpaper";
+export * from "./calculators/countertop";
 export * from "./i18n/catalog";
 export * from "./share/codec";

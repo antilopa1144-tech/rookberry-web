@@ -39,6 +39,21 @@ export interface AiSanityCheckResponse {
   missingItems: AiSanitySuggestion[];
 }
 
+export interface AiScannedPriceItem {
+  name: string;
+  unitPrice: number;
+  unitLabel: string;
+  quantity: number;
+}
+
+export interface AiPriceScanResponse {
+  ok: true;
+  model: string;
+  supplier?: string;
+  items: AiScannedPriceItem[];
+  notes: string;
+}
+
 async function postAiJson<T>(url: string, payload: Record<string, unknown>, timeoutMs = 45000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -109,6 +124,15 @@ export function runBomSanityCheckWithAi(params: {
   items: Array<{ name: string; quantity: number; unitLabel: string; sourceTool: string }>;
 }): Promise<AiSanityCheckResponse> {
   return postAiJson<AiSanityCheckResponse>("/api/ai/sanity-check", params, 35000);
+}
+
+export function scanSupplierPricesWithAi(params: {
+  text?: string;
+  imageDataUrl?: string;
+  marketStandard: MarketStandard;
+  currencySymbol: string;
+}): Promise<AiPriceScanResponse> {
+  return postAiJson<AiPriceScanResponse>("/api/ai/price-scan", params, 55000);
 }
 
 function blobToBase64(blob: Blob): Promise<string> {

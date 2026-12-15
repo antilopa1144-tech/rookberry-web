@@ -976,7 +976,114 @@ export default {
       }
     }
 
-    // 6. Legacy POST /api/ai-takeoff — Upgraded to Cloudflare Workers AI by default
+    // 6. POST /api/ai/price-scan — Photo of store receipt / supplier price list or pasted quote -> Price Book entries
+    if (url.pathname === "/api/ai/price-scan") {
+      const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
+
+      const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
+      const imageDataUrl = typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+      const currencySymbol = typeof body.data.currencySymbol === "string" ? body.data.currencySymbol : "$";
+
+      const hasImage = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(imageDataUrl);
+      if (!hasImage && text.length < 4) {
+        return jsonResponse(
+          { ok: false, error: "Upload a receipt/quote photo or paste supplier prices." },
+          400,
+        );
+      }
+
+      const systemPrompt = [
+        "You are a construction supplier receipt and price-list extractor for Rookberry.",
+        `Market=${market}, currency=${currencySymbol}.`,
+        "Extract each material line item with its clean product name, UNIT price (price for 1 sheet/box/bag/gallon/roll/piece — divide line total by quantity if only a line total is printed), unit label (sheets, boxes, bags, gal, rolls, pcs, etc.), and quantity.",
+        "Ignore subtotal, sales tax/VAT, grand total, payment method, and store address lines.",
+        "Return ONLY a JSON object in this exact shape:",
+        '{"supplier":"Home Depot","items":[{"name":"1/2 in. x 4 ft. x 8 ft. Drywall Sheet","unitPrice":14.98,"unitLabel":"sheets","quantity":12}],"notes":"Extracted 4 material unit prices."}',
+      ].join(" ");
+
+      try {
+        let raw: unknown;
+        let modelUsed: string = TEXT_MODEL;
+        if (hasImage) {
+          modelUsed = VISION_MODEL;
+          const userPrompt = text
+            ? `Extract all construction material unit prices from this receipt or supplier quote photo as JSON. Extra context: ${text.slice(0, 500)}`
+            : "Extract all construction material names, unit prices, unit labels, and quantities from this receipt or supplier price list photo as JSON.";
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+        } else {
+          raw = await runTextModel(
+            env,
+            [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: text.slice(0, 3500) },
+            ],
+            { type: "json_object" },
+            1100,
+          );
+        }
+
+        const parsed = extractJsonObject(raw);
+        const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+        const sanitizedItems = rawItems
+          .slice(0, 40)
+          .map((item) => {
+            const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+            const name = typeof r.name === "string" ? r.name.trim().slice(0, 80) : "";
+            const unitPrice = Math.round(clampNum(r.unitPrice, 0.01, 50000, 0) * 100) / 100;
+            if (!name || unitPrice <= 0) return null;
+            const unitLabel =
+              typeof r.unitLabel === "string" && r.unitLabel.trim()
+                ? r.unitLabel.trim().slice(0, 20)
+                : "pcs";
+            const quantity = Math.round(clampNum(r.quantity, 1, 5000, 1));
+            return { name, unitPrice, unitLabel, quantity };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+
+        console.log(
+          JSON.stringify({
+            event: "ai_price_scan_ok",
+            mode: hasImage ? "vision" : "text",
+            count: sanitizedItems.length,
+          }),
+        );
+
+        return jsonResponse({
+          ok: true,
+          model: modelUsed,
+          supplier:
+            typeof parsed?.supplier === "string" && parsed.supplier.trim()
+              ? parsed.supplier.trim().slice(0, 60)
+              : undefined,
+          items: sanitizedItems,
+          notes:
+            typeof parsed?.notes === "string" && parsed.notes.trim()
+              ? parsed.notes.trim().slice(0, 240)
+              : sanitizedItems.length > 0
+                ? `Extracted ${sanitizedItems.length} unit prices. Review before saving to your local Price Book.`
+                : "No material unit prices could be read. Try a sharper photo or paste the supplier quote text.",
+        });
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "ai_price_scan_error",
+            mode: hasImage ? "vision" : "text",
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+        return jsonResponse(
+          { ok: false, error: "Could not scan receipt right now. Please try again." },
+          502,
+        );
+      }
+    }
+
+    // 7. Legacy POST /api/ai-takeoff — Upgraded to Cloudflare Workers AI by default
     if (url.pathname === "/api/ai-takeoff") {
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;

@@ -1,0 +1,8 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import CountertopStudio from "../../components/studio/CountertopStudio.svelte";
+---
+
+<EmbedLayout title="Countertop & Backsplash Calculator" sourcePath="/calculators/countertop-backsplash-calculator">
+  <CountertopStudio embed={true} client:load />
+</EmbedLayout>

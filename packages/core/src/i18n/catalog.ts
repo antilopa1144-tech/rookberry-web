@@ -136,6 +136,15 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     keywords: ["wallpaper", "rolls", "pattern repeat", "half drop", "straight match", "paste", "accent wall"],
   },
   {
+    id: "countertop",
+    href: "/calculators/countertop-backsplash-calculator",
+    category: "interior",
+    title: "Countertop & Backsplash Studio",
+    shortDesc: "Calculate quartz, granite, butcher block, or laminate slabs for straight, L-shape, U-shape & island kitchens plus backsplash tile.",
+    badge: "Slabs & Tile",
+    keywords: ["countertop", "worktop", "quartz", "granite", "butcher block", "backsplash", "kitchen", "island", "slab"],
+  },
+  {
     id: "stairs",
     href: "/calculators/stair-stringer-calculator",
     category: "structural",

@@ -1,0 +1,102 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import CountertopStudio from "../../components/studio/CountertopStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/calculators/countertop-backsplash-calculator`;
+
+const faqs = [
+  {
+    q: "Should I subtract the sink cutout from countertop square footage?",
+    a: "No. Quartz, granite, and solid-surface fabricators always charge for gross slab area across sink and cooktop cutouts because the hole comes out of the solid slab and cannot be reused elsewhere.",
+  },
+  {
+    q: "How do you avoid double-counting L-shape and U-shape countertop corners?",
+    a: "Measure the main wall run outer-to-outer, then deduct the counter depth (typically 25-1/2\" or 620 mm) from each perpendicular wing length so the inside corner square is counted exactly once.",
+  },
+  {
+    q: "How many square feet are in a standard Jumbo Quartz slab?",
+    a: "A Jumbo Quartz slab measures roughly 126\" × 63\" (3200 × 1600 mm), or 55.1 sq ft (5.12 m²). After saw kerfs, perimeter trim, and vein-matching seams, fabricators typically achieve 80–85% usable yield (~45–47 sq ft per slab).",
+  },
+  {
+    q: "What is the standard kitchen backsplash height?",
+    a: "Standard clearance between the countertop surface and bottom of wall cabinets is 18 inches (450–457 mm). Order 12% extra backsplash tile to cover outlet cutouts, edge bullnose/Schluter trim, and under-cabinet rips.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Countertop & Backsplash Calculator",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Countertop & Backsplash Calculator (Quartz, Granite, Butcher Block & Tile) — ${SITE_CONFIG.name}`}
+  description='Calculate countertop square footage, polished edge length, stone slabs or linear worktops for straight, L-shape, U-shape, and island kitchens plus backsplash tile boxes.'
+  canonicalPath="/calculators/countertop-backsplash-calculator"
+  discipline="Kitchen & Bath"
+  heading="Countertop & Backsplash Calculator"
+  subtitle="Measure straight, L-shape, U-shape, and island counters without double-counting corners, estimate quartz/granite slabs or linear worktops, and bundle backsplash tile into your room BOM."
+  jsonLd={jsonLd}
+>
+  <CountertopStudio client:load />
+
+  <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div class="surface-card space-y-4 p-6 lg:col-span-7">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">
+        Standard Countertop Slab &amp; Worktop Dimensions (US / UK / EU)
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+            <tr>
+              <th class="py-2 pr-4 font-semibold">Surface Type</th>
+              <th class="py-2 pr-4 font-semibold">Standard Size</th>
+              <th class="py-2 font-semibold">Usable Yield / Notes</th>
+            </tr>
+          </thead>
+          <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Jumbo Quartz Slab</td><td class="py-2 pr-4">126" × 63" (3200 × 1600 mm)</td><td class="py-2">~85% yield (46 sq ft / 4.35 m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Standard Granite Slab</td><td class="py-2 pr-4">114" × 71" (2896 × 1803 mm)</td><td class="py-2">Varies by quarry block</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Butcher Block Worktop</td><td class="py-2 pr-4">96" × 25" / 3000 × 620 mm</td><td class="py-2">Linear lengths; join with miter bolts</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Postform / HPL Laminate</td><td class="py-2 pr-4">120" × 25.5" / 3050 × 600 mm</td><td class="py-2">Order mitered corner kits for L/U</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 border-t border-[var(--border-structural)] pt-4 text-xs">
+        <a href="/guides/countertop-slab-and-backsplash-guide" class="font-semibold text-[var(--accent-blueprint)] underline">Countertop Slab &amp; Backsplash Field Guide</a>
+        <a href="/tools/cabinet-box-generator" class="font-semibold text-[var(--accent-blueprint)] underline">Cabinet Box Cut-List Generator</a>
+        <a href="/calculators/tile-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Tile Layout Studio</a>
+        <a href="/widgets" class="font-semibold text-[var(--accent-blueprint)] underline">Embed This Calculator Free</a>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+</WorkspaceLayout>

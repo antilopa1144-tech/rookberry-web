@@ -11,6 +11,7 @@
     ImagePlus,
     Loader2,
     Plus,
+    Receipt,
     Save,
     ShieldCheck,
     ShoppingCart,
@@ -39,10 +40,13 @@
     type StoredQuoteSettings,
   } from "../../lib/db";
   import {
+    compressImageToDataUrl,
     compressLogoToPngDataUrl,
     draftQuoteScopeWithAi,
     runBomSanityCheckWithAi,
+    scanSupplierPricesWithAi,
     type AiSanitySuggestion,
+    type AiScannedPriceItem,
   } from "../../lib/ai-client";
   import { downloadClientQuotePdf, downloadProjectBomPdf } from "../../lib/pdf-export";
 
@@ -86,6 +90,137 @@
   let scopeDrafting = $state(false);
   let scopeError = $state<string | null>(null);
   let logoError = $state<string | null>(null);
+
+  // AI Receipt / Supplier Price List Scanner state
+  let priceScanOpen = $state(false);
+  let priceScanText = $state("");
+  let priceScanLoading = $state(false);
+  let priceScanError = $state<string | null>(null);
+  let priceScanNotes = $state<string | null>(null);
+  let priceScanSupplier = $state<string | null>(null);
+  let priceScanItems = $state<Array<AiScannedPriceItem & { selected: boolean }>>([]);
+
+  async function handlePriceScanPhoto(ev: Event) {
+    const inputEl = ev.currentTarget as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = "";
+    if (!file || priceScanLoading) return;
+    priceScanLoading = true;
+    priceScanError = null;
+    priceScanNotes = null;
+    try {
+      const imageDataUrl = await compressImageToDataUrl(file, 1400, 0.82);
+      const res = await scanSupplierPricesWithAi({
+        imageDataUrl,
+        text: priceScanText.trim() || undefined,
+        marketStandard: projectMarket,
+        currencySymbol,
+      });
+      priceScanSupplier = res.supplier ?? null;
+      priceScanNotes = res.notes;
+      priceScanItems = res.items.map((it) => ({ ...it, selected: true }));
+    } catch (err) {
+      priceScanError = err instanceof Error ? err.message : "Could not scan receipt photo.";
+    } finally {
+      priceScanLoading = false;
+    }
+  }
+
+  async function handlePriceScanText() {
+    if (!priceScanText.trim() || priceScanLoading) return;
+    priceScanLoading = true;
+    priceScanError = null;
+    priceScanNotes = null;
+    try {
+      const res = await scanSupplierPricesWithAi({
+        text: priceScanText.trim(),
+        marketStandard: projectMarket,
+        currencySymbol,
+      });
+      priceScanSupplier = res.supplier ?? null;
+      priceScanNotes = res.notes;
+      priceScanItems = res.items.map((it) => ({ ...it, selected: true }));
+    } catch (err) {
+      priceScanError = err instanceof Error ? err.message : "Could not extract prices from text.";
+    } finally {
+      priceScanLoading = false;
+    }
+  }
+
+  async function applyScannedPrices(alsoAddUnmatchedToBom: boolean) {
+    const db = getDb();
+    if (!db || !activeProjectId) return;
+    const selected = priceScanItems.filter((it) => it.selected && it.unitPrice > 0);
+    if (selected.length === 0) return;
+
+    const now = Date.now();
+    let updatedBomCount = 0;
+    let addedBomCount = 0;
+
+    for (const scanned of selected) {
+      await savePriceBookEntry({
+        marketStandard: projectMarket,
+        name: scanned.name,
+        unitPrice: scanned.unitPrice,
+        unitLabel: scanned.unitLabel,
+      });
+
+      const scanWords = scanned.name
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]+/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3);
+
+      let matched = false;
+      for (const bomItem of items) {
+        const bomLower = bomItem.name.toLowerCase();
+        const overlap = scanWords.filter((w) => bomLower.includes(w)).length;
+        if (
+          bomLower === scanned.name.toLowerCase() ||
+          (scanWords.length >= 2 && overlap >= 2) ||
+          (scanWords.length === 1 && overlap === 1)
+        ) {
+          await db.bomItems.update(bomItem.id, {
+            unitPrice: scanned.unitPrice,
+            priceUpdatedAt: now,
+          });
+          updatedBomCount += 1;
+          matched = true;
+        }
+      }
+
+      if (!matched && alsoAddUnmatchedToBom) {
+        await db.bomItems.put({
+          id: `scan-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          projectId: activeProjectId,
+          sourceTool: "custom",
+          room: customRoom.trim() || undefined,
+          name: scanned.name,
+          category: priceScanSupplier ? `Supplier: ${priceScanSupplier}` : "Scanned Receipt",
+          purchaseCount: Math.max(1, scanned.quantity),
+          purchaseUnitLabel: scanned.unitLabel || "pcs",
+          packSizeLabel: priceScanSupplier ? `Scanned from ${priceScanSupplier}` : "Scanned price list",
+          exactLabel: `${Math.max(1, scanned.quantity)} ${scanned.unitLabel || "pcs"}`,
+          unitPrice: scanned.unitPrice,
+          marketStandard: projectMarket,
+          currencyCode,
+          priceUpdatedAt: now,
+          checked: false,
+          createdAt: now,
+        });
+        addedBomCount += 1;
+      }
+    }
+
+    await db.projects.update(activeProjectId, { updatedAt: now });
+    priceScanItems = [];
+    priceScanNotes = null;
+    priceScanText = "";
+    priceScanOpen = false;
+    backupStatus = `Saved ${selected.length} prices to Price Book (${updatedBomCount} BOM updated${addedBomCount > 0 ? `, ${addedBomCount} added` : ""})`;
+    setTimeout(() => (backupStatus = null), 3600);
+    await refreshAll();
+  }
 
   async function handleCompanyLogoUpload(ev: Event) {
     const inputEl = ev.currentTarget as HTMLInputElement;
@@ -766,6 +901,14 @@
           <div class="flex flex-wrap items-center gap-3">
             <button
               type="button"
+              onclick={() => (priceScanOpen = !priceScanOpen)}
+              class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-brass)]"
+            >
+              <Receipt class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+              Scan Receipt / Prices
+            </button>
+            <button
+              type="button"
               onclick={handleRunSanityCheck}
               disabled={sanityLoading}
               class="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-brass)] transition hover:opacity-90 disabled:opacity-50"
@@ -790,6 +933,126 @@
             </button>
           </div>
         </div>
+
+        {#if priceScanOpen}
+          <div class="space-y-3 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 px-4 py-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-[var(--text-primary)]">
+                  Scan Store Receipt or Supplier Price List → Local Price Book
+                </div>
+                <p class="text-[11px] text-[var(--text-secondary)]">
+                  Upload a photo of a hardware receipt or paste supplier pricing to save unit prices locally and update matching BOM items.
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick={() => (priceScanOpen = false)}
+                class="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Close
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs hover:bg-[var(--accent-blueprint-hover)]">
+                {#if priceScanLoading}
+                  <Loader2 class="h-3.5 w-3.5 animate-spin" />
+                  Reading Receipt…
+                {:else}
+                  <ImagePlus class="h-3.5 w-3.5" />
+                  Upload Receipt Photo
+                {/if}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={priceScanLoading}
+                  onchange={handlePriceScanPhoto}
+                  class="hidden"
+                />
+              </label>
+
+              <input
+                type="text"
+                bind:value={priceScanText}
+                placeholder="Or paste price list text (e.g. Drywall 4x8 $15.40, Joint compound $18.90)"
+                class="field-input min-w-[220px] flex-1 px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                disabled={priceScanLoading || !priceScanText.trim()}
+                onclick={handlePriceScanText}
+                class="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-45"
+              >
+                Extract Text
+              </button>
+            </div>
+
+            {#if priceScanError}
+              <div class="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                {priceScanError}
+              </div>
+            {/if}
+
+            {#if priceScanNotes && priceScanItems.length === 0}
+              <p class="text-xs text-[var(--text-secondary)]">{priceScanNotes}</p>
+            {/if}
+
+            {#if priceScanItems.length > 0}
+              <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold text-[var(--text-primary)]">
+                    {priceScanSupplier ? `${priceScanSupplier} — ` : ""}Review Extracted Unit Prices ({priceScanItems.length})
+                  </span>
+                  <span class="text-[11px] text-[var(--text-secondary)]">{priceScanNotes}</span>
+                </div>
+                <div class="divide-y divide-[var(--border-structural)] text-xs">
+                  {#each priceScanItems as row, idx (idx)}
+                    <div class="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                      <label class="flex min-w-0 flex-1 items-center gap-2">
+                        <input type="checkbox" bind:checked={row.selected} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
+                        <input
+                          type="text"
+                          bind:value={row.name}
+                          aria-label="Extracted item name"
+                          class="field-input min-w-0 flex-1 px-2 py-1 text-xs"
+                        />
+                      </label>
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[var(--text-secondary)]">{currencySymbol}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          bind:value={row.unitPrice}
+                          aria-label="Extracted unit price"
+                          class="field-input font-mono-num w-20 px-2 py-1 text-right text-xs"
+                        />
+                        <span class="text-[11px] text-[var(--text-secondary)]">/ {row.unitLabel}</span>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onclick={() => applyScannedPrices(false)}
+                    class="rounded-full bg-[var(--accent-blueprint)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
+                  >
+                    Save to Price Book &amp; Update Matching BOM
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => applyScannedPrices(true)}
+                    class="rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+                  >
+                    Save &amp; Add All Items to BOM
+                  </button>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         {#if sanityError}
           <div class="border-b border-[var(--border-structural)] bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
