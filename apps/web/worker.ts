@@ -231,21 +231,14 @@ function extractTextString(raw: unknown): string {
 async function runTextModel(
   env: AppEnv,
   messages: Array<{ role: "system" | "user"; content: string }>,
-  jsonSchema?: Record<string, unknown>,
+  responseMode?: { type: "json_schema"; json_schema: Record<string, unknown> } | { type: "json_object" },
   maxTokens = 900,
 ): Promise<unknown> {
   const input = {
     messages,
     temperature: 0.1,
     max_tokens: maxTokens,
-    ...(jsonSchema
-      ? {
-          response_format: {
-            type: "json_schema" as const,
-            json_schema: jsonSchema,
-          },
-        }
-      : {}),
+    ...(responseMode ? { response_format: responseMode } : {}),
   };
 
   if (env.AI_GATEWAY_ID) {
@@ -271,7 +264,6 @@ async function runVisionModel(
   systemPrompt: string,
   userPrompt: string,
   imageDataUrl: string,
-  jsonSchema: Record<string, unknown>,
 ): Promise<unknown> {
   const input = {
     messages: [
@@ -286,10 +278,7 @@ async function runVisionModel(
     ],
     temperature: 0.1,
     max_tokens: 1200,
-    response_format: {
-      type: "json_schema" as const,
-      json_schema: jsonSchema,
-    },
+    response_format: { type: "json_object" as const },
   };
 
   if (env.AI_GATEWAY_ID) {
@@ -376,52 +365,6 @@ const ROOM_PARSE_SCHEMA = {
     summary: { type: "string" },
   },
   required: ["roomName", "roomShape", "roomLengthMm", "roomWidthMm", "ceilingHeightMm", "trades", "summary"],
-};
-
-const CUT_LIST_SCHEMA = {
-  type: "object",
-  properties: {
-    parts: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          label: { type: "string" },
-          widthMm: { type: "number" },
-          heightMm: { type: "number" },
-          quantity: { type: "integer" },
-          edgeBanding: { type: "string", enum: ["none", "two_long", "all_four"] },
-          canRotate: { type: "boolean" },
-        },
-        required: ["label", "widthMm", "heightMm", "quantity"],
-      },
-    },
-    notes: { type: "string" },
-  },
-  required: ["parts", "notes"],
-};
-
-const SANITY_CHECK_SCHEMA = {
-  type: "object",
-  properties: {
-    summary: { type: "string" },
-    missingItems: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          title: { type: "string" },
-          reason: { type: "string" },
-          suggestedName: { type: "string" },
-          quantity: { type: "integer" },
-          unitLabel: { type: "string" },
-          estimatedUnitPrice: { type: "number" },
-        },
-        required: ["title", "reason", "suggestedName", "quantity", "unitLabel", "estimatedUnitPrice"],
-      },
-    },
-  },
-  required: ["summary", "missingItems"],
 };
 
 export default {
@@ -526,7 +469,7 @@ export default {
             { role: "system", content: systemPrompt },
             { role: "user", content: text.slice(0, 2000) },
           ],
-          ROOM_PARSE_SCHEMA,
+          { type: "json_schema", json_schema: ROOM_PARSE_SCHEMA },
           650,
         );
         const parsed = extractJsonObject(raw);
@@ -668,12 +611,13 @@ export default {
 
       const systemPrompt = [
         "You are a precision woodworking & cabinetry cut-list extractor for Rookberry 2D Sheet Optimizer.",
-        "Extract every rectangular panel/part with exact dimensions converted to SI millimeters (widthMm, heightMm) and integer quantity.",
+        "Extract EVERY rectangular panel/part with exact dimensions converted to SI millimeters (widthMm, heightMm) and integer quantity.",
         "Conversion rules: 1 inch = 25.4 mm, 1 foot = 304.8 mm, 1 cm = 10 mm, 1 m = 1000 mm.",
         `User default context: market=${market}, unitSystem=${unitSystem}. If dimensions have no unit symbol: in imperial_frac/imperial_dec assume INCHES (unless clearly > 120 like 600x400, which are mm); in metric assume MILLIMETERS (unless small decimal like 0.6x0.4, which are meters).`,
         "Set edgeBanding to 'all_four' if all 4 edges/sides are banded, 'two_long' if 2 edges/long sides are banded, otherwise 'none'.",
         "Set canRotate=false if grain direction is explicitly locked or for cabinet doors/drawer fronts; otherwise true.",
-        "Do NOT invent parts that are not present in the image or text. Return valid JSON matching the schema.",
+        "Return ONLY a JSON object in this exact shape:",
+        '{"parts":[{"label":"Cabinet Side","widthMm":610,"heightMm":762,"quantity":2,"edgeBanding":"none","canRotate":true}],"notes":"Extracted 3 panel types in mm."}',
       ].join(" ");
 
       try {
@@ -682,9 +626,9 @@ export default {
         if (hasImage) {
           modelUsed = VISION_MODEL;
           const userPrompt = text
-            ? `Extract all cut-list panels from this photo/sketch. Extra note from user: ${text.slice(0, 600)}`
-            : "Extract all cut-list panels, dimensions (in mm), quantities, and labels from this photo or hand-drawn sketch.";
-          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, CUT_LIST_SCHEMA);
+            ? `Extract all cut-list panels from this photo/sketch as JSON. Extra note: ${text.slice(0, 600)}`
+            : "Extract all cut-list panels, dimensions converted to mm, quantities, and labels from this photo or hand-drawn sketch as JSON.";
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
         } else {
           raw = await runTextModel(
             env,
@@ -692,7 +636,7 @@ export default {
               { role: "system", content: systemPrompt },
               { role: "user", content: text.slice(0, 3500) },
             ],
-            CUT_LIST_SCHEMA,
+            { type: "json_object" },
             1100,
           );
         }
@@ -845,9 +789,10 @@ export default {
       const systemPrompt = [
         "You are a senior jobsite superintendent checking a contractor's material order before they drive to the supply house.",
         `Market standard: ${market.toUpperCase()} (${market === "us" ? "USD" : market === "uk" ? "GBP" : "EUR"}).`,
-        "Inspect the BOM items and identify 2 to 4 genuinely important MISSING consumables, prep materials, or fasteners that are NOT already listed (e.g., waterproofing membrane for bathroom tile, corner bead/sandpaper for drywall, painter's tape/drop cloths/roller covers for paint, silicone caulk/wood filler for trim, construction adhesive, PPE/blades).",
+        "Inspect the BOM items and return 3 to 4 genuinely important MISSING consumables, prep materials, or fasteners that are NOT already listed (e.g., waterproofing membrane for bathroom tile, thinset/grout/spacers, drywall joint tape/compound/screws, primer, silicone caulk, painter's tape).",
         "Do NOT suggest items already present in the BOM. Keep each suggestion practical, realistic in price, and concise.",
-        "Return strict JSON matching the schema.",
+        "Return ONLY a JSON object in this exact shape:",
+        '{"summary":"Found 3 missing prep & setting materials for this scope.","missingItems":[{"title":"Waterproofing Membrane","reason":"Required under bathroom tile in wet zones.","suggestedName":"Liquid Waterproofing Membrane (1 gal)","quantity":1,"unitLabel":"bucket","estimatedUnitPrice":58}]}',
       ].join(" ");
 
       try {
@@ -857,8 +802,8 @@ export default {
             { role: "system", content: systemPrompt },
             { role: "user", content: `Project: ${projectName}\nCurrent BOM:\n${itemList}` },
           ],
-          SANITY_CHECK_SCHEMA,
-          750,
+          { type: "json_object" },
+          800,
         );
         const parsed = extractJsonObject(raw);
         const rawMissing = Array.isArray(parsed?.missingItems) ? parsed.missingItems : [];
