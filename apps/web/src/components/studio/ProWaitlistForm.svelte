@@ -88,10 +88,10 @@
           bind:value={role}
           class="field-input min-h-[44px] px-3 py-2 text-sm text-[var(--text-primary)]"
         >
-          <option value="contractor">Remodeling Contractor / GC (1–20 crew)</option>
-          <option value="workshop">Cabinet / Cut-to-Size Panel Workshop</option>
+          <option value="contractor">Remodeling Contractor / GC</option>
+          <option value="workshop">Cabinet / Panel Workshop</option>
           <option value="estimator">Estimator / Project Manager</option>
-          <option value="diy">Independent Woodworker / Builder</option>
+          <option value="diy">Woodworker / Independent Builder</option>
         </select>
       </label>
     </div>

@@ -513,7 +513,7 @@
           type="button"
           onclick={() => applyAiNotes()}
           disabled={aiParsing || isTranscribing || !notesInput.trim()}
-          class="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-45"
+          class="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-blueprint)] px-3 py-1.5 text-xs font-bold text-[var(--accent-blueprint-fg)] transition hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-50"
         >
           {#if aiParsing}
             <Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -721,7 +721,7 @@
             <div class="mt-2 flex flex-wrap items-center gap-3 pl-6 text-xs text-[var(--text-secondary)]">
               <label class="inline-flex items-center gap-1.5">
                 Coats
-                <select bind:value={input.paintCoats} class="field-input px-2 py-0.5 text-xs">
+                <select bind:value={input.paintCoats} class="field-input !min-h-[34px] px-2 py-0.5 text-xs">
                   <option value={1}>1</option>
                   <option value={2}>2</option>
                   <option value={3}>3</option>

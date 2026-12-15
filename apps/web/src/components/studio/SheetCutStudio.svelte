@@ -809,7 +809,7 @@
           {/if}
 
           <textarea
-            rows={2}
+            rows={3}
             bind:value={aiScanText}
             placeholder={unitSystem === "metric"
               ? "Optional notes or paste email: e.g. 2 sides 580x720mm, 3 shelves 864x580mm (2 long edges banded)"
@@ -821,7 +821,7 @@
             type="button"
             onclick={runAiCutListExtract}
             disabled={aiScanLoading || (!aiScanImagePreview && !aiScanText.trim())}
-            class="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--text-primary)] px-3 py-2 text-xs font-semibold text-[var(--bg-canvas)] transition hover:opacity-90 disabled:opacity-45"
+            class="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-blueprint)] px-3 py-2 text-xs font-bold text-[var(--accent-blueprint-fg)] transition hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-50"
           >
             {#if aiScanLoading}
               <Loader2 class="h-3.5 w-3.5 animate-spin" />
