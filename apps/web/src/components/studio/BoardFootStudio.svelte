@@ -13,6 +13,7 @@
   import { addItemsToActiveProject } from "../../lib/db";
   import { regionStore } from "../../lib/region.svelte";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   const example = { thicknessMm: 25.4, widthMm: 152.4, lengthMm: 2438.4, count: 10 };
   let rows = $state([{ ...example, id: 1 }]);
@@ -187,4 +188,12 @@
       <p role="alert" class="text-sm">Check dimensions, quantities (1–100,000 whole boards) and price (0–100,000 with up to two decimal places).</p>
     {/if}
   </section>
+  {#if result && order}
+    <StickyEstimateBar
+      headline={`${bf(order.bf)} BF`}
+      sublabel={`${order.count} pieces${rate > 0 ? ` · ${symbol}${(order.priceCents / 100).toFixed(2)}` : ""}`}
+      onAdd={handleAddToProject}
+      {addedMessage}
+    />
+  {/if}
 </div>

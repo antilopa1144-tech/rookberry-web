@@ -17,6 +17,7 @@
     encodeShareState,
     formatArea,
     formatLiquid,
+    formatMm,
     PAINT_PRESETS,
     SCENARIO_LIST,
     type MarketStandard,
@@ -30,6 +31,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -94,7 +96,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "paint",
       result.materials.map((item) => ({
@@ -107,8 +109,12 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length} items`;
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length} items`;
+    } else {
+      addedMessage = "Storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -143,10 +149,159 @@
       customPrices = {};
     }
   });
+  const wallPanels = $derived.by(() => {
+    const L = Math.max(800, input.roomLengthMm);
+    const W = Math.max(800, input.roomWidthMm);
+    const totalPerim = 2 * (L + W);
+    const svgW = 540;
+    const gap = 8;
+    const usableW = svgW - gap * 3;
+    const defs = [
+      { id: "north", label: input.accentWall ? "Accent Wall" : "North Wall", lenMm: L, accent: input.accentWall },
+      { id: "east", label: "East Wall", lenMm: W, accent: false },
+      { id: "south", label: "South Wall", lenMm: L, accent: false },
+      { id: "west", label: "West Wall", lenMm: W, accent: false },
+    ];
+    let cursorX = 20;
+    return defs.map((d) => {
+      const w = (d.lenMm / totalPerim) * usableW;
+      const x = cursorX;
+      cursorX += w + gap;
+      return { ...d, x, w };
+    });
+  });
 </script>
 
-<div class="studio-workbench">
-  <StudioLinks />
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Unfolded Room Surface Elevation Blueprint -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          Unfolded Room Elevation &amp; Paint Zones
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Walls {formatArea(result.netWallAreaM2, unitSystem)}
+          {#if input.accentWall} · Accent {formatArea(result.accentWallAreaM2, unitSystem)}{/if}
+          {#if input.includeCeiling} · Ceiling {formatArea(result.ceilingAreaM2, unitSystem)}{/if}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+        <span class="inline-flex items-center gap-1">
+          <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--field)]"></span>
+          Main ({input.coats}×)
+        </span>
+        {#if input.accentWall}
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
+            Accent
+          </span>
+        {/if}
+        {#if input.includeCeiling}
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--control)]"></span>
+            Ceiling
+          </span>
+        {/if}
+      </div>
+    </div>
+
+    <svg
+      viewBox="0 0 580 215"
+      class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/75"
+      role="img"
+      aria-label="Unfolded 4-wall room elevation showing paintable surfaces, openings, and optional ceiling"
+    >
+      {#if input.includeCeiling}
+        <rect
+          x="20"
+          y="14"
+          width="540"
+          height="32"
+          rx="4"
+          class="fill-[var(--control)] stroke-[var(--border-strong)]"
+          stroke-width="1.2"
+          stroke-dasharray="5 3"
+        />
+        <text x="290" y="34" text-anchor="middle" class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold">
+          CEILING · {formatArea(result.ceilingAreaM2, unitSystem)} ({formatMm(input.roomLengthMm, unitSystem)} × {formatMm(input.roomWidthMm, unitSystem)})
+        </text>
+      {/if}
+
+      {#each wallPanels as wall, idx (wall.id)}
+        {@const wallTop = input.includeCeiling ? 58 : 34}
+        {@const wallH = input.includeCeiling ? 116 : 138}
+        {@const doorsHere = Math.floor(input.doorCount / 4) + (idx < input.doorCount % 4 ? 1 : 0)}
+        {@const winsHere = Math.floor(input.windowCount / 4) + (idx < input.windowCount % 4 ? 1 : 0)}
+        <g>
+          <rect
+            x={wall.x}
+            y={wallTop}
+            width={wall.w}
+            height={wallH}
+            rx="3"
+            class={wall.accent
+              ? "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+              : "fill-[var(--field)] stroke-[var(--border-strong)]"}
+            stroke-width={wall.accent ? "2" : "1.25"}
+          />
+          <text
+            x={wall.x + wall.w / 2}
+            y={wallTop + 17}
+            text-anchor="middle"
+            class="fill-[var(--text-primary)] text-[10px] font-semibold"
+          >
+            {wall.label}
+          </text>
+          <text
+            x={wall.x + wall.w / 2}
+            y={wallTop + wallH + 16}
+            text-anchor="middle"
+            class="fill-[var(--text-secondary)] font-mono-num text-[10px]"
+          >
+            {formatMm(wall.lenMm, unitSystem)}
+          </text>
+
+          {#each Array(Math.min(doorsHere, 2)) as _, dIdx}
+            {@const dw = Math.min(24, wall.w * 0.24)}
+            {@const dh = wallH * 0.62}
+            <rect
+              x={wall.x + 8 + dIdx * (dw + 6)}
+              y={wallTop + wallH - dh}
+              width={dw}
+              height={dh}
+              rx="1.5"
+              class="fill-[var(--pour-stage)] stroke-[var(--border-strong)]"
+              stroke-width="1"
+            />
+          {/each}
+
+          {#each Array(Math.min(winsHere, 2)) as _, wIdx}
+            {@const ww = Math.min(28, wall.w * 0.28)}
+            {@const wh = wallH * 0.34}
+            <rect
+              x={wall.x + wall.w - 8 - ww - wIdx * (ww + 6)}
+              y={wallTop + wallH * 0.26}
+              width={ww}
+              height={wh}
+              rx="1.5"
+              class="fill-[#dbeafe]/65 stroke-[var(--border-strong)] dark:fill-[#1e3a5f]/55"
+              stroke-width="1"
+            />
+          {/each}
+        </g>
+      {/each}
+
+      <text x="20" y="206" class="fill-[var(--text-secondary)] font-mono-num text-[10px]">
+        Height: {formatMm(input.wallHeightMm, unitSystem)} · {input.doorCount} {input.doorCount === 1 ? "door" : "doors"} · {input.windowCount} {input.windowCount === 1 ? "window" : "windows"}
+      </text>
+      <text x="560" y="206" text-anchor="end" class="fill-[var(--accent-brass)] font-mono-num text-[10px] font-semibold">
+        {result.wallPaintPlan.displayName}
+      </text>
+    </svg>
+  </div>
+
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Paint inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Room Surfaces &amp; Coats</h2>
@@ -364,6 +519,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={result.wallPaintPlan.displayName}
+    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)} · ${input.coats} ${input.coats === 1 ? "coat" : "coats"}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

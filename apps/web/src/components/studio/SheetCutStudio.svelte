@@ -39,6 +39,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   type SheetPartRow = PanelCutPartInput & { edgeBanding?: EdgeBandingPreset };
 
@@ -1117,6 +1118,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.totalSheets} ${result.totalSheets === 1 ? "sheet" : "sheets"}`}
+    sublabel={`Client ${currencySymbol}${workshopQuote.grandTotal.toFixed(0)} · ${result.wastePercent}% waste`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

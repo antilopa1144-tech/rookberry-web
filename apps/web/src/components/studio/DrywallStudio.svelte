@@ -37,6 +37,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -144,7 +145,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "drywall",
       result.materials.map((item) => ({
@@ -157,8 +158,12 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length} items`;
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length} items`;
+    } else {
+      addedMessage = "Storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -813,6 +818,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.activeScenario.purchaseSheets} ${result.activeScenario.purchaseSheets === 1 ? terms.sheetUnit : terms.sheetUnitPlural}`}
+    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)} · ${result.activeScenario.label}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

@@ -30,6 +30,7 @@
   import { runLinearCutAsync } from "../../lib/cut-runner";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   interface SharePayload {
     v: 1;
@@ -669,6 +670,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.stockCount} ${result.stockCount === 1 ? "board" : "boards"}`}
+    sublabel={`${result.partCount} cuts · ${result.wastePercent}% waste`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

@@ -34,6 +34,7 @@
   import { downloadRoom3dPdf } from "../../lib/pdf-export";
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let input = $state<Room3DInput>(createDefaultRoom3dInput("us"));
   let customPrices = $state<Record<string, number>>({});
@@ -1149,4 +1150,10 @@
       {/if}
     </div>
   </aside>
+  <StickyEstimateBar
+    headline={`${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    sublabel={`${result.materials.length} items · ${formatArea(result.floorAreaM2, unitSystem)} floor`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+  />
 </div>
