@@ -35,7 +35,12 @@ jobs:
         run: pnpm typecheck
 
       - name: Build static bundle
+        env:
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
         run: pnpm build
+
+      - name: Run automated SEO & sitemap integrity audit
+        run: node scripts/verify-seo.mjs
 
       - name: Check Cloudflare deploy credentials
         id: cf_check

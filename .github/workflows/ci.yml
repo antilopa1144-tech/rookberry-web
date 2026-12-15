@@ -35,3 +35,6 @@ jobs:
 
       - name: Build production bundle
         run: pnpm build
+
+      - name: Run automated SEO & sitemap integrity audit
+        run: node scripts/verify-seo.mjs

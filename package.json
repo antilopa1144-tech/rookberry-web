@@ -10,6 +10,7 @@
     "build": "pnpm --filter @kerfkit/core build && pnpm --filter @kerfkit/web build",
     "test": "pnpm --filter @kerfkit/core test",
     "typecheck": "pnpm --filter @kerfkit/core typecheck && pnpm --filter @kerfkit/web typecheck",
+    "verify:seo": "node scripts/verify-seo.mjs",
     "preview": "pnpm --filter @kerfkit/web preview",
     "preview:cf": "pnpm build && pnpm --filter @kerfkit/web preview:cf",
     "deploy:cf": "pnpm build && pnpm --filter @kerfkit/web deploy"
