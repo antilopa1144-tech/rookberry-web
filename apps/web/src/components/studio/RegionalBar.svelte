@@ -1,10 +1,8 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Component } from "svelte";
   import { Bookmark, Menu, ChevronDown, Moon, Sun } from "@lucide/svelte";
   import { SITE_CONFIG, REGION_PRESETS, type MarketStandard, type UnitSystem } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
-  import { getActiveBomCount } from "../../lib/db";
-  import ProjectBomDrawer from "./ProjectBomDrawer.svelte";
 
   import ToolSearchModal from "./ToolSearchModal.svelte";
 
@@ -12,7 +10,34 @@
 
   let menuOpen = $state(false);
   let bomDrawerOpen = $state(false);
+  let BomDrawerComp = $state<Component<{ open: boolean }> | null>(null);
   let containerEl = $state<HTMLDivElement | null>(null);
+
+  async function openBomDrawer() {
+    menuOpen = false;
+    if (!BomDrawerComp) {
+      const mod = await import("./ProjectBomDrawer.svelte");
+      BomDrawerComp = mod.default;
+    }
+    bomDrawerOpen = true;
+  }
+
+  function refreshBomCountIdle() {
+    const run = () => {
+      void import("../../lib/db")
+        .then((m) => m.getActiveBomCount())
+        .then((c) => regionStore.setBomCount(c))
+        .catch(() => {});
+    };
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback(
+        run,
+        { timeout: 1500 },
+      );
+    } else {
+      setTimeout(run, 350);
+    }
+  }
 
   const MARKETS: Array<{ id: MarketStandard; label: string; desc: string }> = [
     { id: "us", label: "US", desc: "Fractional ft/in · IRC" },
@@ -30,7 +55,7 @@
     if (!regionStore.initialized) {
       regionStore.initFromEnvironment();
     }
-    void getActiveBomCount().then((c) => regionStore.setBomCount(c));
+    refreshBomCountIdle();
 
     const handleDocClick = (e: MouseEvent) => {
       if (menuOpen && containerEl && !containerEl.contains(e.target as Node)) {
@@ -41,15 +66,14 @@
       if (e.key === "Escape" && menuOpen) menuOpen = false;
     };
     const handleOpenBomDrawer = () => {
-      menuOpen = false;
-      bomDrawerOpen = true;
+      void openBomDrawer();
     };
     const handlePageLoad = () => {
       const urlRegion = new URLSearchParams(window.location.search).get("region") as MarketStandard | null;
       if (urlRegion && REGION_PRESETS[urlRegion]) {
         regionStore.initFromEnvironment(urlRegion);
       }
-      void getActiveBomCount().then((c) => regionStore.setBomCount(c));
+      refreshBomCountIdle();
     };
     window.addEventListener("click", handleDocClick);
     window.addEventListener("keydown", handleKey);
@@ -73,6 +97,7 @@
       <a href="/planners/room-takeoff">Room Quote</a>
       <a href="/#tools">Calculators</a>
       <a href="/workshop">Workshop</a>
+      <a href="/pro">Pro</a>
     </nav>
   {/if}
   <span class="site-search"><ToolSearchModal /></span>
@@ -151,7 +176,7 @@
 
   <button
     type="button"
-    onclick={() => (bomDrawerOpen = true)}
+    onclick={() => void openBomDrawer()}
     aria-label="Open Project BOM drawer"
     class="pour-project inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
   >
@@ -180,4 +205,6 @@
 
 {/snippet}
 
-<ProjectBomDrawer bind:open={bomDrawerOpen} />
+{#if BomDrawerComp}
+  <BomDrawerComp bind:open={bomDrawerOpen} />
+{/if}

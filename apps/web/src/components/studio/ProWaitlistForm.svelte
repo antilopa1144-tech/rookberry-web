@@ -4,12 +4,20 @@
   import { regionStore } from "../../lib/region.svelte";
 
   let email = $state("");
-  let plan = $state<"pro" | "team">("pro");
+  let plan = $state<"review" | "pro" | "team">("review");
   let role = $state<"contractor" | "workshop" | "estimator" | "diy">("contractor");
   let note = $state("");
   let submitting = $state(false);
   let submitted = $state(false);
   let errorMsg = $state<string | null>(null);
+
+  const planLabel = $derived(
+    plan === "review"
+      ? "Free 24-Hour Takeoff Review"
+      : plan === "team"
+        ? "Workshop Team Pilot"
+        : "Rookberry Pro Early Access",
+  );
 
   async function handleSubmit(ev: Event) {
     ev.preventDefault();
@@ -32,7 +40,7 @@
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || data.ok === false) {
-        throw new Error(data.error || `Could not join waitlist (HTTP ${res.status})`);
+        throw new Error(data.error || `Could not submit request (HTTP ${res.status})`);
       }
       submitted = true;
       trackFunnelEvent("quote_valid", { tool: `pro-waitlist-${plan}`, market: regionStore.marketStandard });
@@ -47,29 +55,81 @@
 {#if submitted}
   <div class="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-6 text-center">
     <CheckCircle2 class="mx-auto h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-    <h3 class="mt-3 text-lg font-bold text-[var(--text-primary)]">You&apos;re on the Early Access list</h3>
+    <h3 class="mt-3 text-lg font-bold text-[var(--text-primary)]">Request received</h3>
     <p class="mx-auto mt-1.5 max-w-md text-sm text-[var(--text-secondary)]">
       We saved <span class="font-mono-num font-semibold text-[var(--text-primary)]">{email}</span> for
-      <span class="font-semibold text-[var(--text-primary)]">{plan === "team" ? "Workshop Team" : "Rookberry Pro"}</span>.
-      Early pilot members get 60 days free and direct help setting up their supplier price book.
+      <span class="font-semibold text-[var(--text-primary)]">{planLabel}</span>.
+      {plan === "review"
+        ? "We will reply within 24 hours so you can send one room measurement or cut list for a free verified BOM & PDF quote."
+        : "Founding pilot members receive 60 days free when cloud sync launches plus direct help importing their supplier price book."}
     </p>
     <div class="mt-4 flex flex-wrap justify-center gap-3">
       <a
         href="/planners/room-takeoff"
-        class="rounded-xl bg-[var(--text-primary)] px-4 py-2 text-xs font-semibold text-[var(--bg-canvas)] hover:opacity-90"
+        class="rounded-xl bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-bold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
       >
-        Start a Room Quote Now
+        Open Room Quote Now
       </a>
       <a
         href="/projects"
         class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
       >
-        Open Your Local Projects
+        Open Local Projects
       </a>
     </div>
   </div>
 {:else}
   <form onsubmit={handleSubmit} class="space-y-4">
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <button
+        type="button"
+        onclick={() => (plan = "review")}
+        class="rounded-xl border px-3.5 py-2.5 text-left transition {plan === 'review'
+          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]'
+          : 'border-[var(--border-structural)] bg-[var(--field)]'}"
+      >
+        <div class="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
+          <span>24h Free Takeoff</span>
+          <span class="font-mono-num text-[var(--accent-brass)]">$0</span>
+        </div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          Send 1 room or cut list — get a verified BOM &amp; PDF back
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onclick={() => (plan = "pro")}
+        class="rounded-xl border px-3.5 py-2.5 text-left transition {plan === 'pro'
+          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]'
+          : 'border-[var(--border-structural)] bg-[var(--field)]'}"
+      >
+        <div class="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
+          <span>Pro Early Access</span>
+          <span class="font-mono-num text-[var(--accent-brass)]">$29/mo</span>
+        </div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          Cloud sync, shared price book &amp; white-label proposals
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onclick={() => (plan = "team")}
+        class="rounded-xl border px-3.5 py-2.5 text-left transition {plan === 'team'
+          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]'
+          : 'border-[var(--border-structural)] bg-[var(--field)]'}"
+      >
+        <div class="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
+          <span>Team Pilot (5 seats)</span>
+          <span class="font-mono-num text-[var(--accent-brass)]">$79/mo</span>
+        </div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          Shared crew cut lists, permissions &amp; price import
+        </div>
+      </button>
+    </div>
+
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label class="flex flex-col gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
         Work Email
@@ -96,47 +156,17 @@
       </label>
     </div>
 
-    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <button
-        type="button"
-        onclick={() => (plan = "pro")}
-        class="rounded-xl border px-3.5 py-2.5 text-left transition {plan === 'pro'
-          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]'
-          : 'border-[var(--border-structural)] bg-[var(--field)]'}"
-      >
-        <div class="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
-          <span>Rookberry Pro</span>
-          <span class="font-mono-num text-[var(--accent-brass)]">$29/mo</span>
-        </div>
-        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-          Solo contractor · Cloud sync, shared price book, custom branding
-        </div>
-      </button>
-
-      <button
-        type="button"
-        onclick={() => (plan = "team")}
-        class="rounded-xl border px-3.5 py-2.5 text-left transition {plan === 'team'
-          ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]'
-          : 'border-[var(--border-structural)] bg-[var(--field)]'}"
-      >
-        <div class="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
-          <span>Workshop Team (5 seats)</span>
-          <span class="font-mono-num text-[var(--accent-brass)]">$79/mo</span>
-        </div>
-        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-          Crew &amp; shop · Shared cut lists, revision history, team pricing
-        </div>
-      </button>
-    </div>
-
     <label class="flex flex-col gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-      What takes the longest on your quotes today? (Optional)
+      {plan === "review"
+        ? "Describe one upcoming room or cut list (or tell us your trade)"
+        : "What takes the longest on your quotes today? (Optional)"}
       <input
         type="text"
         maxlength={260}
         bind:value={note}
-        placeholder="e.g. Updating lumber/sheet prices from Home Depot, or quoting multi-room baths"
+        placeholder={plan === "review"
+          ? "e.g. 10x8 master bath drywall + tile + paint, or 4-sheet birch pantry cut list"
+          : "e.g. Updating lumber/sheet prices from Home Depot, or quoting multi-room baths"}
         class="field-input min-h-[44px] px-3 py-2 text-sm text-[var(--text-primary)]"
       />
     </label>
@@ -154,13 +184,15 @@
     >
       {#if submitting}
         <Loader2 class="h-4 w-4 animate-spin" />
-        Saving your spot…
+        Saving your request…
+      {:else if plan === "review"}
+        Request Free 24-Hour Takeoff Review
       {:else}
-        Request Early Access (No Credit Card Required)
+        Join Early Access (No Credit Card Required)
       {/if}
     </button>
     <p class="text-center text-[11px] text-[var(--text-secondary)]">
-      Zero spam. We only email when your Pro invite is ready or to offer a 15-minute setup call.
+      No spam, no automated drip sequences. Direct reply from the builder of Rookberry.
     </p>
   </form>
 {/if}

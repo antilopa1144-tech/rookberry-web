@@ -71,6 +71,61 @@ function checkRateLimit(request: Request): { allowed: boolean; retryAfterSec: nu
   return { allowed: true, retryAfterSec: 0 };
 }
 
+// Durable KV-backed daily AI budget (prevents unexpected neuron overage across all edge isolates)
+const AI_DAILY_GLOBAL_LIMIT = 400;
+const AI_DAILY_PER_IP_LIMIT = 30;
+
+async function hashIpShort(ip: string): Promise<string> {
+  const bytes = new TextEncoder().encode(ip);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest).slice(0, 6))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function checkDurableAiQuota(
+  request: Request,
+  env: AppEnv,
+): Promise<{ allowed: boolean; reason?: string }> {
+  if (!env.WAITLIST_KV) return { allowed: true };
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+    const ipHash = await hashIpShort(ip);
+    const globalKey = `quota:ai:day:${day}`;
+    const ipKey = `quota:ai:ip:${day}:${ipHash}`;
+
+    const [globalRaw, ipRaw] = await Promise.all([
+      env.WAITLIST_KV.get(globalKey),
+      env.WAITLIST_KV.get(ipKey),
+    ]);
+    const globalCount = Number(globalRaw ?? "0") || 0;
+    const ipCount = Number(ipRaw ?? "0") || 0;
+
+    if (globalCount >= AI_DAILY_GLOBAL_LIMIT) {
+      return {
+        allowed: false,
+        reason: "Daily AI assist capacity reached. Core calculators remain 100% available offline — AI resets at 00:00 UTC.",
+      };
+    }
+    if (ipCount >= AI_DAILY_PER_IP_LIMIT) {
+      return {
+        allowed: false,
+        reason: "Daily AI assist limit reached for this device (30/day). Core calculators remain unlimited.",
+      };
+    }
+
+    await Promise.all([
+      env.WAITLIST_KV.put(globalKey, String(globalCount + 1), { expirationTtl: 90000 }),
+      env.WAITLIST_KV.put(ipKey, String(ipCount + 1), { expirationTtl: 90000 }),
+    ]);
+    return { allowed: true };
+  } catch {
+    // Fail open to in-isolate limiter if KV has a transient blip
+    return { allowed: true };
+  }
+}
+
 export function mapCountryToRegion(countryCode?: string): RegionMapping {
   const code = (countryCode ?? "").trim().toUpperCase();
   if (US_COUNTRIES.has(code)) {
@@ -420,7 +475,8 @@ export default {
       }
 
       const rawPlan = typeof body.data.plan === "string" ? body.data.plan : "pro";
-      const plan = rawPlan === "team" ? "team" : "pro";
+      const plan =
+        rawPlan === "team" ? "team" : rawPlan === "review" ? "review" : "pro";
       const rawRole = typeof body.data.role === "string" ? body.data.role : "contractor";
       const role = ["contractor", "workshop", "estimator", "diy"].includes(rawRole)
         ? rawRole
@@ -502,6 +558,11 @@ export default {
           429,
           { "Retry-After": String(rate.retryAfterSec) },
         );
+      }
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
       }
       if (!env.AI && !(env.AI_GATEWAY_URL && env.AI_API_KEY)) {
         return jsonResponse(

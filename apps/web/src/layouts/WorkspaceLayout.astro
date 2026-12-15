@@ -99,9 +99,9 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || ""
   </head>
   <body class="flex min-h-screen flex-col">
     <a href="#main-content" class="skip-link">Skip to calculator</a>
-    <RegionalBar heading={concrete ? "Concrete calculator" : heading} client:load />
+    <RegionalBar heading={concrete ? "Concrete calculator" : heading} client:idle />
     <main id="main-content" class="flex min-w-0 flex-1">
-      <StudioSidebar currentPath={canonicalPath} client:load transition:persist="studio-sidebar" />
+      <StudioSidebar currentPath={canonicalPath} client:idle transition:persist="studio-sidebar" />
 
       <div class="flex min-w-0 flex-1 flex-col">
         <header class={concrete ? "sr-only" : "studio-heading"}>

@@ -1,21 +1,22 @@
 ---
-import { SITE_CONFIG } from "@kerfkit/core";
+import { SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ProWaitlistForm from "../components/studio/ProWaitlistForm.svelte";
+
+const toolCount = TOOL_CATALOG.length;
 
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
-  name: `Rookberry Pro — Contractor Takeoff & Quoting Workspace`,
+  name: `Rookberry Pro & Free 24h Takeoff Review`,
   url: `${SITE_CONFIG.url}/pro`,
-  description:
-    "Compare Rookberry Free (all 22 calculators, local projects, Job-Ticket PDFs) with Rookberry Pro cloud sync, team price books, and priority AI intake.",
+  description: `All ${toolCount} construction calculators and local Job-Ticket PDFs are live and free right now. Request a free 24-hour takeoff review or join Early Access for Pro cloud sync and team price books.`,
 };
 ---
 
 <BaseLayout
-  title={`Rookberry Pro & Pricing — Free Core Tools vs. Contractor Cloud — ${SITE_CONFIG.name}`}
-  description="All 22 construction calculators, 2D sheet cut optimizer, and local PDF quotes are free forever. Join Early Access for Rookberry Pro cloud sync, team price books, and white-label quotes."
+  title={`Rookberry Pro, Pricing & Free 24h Takeoff Review — ${SITE_CONFIG.name}`}
+  description={`All ${toolCount} construction calculators, 2D sheet cut optimizer, and local PDF quotes are free and live today. Request a free 24-hour takeoff review or join Early Access for Pro cloud sync.`}
   canonicalPath="/pro"
   jsonLd={jsonLd}
 >
@@ -23,128 +24,134 @@ const jsonLd = {
     <!-- Hero -->
     <header class="mx-auto max-w-3xl space-y-4 text-center">
       <p class="font-mono-num text-xs font-semibold uppercase tracking-widest text-[var(--accent-brass)]">
-        Transparent Pricing · Local-First Core
+        Honest Pricing · Zero Paywall on Core Tools
       </p>
       <h1 class="text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl">
-        Free tools for every jobsite. Pro workflow for busy crews.
+        All {toolCount} tools live &amp; free today. Pro cloud built with founding crews.
       </h1>
       <p class="text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
-        All 22 calculators, 4-trade Room Quote, 2D sheet nesting, local IndexedDB projects, and Unicode Job-Ticket PDFs stay free with no login wall. Upgrade only when you want cloud sync, shared crew price books, and client proposal history across devices.
+        Everything currently built — 4-trade Room Quote, 2D sheet nesting, local Price Book, quote revisions, AI intake, and logo-branded PDFs — is free to use in your browser right now. Below is the clear split between what ships today and what we are building for paid Pro pilots.
       </p>
     </header>
 
-    <!-- 3-Tier Field Comparison -->
+    <!-- 3-Tier Honest Comparison -->
     <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <!-- Free Forever -->
+      <!-- Live Now: Free Forever -->
       <div class="surface-card flex flex-col justify-between p-6">
         <div class="space-y-4">
           <div>
-            <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Free Forever
+            <span class="font-mono-num inline-flex rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              Live Today · Free Forever
             </span>
             <div class="mt-2 flex items-baseline gap-1.5">
               <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$0</span>
               <span class="text-xs text-[var(--text-secondary)]">/ no account needed</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Everything runs locally in your browser with instant US Imperial, UK, and EU Metric switching.
+              Runs locally in your browser with US Imperial (1/16&quot;), UK, and EU Metric presets.
             </p>
           </div>
           <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
-            <li>✓ All 22 visual takeoff &amp; cut-list studios</li>
+            <li>✓ All {toolCount} visual takeoff &amp; cut-list studios</li>
             <li>✓ 4-trade Room Quote (Drywall, Paint, Tile, Trim)</li>
             <li>✓ 2D Plywood &amp; Sheet Cut Optimizer + CSV paste</li>
-            <li>✓ Local IndexedDB projects, Price Book &amp; .rookberry.json backup</li>
+            <li>✓ Local IndexedDB projects, Price Book &amp; JSON backup</li>
             <li>✓ Client Proposal PDF (Letter / A4) with your company logo</li>
-            <li>✓ Standard AI notes, voice, photo scan &amp; scope drafter</li>
+            <li>✓ Daily AI notes, voice, sketch photo scan &amp; scope drafter</li>
           </ul>
         </div>
         <a
           href="/planners/room-takeoff"
           class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
         >
-          Start Using Free Now
+          Use Free Right Now
         </a>
       </div>
 
-      <!-- Rookberry Pro -->
+      <!-- In Development / Early Access: Rookberry Pro -->
       <div class="surface-card relative flex flex-col justify-between border-2 border-[var(--accent-brass)] p-6">
         <span class="font-mono-num absolute -top-3 right-5 rounded-full bg-[var(--accent-brass)] px-3 py-0.5 text-[11px] font-bold text-white">
-          Early Access
+          In Development · Early Access
         </span>
         <div class="space-y-4">
           <div>
             <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--accent-brass)]">
-              Rookberry Pro
+              Rookberry Pro (Target Plan)
             </span>
             <div class="mt-2 flex items-baseline gap-1.5">
               <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$29</span>
-              <span class="text-xs text-[var(--text-secondary)]">/ month ($290/yr)</span>
+              <span class="text-xs text-[var(--text-secondary)]">/ month · not billed yet</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Built for solo remodeling contractors and owner-operators quoting from phone on-site and office desktop.
+              Being built with founding solo contractors who quote on-site from a phone and close deals from an office laptop.
             </p>
           </div>
           <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
-            <li>✓ Everything in Free, synced seamlessly across phone &amp; laptop</li>
-            <li>✓ Cloud-backed Supplier Price Book with historical price tracking</li>
-            <li>✓ Unlimited Client Quote Revisions (Rev #1 → Rev #2 diffs)</li>
-            <li>✓ White-label Client Proposal PDFs (remove Rookberry footer)</li>
-            <li>✓ Hosted client share links with online quote acceptance</li>
-            <li>✓ High-quota Vision photo scans &amp; voice takeoff minutes</li>
+            <li>◷ Cloud sync across phone, tablet &amp; office desktop</li>
+            <li>◷ Multi-room whole-house projects (1 client proposal)</li>
+            <li>◷ Hosted client quote link with 1-click e-signature approval</li>
+            <li>◷ White-label Proposal PDFs (remove Rookberry footer)</li>
+            <li>◷ Supplier receipt / spreadsheet auto-import to Price Book</li>
+            <li>◷ Higher Vision photo scan &amp; voice takeoff quotas</li>
           </ul>
         </div>
         <a
           href="#early-access"
           class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--accent-blueprint)] px-4 py-2.5 text-xs font-bold text-[var(--accent-blueprint-fg)] hover:bg-[var(--accent-blueprint-hover)]"
         >
-          Join Pro Early Access
+          Request 24h Takeoff / Early Access
         </a>
       </div>
 
-      <!-- Workshop Team -->
+      <!-- In Development / Pilot: Workshop Team -->
       <div class="surface-card flex flex-col justify-between p-6">
         <div class="space-y-4">
           <div>
-            <span class="font-mono-num text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Workshop Team
+            <span class="font-mono-num inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+              In Development · Pilot
             </span>
             <div class="mt-2 flex items-baseline gap-1.5">
               <span class="font-mono-num text-4xl font-bold text-[var(--text-primary)]">$79</span>
-              <span class="text-xs text-[var(--text-secondary)]">/ month (up to 5 seats)</span>
+              <span class="text-xs text-[var(--text-secondary)]">/ month (5 seats) · pilot</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-              For small remodeling crews (2–20) and cut-to-size panel shops sharing live cut maps and pricing.
+              For small remodeling crews (2–20) and cut-to-size panel shops sharing live cut maps, stock sheets, and pricing.
             </p>
           </div>
           <ul class="space-y-2.5 border-t border-[var(--border-structural)] pt-4 text-xs text-[var(--text-primary)]">
-            <li>✓ Up to 5 seats (Estimator, Shop Floor, Field Lead)</li>
-            <li>✓ Shared company Price Book &amp; sheet stock library</li>
-            <li>✓ Live saw-floor cut checklists synced across tablets</li>
-            <li>✓ Role permissions (hide supplier margins from crew view)</li>
-            <li>✓ Priority onboarding: we import your Excel price list</li>
+            <li>◷ Up to 5 seats (Estimator, Shop Floor, Field Lead)</li>
+            <li>◷ Shared company Price Book &amp; sheet stock library</li>
+            <li>◷ Live saw-floor cut checklists synced across shop tablets</li>
+            <li>◷ Role permissions (hide supplier margins from crew view)</li>
+            <li>✓ Available now: hands-on onboarding to map your price list</li>
           </ul>
         </div>
         <a
           href="#early-access"
           class="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
         >
-          Request Team Pilot
+          Book a Pilot Call
         </a>
       </div>
     </section>
 
-    <!-- Live Early Access Waitlist Form -->
+    <!-- Live Free 24h Takeoff & Early Access Form -->
     <section id="early-access" class="surface-card mx-auto max-w-2xl p-6 sm:p-8">
       <div class="mb-5 space-y-1.5">
         <h2 class="text-xl font-bold text-[var(--text-primary)]">
-          Reserve Early Access (60 Days Free for Founding Contractors)
+          Test Us on One Real Job — Free 24-Hour Takeoff Review
         </h2>
         <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-          We&apos;re onboarding our first 20 US, UK, and European remodeling contractors and panel shops hands-on. Leave your email and tell us what slows your estimates down most.
+          Don&apos;t take a landing page&apos;s word for it. Send us one anonymized room measurement or old cabinet cut list — we&apos;ll run it through Rookberry, verify the math, and return a store-ready BOM + client proposal PDF within 24 hours. Or reserve Early Access for Pro cloud sync.
         </p>
       </div>
       <ProWaitlistForm client:load />
+      <div class="mt-5 border-t border-[var(--border-structural)] pt-4 text-center text-xs text-[var(--text-secondary)]">
+        Want to verify our formulas first?{" "}
+        <a href="/about#worked-proof" class="font-semibold text-[var(--accent-blueprint)] underline">
+          Inspect our worked 9×7 ft bathroom proof &amp; SI methodology →
+        </a>
+      </div>
     </section>
   </div>
 </BaseLayout>
