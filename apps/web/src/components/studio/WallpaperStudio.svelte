@@ -1,0 +1,533 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    AlertTriangle,
+    Check,
+    FolderPlus,
+    Share2,
+  } from "@lucide/svelte";
+  import {
+    computeWallpaper,
+    createDefaultWallpaperInput,
+    decodeShareState,
+    encodeShareState,
+    formatArea,
+    formatMm,
+    getWallpaperPresetsForMarket,
+    type MarketStandard,
+    type WallpaperInput,
+    type WallpaperMatchType,
+    type WallpaperScopeMode,
+    type ScenarioId,
+  } from "@kerfkit/core";
+  import { regionStore } from "../../lib/region.svelte";
+  import { addItemsToActiveProject } from "../../lib/db";
+  import { trackFunnelEvent } from "../../lib/analytics";
+  import SmartDimensionInput from "./SmartDimensionInput.svelte";
+  import StudioLinks from "./StudioLinks.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
+
+  let input = $state<WallpaperInput>(createDefaultWallpaperInput("us", "imperial_frac"));
+  let roomLabel = $state("Dining Room");
+  let lastMarketSynced = $state<MarketStandard | null>(null);
+  let addedMessage = $state<string | null>(null);
+  let shareCopied = $state(false);
+
+  const market = $derived(regionStore.marketStandard);
+  const unitSystem = $derived(regionStore.unitSystem);
+  const currencySymbol = $derived(regionStore.config.currencySymbol);
+  const presets = $derived(getWallpaperPresetsForMarket(market));
+
+  const effectiveInput = $derived<WallpaperInput>({
+    ...input,
+    marketStandard: market,
+    unitSystem,
+  });
+
+  const result = $derived(computeWallpaper(effectiveInput));
+
+  // Wall elevation drop & pattern repeat preview SVG
+  const wallSvg = $derived.by(() => {
+    // Visualize the main accent/primary wall (or first 4.5 m of wall elevation)
+    const wallW = Math.max(1200, result.input.roomLengthMm);
+    const wallH = Math.max(1200, result.input.wallHeightMm);
+    const scale = Math.min(430 / wallW, 165 / wallH);
+    const drawW = wallW * scale;
+    const drawH = wallH * scale;
+    const ox = (540 - drawW) / 2;
+    const oy = (210 - drawH) / 2;
+    const dropPx = Math.max(10, result.input.rollWidthMm * scale);
+    const repeatPx =
+      result.input.matchType !== "free" && result.input.patternRepeatMm > 0
+        ? Math.max(12, result.input.patternRepeatMm * scale)
+        : 0;
+
+    const drops: Array<{ idx: number; x: number; w: number; motifYs: number[] }> = [];
+    let x = ox;
+    let idx = 0;
+    while (x < ox + drawW - 0.5 && idx < 40) {
+      const w = Math.min(dropPx, ox + drawW - x);
+      const motifYs: number[] = [];
+      if (repeatPx > 0) {
+        const offset = result.input.matchType === "half_drop" && idx % 2 === 1 ? repeatPx * 0.5 : 0;
+        for (let y = oy + offset + repeatPx * 0.5; y < oy + drawH - 4; y += repeatPx) {
+          motifYs.push(y);
+        }
+      }
+      drops.push({ idx: idx + 1, x, w, motifYs });
+      x += dropPx;
+      idx += 1;
+    }
+
+    return { ox, oy, drawW, drawH, drops, repeatPx };
+  });
+
+  function selectPreset(id: string) {
+    const p = presets.find((item) => item.id === id);
+    if (!p) return;
+    input = {
+      ...input,
+      presetId: p.id,
+      rollWidthMm: p.rollWidthMm,
+      rollLengthMm: p.rollLengthMm,
+    };
+  }
+
+  async function handleAddToBom() {
+    const cleanRoom = roomLabel.trim() || "Wallpaper";
+    const { totalCount, persisted } = await addItemsToActiveProject(
+      market,
+      "wallpaper",
+      result.materials.map((m) => ({
+        room: cleanRoom,
+        name: m.name,
+        category: m.category,
+        purchaseCount: m.purchaseCount,
+        purchaseUnitLabel: m.purchaseUnitLabel,
+        packSizeLabel: m.packSizeLabel,
+        exactLabel: m.exactQtyLabel,
+        unitPrice: m.defaultUnitPrice,
+      })),
+    );
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length} items (${cleanRoom})`;
+      trackFunnelEvent("bom_added", { tool: "wallpaper", market });
+    } else {
+      addedMessage = "Storage blocked";
+    }
+    setTimeout(() => (addedMessage = null), 2600);
+  }
+
+  async function copyShareUrl() {
+    const token = encodeShareState({ v: 1, input: effectiveInput, roomLabel });
+    const url = new URL(window.location.href);
+    url.searchParams.set("s", token);
+    await navigator.clipboard.writeText(url.toString());
+    window.history.replaceState({}, "", url.toString());
+    shareCopied = true;
+    setTimeout(() => (shareCopied = false), 2200);
+  }
+
+  onMount(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("s");
+    if (token) {
+      const decoded = decodeShareState<{ v?: number; input?: Partial<WallpaperInput>; roomLabel?: string }>(token);
+      if (decoded?.input) {
+        input = { ...input, ...decoded.input };
+        if (decoded.roomLabel) roomLabel = decoded.roomLabel;
+        lastMarketSynced = regionStore.marketStandard;
+      }
+    }
+  });
+
+  $effect(() => {
+    if (!regionStore.initialized) return;
+    if (lastMarketSynced !== regionStore.marketStandard) {
+      if (lastMarketSynced !== null) {
+        input = createDefaultWallpaperInput(regionStore.marketStandard, regionStore.unitSystem);
+      }
+      lastMarketSynced = regionStore.marketStandard;
+    }
+  });
+
+  const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
+</script>
+
+<div class="studio-shell">
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <!-- Left Column: Drop & Pattern Repeat Elevation -->
+    <div class="space-y-5 lg:col-span-7">
+      <div class="studio-stage surface-card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
+          <div>
+            <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
+              Wall Elevation &amp; Pattern Match Preview
+            </div>
+            <div class="text-sm font-semibold text-[var(--text-primary)]">
+              {result.netDrops} drops total · {result.dropsPerRoll} drops/roll · cut {formatMm(result.dropCutLengthMm, unitSystem)}
+            </div>
+          </div>
+          <div class="font-mono-num text-xs text-[var(--text-secondary)]">
+            {formatArea(result.grossWallAreaM2, unitSystem)} gross
+          </div>
+        </div>
+
+        <div class="bg-[var(--bg-subtle)]/40 p-4">
+          <svg
+            viewBox="0 0 540 220"
+            class="h-auto w-full"
+            role="img"
+            aria-label="Wallpaper drops and pattern repeat diagram"
+          >
+            <rect
+              x={wallSvg.ox}
+              y={wallSvg.oy}
+              width={wallSvg.drawW}
+              height={wallSvg.drawH}
+              fill="var(--bg-surface)"
+              stroke="var(--text-primary)"
+              stroke-width="2"
+            />
+
+            {#each wallSvg.drops as d (d.idx)}
+              <rect
+                x={d.x}
+                y={wallSvg.oy}
+                width={d.w}
+                height={wallSvg.drawH}
+                fill={d.idx % 2 === 0 ? "var(--accent-brass)" : "transparent"}
+                fill-opacity={d.idx % 2 === 0 ? "0.06" : "0"}
+                stroke="var(--accent-brass)"
+                stroke-opacity="0.45"
+                stroke-width="0.9"
+              />
+              {#if d.w > 18}
+                <text
+                  x={d.x + d.w / 2}
+                  y={wallSvg.oy + 12}
+                  text-anchor="middle"
+                  class="fill-[var(--text-secondary)] font-mono-num text-[8px]"
+                >
+                  #{d.idx}
+                </text>
+              {/if}
+              {#each d.motifYs as my}
+                <polygon
+                  points={`${d.x + d.w / 2},${my - 4} ${d.x + d.w / 2 + 4},${my} ${d.x + d.w / 2},${my + 4} ${d.x + d.w / 2 - 4},${my}`}
+                  fill="var(--accent-brass)"
+                  fill-opacity="0.65"
+                />
+              {/each}
+            {/each}
+
+            <!-- Dimensions -->
+            <text
+              x={wallSvg.ox + wallSvg.drawW / 2}
+              y={wallSvg.oy - 8}
+              text-anchor="middle"
+              class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
+            >
+              Primary Wall: {formatMm(result.input.roomLengthMm, unitSystem)}
+            </text>
+            <text
+              x={wallSvg.ox - 10}
+              y={wallSvg.oy + wallSvg.drawH / 2}
+              text-anchor="end"
+              dominant-baseline="middle"
+              class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
+            >
+              {formatMm(result.input.wallHeightMm, unitSystem)}
+            </text>
+            <text
+              x={wallSvg.ox + wallSvg.drawW / 2}
+              y={wallSvg.oy + wallSvg.drawH + 16}
+              text-anchor="middle"
+              class="fill-[var(--text-secondary)] font-mono-num text-[10px]"
+            >
+              {result.input.matchType === "half_drop"
+                ? "Half-Drop Offset: alternating strips shift by 50% of repeat (alternate 2 rolls to minimize waste)"
+                : result.input.matchType === "straight"
+                  ? `Straight Match: motifs align horizontally every ${formatMm(result.input.patternRepeatMm, unitSystem)}`
+                  : "Free Match: no vertical pattern repeat alignment required"}
+            </text>
+          </svg>
+        </div>
+
+        {#if result.rollTooShortWarning}
+          <div class="flex items-start gap-2 border-t border-[var(--border-structural)] bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Drop cut length ({formatMm(result.dropCutLengthMm, unitSystem)}) exceeds a single roll length. Switch to a Double Roll (33 ft / 10.05 m) or commercial bolt.
+            </span>
+          </div>
+        {/if}
+      </div>
+
+      <!-- 3-Scenario Cards -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {#each WASTE_OPTIONS as mode}
+          {@const sc = result.scenarios[mode]}
+          {@const active = result.input.wasteMode === mode}
+          <button
+            type="button"
+            onclick={() => (input.wasteMode = mode)}
+            class="surface-card p-3.5 text-left transition-colors {active
+              ? 'border-[var(--accent-brass)] ring-1 ring-[var(--accent-brass)]'
+              : 'hover:border-[var(--border-strong)]'}"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--text-primary)]">{sc.label}</span>
+              <span class="font-mono-num text-[11px] text-[var(--accent-brass)]">
+                {sc.wastePercent === 0 ? "Exact" : `+${sc.wastePercent}%`}
+              </span>
+            </div>
+            <div class="font-mono-num mt-1 text-xl font-bold text-[var(--text-primary)]">
+              {sc.purchaseQuantity} <span class="text-xs font-normal text-[var(--text-secondary)]">rolls</span>
+            </div>
+            <p class="mt-1 text-[11px] leading-snug text-[var(--text-secondary)]">{sc.assumption}</p>
+          </button>
+        {/each}
+      </div>
+
+      <!-- Material Schedule & Math Proof -->
+      <div class="surface-card p-5 space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-base font-bold text-[var(--text-primary)]">Material Order Schedule</h2>
+          <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
+            Est. {currencySymbol}{result.estimatedCost.toFixed(0)}
+          </span>
+        </div>
+
+        <div class="divide-y divide-[var(--border-structural)] text-sm">
+          {#each result.materials as item (item.id)}
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <div class="min-w-0">
+                <div class="font-medium text-[var(--text-primary)]">{item.name}</div>
+                <div class="font-mono-num text-xs text-[var(--text-secondary)]">
+                  {item.exactQtyLabel} · {item.packSizeLabel}
+                </div>
+              </div>
+              <div class="shrink-0 text-right">
+                <div class="font-mono-num font-bold text-[var(--text-primary)]">
+                  {item.purchaseCount} {item.purchaseUnitLabel}
+                </div>
+                <div class="font-mono-num text-xs text-[var(--text-secondary)]">
+                  ~{currencySymbol}{(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}
+                </div>
+              </div>
+            </div>
+          {/each}
+        </div>
+
+        <details class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 p-3 text-xs">
+          <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">
+            Math Proof &amp; Drop Yield Audit
+          </summary>
+          <ol class="mt-2.5 list-decimal space-y-1.5 pl-4 font-mono-num text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            {#each result.proofSteps as step}
+              <li>{step}</li>
+            {/each}
+          </ol>
+        </details>
+      </div>
+    </div>
+
+    <!-- Right Column: Controls -->
+    <div class="studio-controls surface-card space-y-5 p-5 lg:col-span-5">
+      <div class="border-b border-[var(--border-structural)] pb-4">
+        <div class="font-mono-num text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+          Wallpaper Rolls ({result.activeScenario.label})
+        </div>
+        <div class="font-mono-num text-3xl font-bold text-[var(--text-primary)]">
+          {result.rollsToOrder} rolls
+        </div>
+        <div class="font-mono-num text-xs text-[var(--text-secondary)]">
+          {result.netDrops} drops · {result.dropsPerRoll} drops/roll · ~{currencySymbol}{result.estimatedCost.toFixed(0)}
+        </div>
+      </div>
+
+      <div>
+        <label for="wp-room-label" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
+          Room / Zone Name (for Multi-Room BOM)
+        </label>
+        <input
+          id="wp-room-label"
+          type="text"
+          bind:value={roomLabel}
+          placeholder="e.g. Powder Room, Dining Room"
+          class="field-input w-full px-3 py-2 text-sm"
+        />
+      </div>
+
+      <!-- Scope Toggle -->
+      <div class="flex flex-wrap gap-1.5">
+        {#each ([["room", "Full 4-Wall Room"], ["accent_wall", "Single Accent Wall"]] as Array<[WallpaperScopeMode, string]>) as [mode, label]}
+          <button
+            type="button"
+            onclick={() => (input.mode = mode)}
+            class="rounded-lg border px-3 py-1.5 text-xs font-semibold {input.mode === mode
+              ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+              : 'border-[var(--border-structural)] text-[var(--text-secondary)]'}"
+          >
+            {label}
+          </button>
+        {/each}
+      </div>
+
+      <!-- Roll Preset -->
+      <div>
+        <label for="wp-preset" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
+          Roll Format ({market.toUpperCase()})
+        </label>
+        <select
+          id="wp-preset"
+          value={input.presetId}
+          onchange={(e) => selectPreset((e.currentTarget as HTMLSelectElement).value)}
+          class="field-input w-full px-3 py-2 text-sm"
+        >
+          {#each presets as p (p.id)}
+            <option value={p.id}>{p.label}</option>
+          {/each}
+        </select>
+      </div>
+
+      <!-- Wall Dimensions -->
+      <div class="grid grid-cols-2 gap-3">
+        <SmartDimensionInput
+          label={input.mode === "accent_wall" ? "Wall Width" : "Room Length"}
+          valueMm={input.roomLengthMm}
+          {unitSystem}
+          onChange={(mm) => (input.roomLengthMm = mm)}
+        />
+        {#if input.mode === "room"}
+          <SmartDimensionInput
+            label="Room Width"
+            valueMm={input.roomWidthMm}
+            {unitSystem}
+            onChange={(mm) => (input.roomWidthMm = mm)}
+          />
+        {/if}
+        <SmartDimensionInput
+          label="Ceiling / Wall Height"
+          valueMm={input.wallHeightMm}
+          {unitSystem}
+          onChange={(mm) => (input.wallHeightMm = mm)}
+        />
+      </div>
+
+      <!-- Pattern Match & Repeat -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap gap-1.5">
+          {#each ([
+            ["free", "Free Match"],
+            ["straight", "Straight Match"],
+            ["half_drop", "Half-Drop"],
+          ] as Array<[WallpaperMatchType, string]>) as [mt, label]}
+            <button
+              type="button"
+              onclick={() => (input.matchType = mt)}
+              class="rounded-lg border px-3 py-1.5 text-xs font-semibold {input.matchType === mt
+                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+                : 'border-[var(--border-structural)] text-[var(--text-secondary)]'}"
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+
+        {#if input.matchType !== "free"}
+          <SmartDimensionInput
+            label="Pattern Repeat Height"
+            valueMm={input.patternRepeatMm}
+            {unitSystem}
+            onChange={(mm) => (input.patternRepeatMm = mm)}
+          />
+        {/if}
+      </div>
+
+      <!-- Openings -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="wp-doors" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
+            Doors
+          </label>
+          <input
+            id="wp-doors"
+            type="number"
+            min="0"
+            max="8"
+            bind:value={input.doorCount}
+            class="field-input font-mono-num w-full px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label for="wp-windows" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
+            Windows
+          </label>
+          <input
+            id="wp-windows"
+            type="number"
+            min="0"
+            max="12"
+            bind:value={input.windowCount}
+            class="field-input font-mono-num w-full px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includePaste} class="h-4 w-4 rounded" />
+          <span>Include wallpaper paste / adhesive</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includePrimer} class="h-4 w-4 rounded" />
+          <span>Include acrylic wall sizing / primer</span>
+        </label>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="flex flex-wrap gap-2 pt-2">
+        <button
+          type="button"
+          onclick={handleAddToBom}
+          class="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent-blueprint)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-blueprint-fg)] shadow-sm transition hover:bg-[var(--accent-blueprint-hover)]"
+        >
+          {#if addedMessage}
+            <Check class="h-4 w-4" />
+            {addedMessage}
+          {:else}
+            <FolderPlus class="h-4 w-4" />
+            Add to Project BOM
+          {/if}
+        </button>
+
+        <button
+          type="button"
+          onclick={copyShareUrl}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+        >
+          {#if shareCopied}
+            <Check class="h-3.5 w-3.5 text-emerald-600" />
+            Copied
+          {:else}
+            <Share2 class="h-3.5 w-3.5" />
+            Share
+          {/if}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <StudioLinks currentId="wallpaper" />
+</div>
+
+<StickyEstimateBar
+  label="Wallpaper Order"
+  value={`${result.rollsToOrder} rolls`}
+  sublabel={`${result.netDrops} drops · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
+  actionLabel={addedMessage ?? "Add to BOM"}
+  onAction={handleAddToBom}
+/>

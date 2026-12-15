@@ -570,31 +570,80 @@ export async function downloadProjectBomPdf(options: {
   );
   y -= headerH + 14;
 
-  let total = 0;
+  // Group BOM items by room when multiple rooms or named rooms exist
+  const bomRoomMap = new Map<string, { room: string; items: StoredBomItem[]; subtotal: number }>();
   for (const item of items) {
-    if (y < 64) {
-      page = doc.addPage([pageW, pageH]);
-      y = pageH - 42;
+    const r = item.room?.trim() || "General";
+    let grp = bomRoomMap.get(r);
+    if (!grp) {
+      grp = { room: r, items: [], subtotal: 0 };
+      bomRoomMap.set(r, grp);
     }
-    const lineCost = item.purchaseCount * item.unitPrice;
-    total += lineCost;
-    const mark = item.checked ? "[x]" : "[ ]";
-    const priceText = pdfText(`${currencySymbol}${lineCost.toFixed(2)}`, unicode);
-    page.drawText(
-      pdfText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name}`.slice(0, 70), unicode),
-      { x: margin, y, size: 9.5, font, color: rgb(0.13, 0.122, 0.11) },
-    );
-    const priceW = mono.widthOfTextAtSize(priceText, 9.5);
-    page.drawText(priceText, {
-      x: pageW - margin - priceW,
-      y,
-      size: 9.5,
-      font: mono,
-      color: rgb(0.13, 0.122, 0.11),
-    });
-    y -= 5;
-    page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 0.4, color: hairline });
-    y -= 13;
+    grp.items.push(item);
+    grp.subtotal += item.purchaseCount * item.unitPrice;
+  }
+  const bomGroups = Array.from(bomRoomMap.values());
+  const showRoomHeaders =
+    bomGroups.length > 1 || (bomGroups.length === 1 && bomGroups[0]!.room !== "General");
+
+  let total = 0;
+  for (const grp of bomGroups) {
+    if (showRoomHeaders) {
+      if (y < 82) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 42;
+      }
+      page.drawRectangle({
+        x: margin,
+        y: y - 4,
+        width: contentW,
+        height: 17,
+        color: paper,
+      });
+      page.drawText(pdfText(grp.room.toUpperCase(), unicode), {
+        x: margin + 8,
+        y: y + 1,
+        size: 8.5,
+        font: fontBold,
+        color: sienna,
+      });
+      const subStr = pdfText(`Subtotal ${currencySymbol}${grp.subtotal.toFixed(2)}`, unicode);
+      page.drawText(subStr, {
+        x: pageW - margin - 8 - mono.widthOfTextAtSize(subStr, 8.5),
+        y: y + 1,
+        size: 8.5,
+        font: mono,
+        color: ink,
+      });
+      y -= 20;
+    }
+
+    for (const item of grp.items) {
+      if (y < 64) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 42;
+      }
+      const lineCost = item.purchaseCount * item.unitPrice;
+      total += lineCost;
+      const mark = item.checked ? "[x]" : "[ ]";
+      const priceText = pdfText(`${currencySymbol}${lineCost.toFixed(2)}`, unicode);
+      page.drawText(
+        pdfText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name}`.slice(0, 70), unicode),
+        { x: margin, y, size: 9.5, font, color: rgb(0.13, 0.122, 0.11) },
+      );
+      const priceW = mono.widthOfTextAtSize(priceText, 9.5);
+      page.drawText(priceText, {
+        x: pageW - margin - priceW,
+        y,
+        size: 9.5,
+        font: mono,
+        color: rgb(0.13, 0.122, 0.11),
+      });
+      y -= 5;
+      page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 0.4, color: hairline });
+      y -= 13;
+    }
+    if (showRoomHeaders) y -= 4;
   }
 
   y -= 8;
@@ -773,54 +822,92 @@ export async function downloadClientQuotePdf(options: {
   };
   drawTableHeader();
 
-  for (let i = 0; i < quote.lines.length; i++) {
-    const line = quote.lines[i]!;
-    if (y < 115) {
-      page = doc.addPage([pageW, pageH]);
-      y = pageH - 46;
-      drawTableHeader();
-    }
-    if (i % 2 === 1) {
+  const groupsToRender = quote.hasMultipleRooms
+    ? quote.roomGroups
+    : [{ room: "", itemCount: quote.lines.length, baseSubtotal: quote.rawMaterialCost, clientSubtotal: quote.clientMaterialTotal, lines: quote.lines }];
+
+  let rowIdx = 0;
+  for (const grp of groupsToRender) {
+    if (grp.room) {
+      if (y < 130) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 46;
+        drawTableHeader();
+      }
       page.drawRectangle({
         x: margin,
         y: y - 4,
         width: contentW,
-        height: 16,
-        color: paperSubtle,
+        height: 17,
+        color: paper,
       });
+      page.drawText(pdfText(`ROOM: ${grp.room.toUpperCase()}`, unicode), {
+        x: margin + 8,
+        y: y + 1,
+        size: 8.5,
+        font: fontBold,
+        color: sienna,
+      });
+      const subStr = fmtMoney(grp.clientSubtotal);
+      page.drawText(subStr, {
+        x: colAmtRight - mono.widthOfTextAtSize(subStr, 8.5),
+        y: y + 1,
+        size: 8.5,
+        font: mono,
+        color: ink,
+      });
+      y -= 19;
     }
-    page.drawText(pdfText(line.name.slice(0, 52), unicode), {
-      x: margin + 8,
-      y,
-      size: 9,
-      font,
-      color: bodyInk,
-    });
-    const qtyStr = pdfText(`${line.quantity} ${line.unitLabel}`.slice(0, 14), unicode);
-    page.drawText(qtyStr, {
-      x: colQtyRight - mono.widthOfTextAtSize(qtyStr, 8.5),
-      y,
-      size: 8.5,
-      font: mono,
-      color: muted,
-    });
-    const unitStr = fmtMoney(line.clientUnitPrice);
-    page.drawText(unitStr, {
-      x: colUnitRight - mono.widthOfTextAtSize(unitStr, 8.5),
-      y,
-      size: 8.5,
-      font: mono,
-      color: muted,
-    });
-    const amtStr = fmtMoney(line.clientLineTotal);
-    page.drawText(amtStr, {
-      x: colAmtRight - mono.widthOfTextAtSize(amtStr, 9),
-      y,
-      size: 9,
-      font: mono,
-      color: ink,
-    });
-    y -= 16;
+
+    for (const line of grp.lines) {
+      if (y < 115) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 46;
+        drawTableHeader();
+      }
+      if (rowIdx % 2 === 1) {
+        page.drawRectangle({
+          x: margin,
+          y: y - 4,
+          width: contentW,
+          height: 16,
+          color: paperSubtle,
+        });
+      }
+      page.drawText(pdfText(line.name.slice(0, 52), unicode), {
+        x: margin + 8,
+        y,
+        size: 9,
+        font,
+        color: bodyInk,
+      });
+      const qtyStr = pdfText(`${line.quantity} ${line.unitLabel}`.slice(0, 14), unicode);
+      page.drawText(qtyStr, {
+        x: colQtyRight - mono.widthOfTextAtSize(qtyStr, 8.5),
+        y,
+        size: 8.5,
+        font: mono,
+        color: muted,
+      });
+      const unitStr = fmtMoney(line.clientUnitPrice);
+      page.drawText(unitStr, {
+        x: colUnitRight - mono.widthOfTextAtSize(unitStr, 8.5),
+        y,
+        size: 8.5,
+        font: mono,
+        color: muted,
+      });
+      const amtStr = fmtMoney(line.clientLineTotal);
+      page.drawText(amtStr, {
+        x: colAmtRight - mono.widthOfTextAtSize(amtStr, 9),
+        y,
+        size: 9,
+        font: mono,
+        color: ink,
+      });
+      y -= 16;
+      rowIdx += 1;
+    }
   }
 
   if (quote.laborTotal > 0) {

@@ -280,7 +280,9 @@
   }
 
   function buildBomRows() {
+    const cleanRoom = (input.roomName || "Room").trim().slice(0, 48) || "Room";
     return result.combinedMaterials.map((item) => ({
+      room: cleanRoom,
       name: item.name,
       category: item.category,
       purchaseCount: item.purchaseCount,

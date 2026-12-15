@@ -48,6 +48,9 @@ export type BomSourceTool =
   | "siding"
   | "baseboard-trim"
   | "board-foot"
+  | "cabinet-box"
+  | "flooring"
+  | "wallpaper"
   | "ai-takeoff"
   | "custom";
 
@@ -55,6 +58,7 @@ export interface StoredBomItem {
   id: string;
   projectId: string;
   sourceTool: BomSourceTool;
+  room?: string;
   name: string;
   category: string;
   purchaseCount: number;
@@ -132,6 +136,7 @@ export interface StoredQuoteRevision {
   itemCount: number;
   settings: StoredQuoteSettings;
   lines: Array<{
+    room?: string;
     name: string;
     quantity: number;
     unitLabel: string;

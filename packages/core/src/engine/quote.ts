@@ -15,6 +15,7 @@ export interface QuoteLineInput {
   quantity: number;
   unitLabel: string;
   baseUnitPrice: number;
+  room?: string;
 }
 
 export interface QuoteInput {
@@ -28,14 +29,25 @@ export interface QuoteInput {
 }
 
 export interface QuoteLineOutput extends QuoteLineInput {
+  room: string;
   clientUnitPrice: number;
   baseLineTotal: number;
   clientLineTotal: number;
 }
 
+export interface QuoteRoomGroup {
+  room: string;
+  itemCount: number;
+  baseSubtotal: number;
+  clientSubtotal: number;
+  lines: QuoteLineOutput[];
+}
+
 export interface QuoteResult {
   input: QuoteInput;
   lines: QuoteLineOutput[];
+  roomGroups: QuoteRoomGroup[];
+  hasMultipleRooms: boolean;
   rawMaterialCost: number;
   clientMaterialTotal: number;
   materialMarkupAmount: number;
@@ -79,6 +91,7 @@ export function computeProjectQuote(raw: QuoteInput): QuoteResult {
 
     return {
       ...item,
+      room: item.room?.trim() || "General",
       quantity: qty,
       baseUnitPrice,
       clientUnitPrice,
@@ -86,6 +99,28 @@ export function computeProjectQuote(raw: QuoteInput): QuoteResult {
       clientLineTotal,
     };
   });
+
+  const groupMap = new Map<string, QuoteRoomGroup>();
+  for (const line of lines) {
+    let grp = groupMap.get(line.room);
+    if (!grp) {
+      grp = {
+        room: line.room,
+        itemCount: 0,
+        baseSubtotal: 0,
+        clientSubtotal: 0,
+        lines: [],
+      };
+      groupMap.set(line.room, grp);
+    }
+    grp.lines.push(line);
+    grp.itemCount += 1;
+    grp.baseSubtotal = round(grp.baseSubtotal + line.baseLineTotal, 2);
+    grp.clientSubtotal = round(grp.clientSubtotal + line.clientLineTotal, 2);
+  }
+  const roomGroups = Array.from(groupMap.values());
+  const hasMultipleRooms =
+    roomGroups.length > 1 || (roomGroups.length === 1 && roomGroups[0]!.room !== "General");
 
   const rawMaterialCost = round(lines.reduce((s, l) => s + l.baseLineTotal, 0), 2);
   const clientMaterialTotal = round(lines.reduce((s, l) => s + l.clientLineTotal, 0), 2);
@@ -118,6 +153,8 @@ export function computeProjectQuote(raw: QuoteInput): QuoteResult {
       taxLabor,
     },
     lines,
+    roomGroups,
+    hasMultipleRooms,
     rawMaterialCost,
     clientMaterialTotal,
     materialMarkupAmount,

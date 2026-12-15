@@ -111,9 +111,11 @@
 
   // Quick Custom Line Item inputs
   let customName = $state("");
+  let customRoom = $state("");
   let customQty = $state(1);
   let customUnit = $state("pcs");
   let customPrice = $state(0);
+  let groupByRoom = $state(true);
 
   const activeProject = $derived(
     projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null,
@@ -131,10 +133,26 @@
   );
   const checkedCount = $derived(items.filter((i) => i.checked).length);
 
+  const bomRoomGroups = $derived.by(() => {
+    const map = new Map<string, { room: string; items: StoredBomItem[]; subtotal: number }>();
+    for (const item of items) {
+      const room = item.room?.trim() || "General";
+      let grp = map.get(room);
+      if (!grp) {
+        grp = { room, items: [], subtotal: 0 };
+        map.set(room, grp);
+      }
+      grp.items.push(item);
+      grp.subtotal += item.purchaseCount * item.unitPrice;
+    }
+    return Array.from(map.values());
+  });
+
   const quote = $derived(
     computeProjectQuote({
       items: items.map((i) => ({
         id: i.id,
+        room: i.room?.trim() || undefined,
         name: i.name,
         quantity: i.purchaseCount,
         unitLabel: i.purchaseUnitLabel,
@@ -232,6 +250,7 @@
       id: `custom-${now}-${Math.random().toString(36).slice(2, 6)}`,
       projectId: activeProjectId,
       sourceTool: "custom",
+      room: customRoom.trim() || undefined,
       name,
       category: "Custom Line Item",
       purchaseCount: Math.max(1, Number(customQty) || 1),
@@ -378,6 +397,7 @@
       itemCount: quote.lines.length,
       settings: { ...quoteSettings },
       lines: quote.lines.map((l) => ({
+        room: l.room,
         name: l.name,
         quantity: l.quantity,
         unitLabel: l.unitLabel,
@@ -413,9 +433,10 @@
   }
 
   function exportCsv() {
-    const header = ["Checked", "Category", "Item", "Qty", "Unit", "Pack Size", "Currency", "Unit Price", "Total"];
+    const header = ["Checked", "Room", "Category", "Item", "Qty", "Unit", "Pack Size", "Currency", "Unit Price", "Total"];
     const rows = items.map((i) => [
       i.checked ? "Yes" : "No",
+      `"${(i.room?.trim() || "General").replace(/"/g, '""')}"`,
       i.category,
       `"${i.name.replace(/"/g, '""')}"`,
       i.purchaseCount,
@@ -649,6 +670,13 @@
       >
         <input
           type="text"
+          bind:value={customRoom}
+          placeholder="Room (e.g. Kitchen)"
+          aria-label="Room or zone label"
+          class="field-input w-36 px-2.5 py-1.5"
+        />
+        <input
+          type="text"
           bind:value={customName}
           placeholder="Add custom item (e.g. Delivery Fee)"
           aria-label="Custom line item name"
@@ -720,6 +748,15 @@
             <span class="font-medium text-[var(--text-secondary)]">
               {checkedCount} of {items.length} items purchased
             </span>
+            {#if bomRoomGroups.length > 1 || (bomRoomGroups.length === 1 && bomRoomGroups[0]?.room !== "General")}
+              <button
+                type="button"
+                onclick={() => (groupByRoom = !groupByRoom)}
+                class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+              >
+                {groupByRoom ? `Grouped by Room (${bomRoomGroups.length})` : "Flat List"}
+              </button>
+            {/if}
             {#if priceBookCount > 0}
               <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
                 Price Book: {priceBookCount} saved
@@ -818,66 +855,91 @@
         {/if}
 
         <div class="divide-y divide-[var(--border-structural)]">
-          {#each items as item (item.id)}
-            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <label class="flex min-w-0 flex-1 items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={item.checked}
-                  onchange={() => toggleItemChecked(item)}
-                  class="mt-1 h-4 w-4 accent-[var(--accent-blueprint)]"
-                />
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-[var(--text-primary)] {item.checked ? 'line-through opacity-55' : ''}">
-                    {item.name}
-                  </div>
-                  <div class="text-xs text-[var(--text-secondary)]">
-                    {item.packSizeLabel} · Exact: <span class="font-mono-num">{item.exactLabel}</span>
-                  </div>
-                </div>
-              </label>
-
-              <div class="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  value={item.purchaseCount}
-                  onchange={(e) =>
-                    updateItemField(item, {
-                      purchaseCount: Math.max(1, Number((e.currentTarget as HTMLInputElement).value) || 1),
-                    })}
-                  aria-label="Purchase quantity"
-                  class="field-input font-mono-num w-16 px-2 py-1 text-center text-xs"
-                />
-                <span class="w-14 text-xs text-[var(--text-secondary)]">{item.purchaseUnitLabel}</span>
-                <div class="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
-                  <span>{currencySymbol}</span>
+          {#each (groupByRoom && (bomRoomGroups.length > 1 || (bomRoomGroups.length === 1 && bomRoomGroups[0]?.room !== "General"))
+            ? bomRoomGroups
+            : [{ room: "", items, subtotal: totalCost }]) as group (group.room || "all")}
+            {#if group.room}
+              <div class="flex items-center justify-between gap-2 bg-[var(--bg-subtle)]/75 px-4 py-2 text-xs">
+                <span class="font-mono-num font-bold uppercase tracking-wider text-[var(--accent-brass)]">
+                  {group.room} · {group.items.length} {group.items.length === 1 ? "item" : "items"}
+                </span>
+                <span class="font-mono-num font-semibold text-[var(--text-primary)]">
+                  Room Cost: {currencySymbol}{group.subtotal.toFixed(2)}
+                </span>
+              </div>
+            {/if}
+            {#each group.items as item (item.id)}
+              <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <label class="flex min-w-0 flex-1 items-start gap-3">
                   <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    value={item.unitPrice}
+                    type="checkbox"
+                    checked={item.checked}
+                    onchange={() => toggleItemChecked(item)}
+                    class="mt-1 h-4 w-4 accent-[var(--accent-blueprint)]"
+                  />
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-[var(--text-primary)] {item.checked ? 'line-through opacity-55' : ''}">
+                      {item.name}
+                    </div>
+                    <div class="text-xs text-[var(--text-secondary)]">
+                      {item.packSizeLabel} · Exact: <span class="font-mono-num">{item.exactLabel}</span>
+                    </div>
+                  </div>
+                </label>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={item.room ?? ""}
+                    placeholder="Room"
                     onchange={(e) =>
                       updateItemField(item, {
-                        unitPrice: Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0),
+                        room: (e.currentTarget as HTMLInputElement).value.trim() || undefined,
                       })}
-                    aria-label="Unit price"
-                    class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                    aria-label="Room tag"
+                    class="field-input w-24 px-2 py-1 text-[11px] text-[var(--text-secondary)]"
                   />
+                  <input
+                    type="number"
+                    min={1}
+                    value={item.purchaseCount}
+                    onchange={(e) =>
+                      updateItemField(item, {
+                        purchaseCount: Math.max(1, Number((e.currentTarget as HTMLInputElement).value) || 1),
+                      })}
+                    aria-label="Purchase quantity"
+                    class="field-input font-mono-num w-16 px-2 py-1 text-center text-xs"
+                  />
+                  <span class="w-14 text-xs text-[var(--text-secondary)]">{item.purchaseUnitLabel}</span>
+                  <div class="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                    <span>{currencySymbol}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={item.unitPrice}
+                      onchange={(e) =>
+                        updateItemField(item, {
+                          unitPrice: Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0),
+                        })}
+                      aria-label="Unit price"
+                      class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                    />
+                  </div>
+                  <span class="font-mono-num w-20 text-right text-xs font-semibold text-[var(--text-primary)]">
+                    {currencySymbol}{(item.purchaseCount * item.unitPrice).toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    onclick={() => removeItem(item.id)}
+                    aria-label="Remove item"
+                    class="rounded p-1 text-[var(--text-secondary)] hover:text-[var(--status-waste)]"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                  </button>
                 </div>
-                <span class="font-mono-num w-20 text-right text-xs font-semibold text-[var(--text-primary)]">
-                  {currencySymbol}{(item.purchaseCount * item.unitPrice).toFixed(2)}
-                </span>
-                <button
-                  type="button"
-                  onclick={() => removeItem(item.id)}
-                  aria-label="Remove item"
-                  class="rounded p-1 text-[var(--text-secondary)] hover:text-[var(--status-waste)]"
-                >
-                  <Trash2 class="h-4 w-4" />
-                </button>
               </div>
-            </div>
+            {/each}
           {/each}
         </div>
       {/if}
@@ -1177,19 +1239,45 @@
               </div>
             {/if}
             <div class="divide-y divide-[var(--border-structural)] text-xs">
-              {#each quote.lines as line (line.id)}
-                <div class="flex items-center justify-between gap-3 px-3.5 py-2">
-                  <div class="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
-                    {line.name}
+              {#if quote.hasMultipleRooms}
+                {#each quote.roomGroups as grp (grp.room)}
+                  <div class="flex items-center justify-between gap-2 bg-[var(--bg-subtle)]/75 px-3.5 py-1.5">
+                    <span class="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--accent-brass)]">
+                      {grp.room}
+                    </span>
+                    <span class="font-mono-num text-[11px] font-semibold text-[var(--text-secondary)]">
+                      Subtotal: {currencySymbol}{grp.clientSubtotal.toFixed(2)}
+                    </span>
                   </div>
-                  <div class="font-mono-num text-[var(--text-secondary)]">
-                    {line.quantity} {line.unitLabel} × {currencySymbol}{line.clientUnitPrice.toFixed(2)}
+                  {#each grp.lines as line (line.id)}
+                    <div class="flex items-center justify-between gap-3 px-3.5 py-2">
+                      <div class="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
+                        {line.name}
+                      </div>
+                      <div class="font-mono-num text-[var(--text-secondary)]">
+                        {line.quantity} {line.unitLabel} × {currencySymbol}{line.clientUnitPrice.toFixed(2)}
+                      </div>
+                      <div class="font-mono-num w-20 text-right font-semibold text-[var(--text-primary)]">
+                        {currencySymbol}{line.clientLineTotal.toFixed(2)}
+                      </div>
+                    </div>
+                  {/each}
+                {/each}
+              {:else}
+                {#each quote.lines as line (line.id)}
+                  <div class="flex items-center justify-between gap-3 px-3.5 py-2">
+                    <div class="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">
+                      {line.name}
+                    </div>
+                    <div class="font-mono-num text-[var(--text-secondary)]">
+                      {line.quantity} {line.unitLabel} × {currencySymbol}{line.clientUnitPrice.toFixed(2)}
+                    </div>
+                    <div class="font-mono-num w-20 text-right font-semibold text-[var(--text-primary)]">
+                      {currencySymbol}{line.clientLineTotal.toFixed(2)}
+                    </div>
                   </div>
-                  <div class="font-mono-num w-20 text-right font-semibold text-[var(--text-primary)]">
-                    {currencySymbol}{line.clientLineTotal.toFixed(2)}
-                  </div>
-                </div>
-              {/each}
+                {/each}
+              {/if}
               {#if quote.laborTotal > 0}
                 <div class="flex items-center justify-between gap-3 bg-[var(--bg-subtle)]/35 px-3.5 py-2">
                   <div class="font-semibold text-[var(--text-primary)]">Installation &amp; Project Labor</div>

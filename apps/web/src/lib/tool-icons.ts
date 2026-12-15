@@ -37,6 +37,8 @@ const ICON_MAP: Record<string, LucideIconComponent> = {
   concrete: Layers,
   deck: LayoutPanelTop,
   tile: Grid3x3,
+  flooring: Layers,
+  wallpaper: PanelTop,
   stairs: ArrowUpRight,
   roofing: House,
   landscape: Trees,

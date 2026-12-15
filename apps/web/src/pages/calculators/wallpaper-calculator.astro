@@ -1,0 +1,96 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import WallpaperStudio from "../../components/studio/WallpaperStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/calculators/wallpaper-calculator`;
+
+const faqs = [
+  {
+    q: "Why shouldn't I divide total wall area by roll square footage?",
+    a: "Wallpaper is hung in full vertical drops, not stitched together from leftover scraps. A 9 ft wall on a 33 ft roll yields 3 drops (27 ft used), leaving 6 ft of offcut per roll that cannot cover another full drop. Pattern repeats reduce yield even further.",
+  },
+  {
+    q: "What is the difference between Straight Match and Half-Drop wallpaper?",
+    a: "In a Straight Match, the pattern repeats horizontally at the exact same height on every adjacent strip. In a Half-Drop match, every second strip shifts vertically by 50% of the pattern repeat — creating a diagonal rhythm that requires more allowance (tip: alternate cutting from two rolls simultaneously to save paper).",
+  },
+  {
+    q: "Are US wallpaper rolls priced as single rolls or double rolls?",
+    a: "Most US retailers list prices per Single Roll (20.5\" × 16.5 ft) but physically package and sell them as Double Roll bolts (20.5\" × 33 ft, identical to a UK/Euro 530 mm × 10.05 m roll). Always verify whether you are ordering single or double roll SKUs.",
+  },
+  {
+    q: "Should I order all rolls from the same dye lot?",
+    a: "Yes. Even minor ink-batch shifts are visible at eye level when two strips meet side-by-side. Always order +1 spare roll (Recommended mode) up front so every roll carries the exact same batch number.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Wallpaper & Pattern Repeat Calculator",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Wallpaper Calculator with Pattern Repeat (Straight & Half-Drop) — ${SITE_CONFIG.name}`}
+  description='Calculate exact wallpaper rolls drop-by-drop with straight match, half-drop offset, and free match pattern repeats across US Double/Single rolls and UK/EU 530 mm × 10.05 m rolls.'
+  canonicalPath="/calculators/wallpaper-calculator"
+  discipline="Interior Finishes"
+  heading="Wallpaper & Pattern Repeat Calculator"
+  subtitle="Calculate true vertical drops per roll with straight or half-drop pattern repeats, visualize strip alignment, and estimate paste and wall primer."
+  jsonLd={jsonLd}
+>
+  <WallpaperStudio client:load />
+
+  <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div class="surface-card space-y-4 p-6 lg:col-span-7">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">
+        US vs. UK / Euro Standard Wallpaper Roll Dimensions
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+            <tr>
+              <th class="py-2 pr-4 font-semibold">Roll Standard</th>
+              <th class="py-2 pr-4 font-semibold">Width × Length</th>
+              <th class="py-2 font-semibold">Typical 8 ft / 2.5 m Drops</th>
+            </tr>
+          </thead>
+          <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">US Double Roll / Euro Roll</td><td class="py-2 pr-4">20.5" × 33 ft (530 mm × 10.05 m)</td><td class="py-2">3–4 drops / roll</td></tr>
+            <tr><td class="py-2 pr-4">US Single Roll</td><td class="py-2 pr-4">20.5" × 16.5 ft (521 mm × 5.03 m)</td><td class="py-2">1–2 drops / roll</td></tr>
+            <tr><td class="py-2 pr-4">US Wide / Designer Bolt</td><td class="py-2 pr-4">27" × 27 ft (686 mm × 8.23 m)</td><td class="py-2">3 drops / roll</td></tr>
+            <tr><td class="py-2 pr-4">EU Wide Vlies (Non-Woven)</td><td class="py-2 pr-4">1060 mm × 10.05 m</td><td class="py-2">3–4 double-width drops</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+</WorkspaceLayout>

@@ -94,4 +94,32 @@ describe("computeProjectQuote", () => {
     expect(res.marginBasis).toBe("unverified_labor");
     expect(res.knownGrossMarginPercent).toBeNull();
   });
+
+  it("groups multi-room quote lines with exact per-room subtotals matching project totals", () => {
+    const res = computeProjectQuote({
+      items: [
+        { id: "1", name: "Drywall 4x8", quantity: 10, unitLabel: "sheets", baseUnitPrice: 15, room: "Kitchen" },
+        { id: "2", name: "Tile Box", quantity: 8, unitLabel: "boxes", baseUnitPrice: 40, room: "Master Bath" },
+        { id: "3", name: "Primer Gal", quantity: 2, unitLabel: "gal", baseUnitPrice: 30, room: "Kitchen" },
+      ],
+      markupPercent: 10,
+      laborHours: 0,
+      laborRate: 0,
+      laborFlatFee: 0,
+      taxPercent: 0,
+      taxLabor: false,
+    });
+
+    expect(res.hasMultipleRooms).toBe(true);
+    expect(res.roomGroups).toHaveLength(2);
+    expect(res.roomGroups[0]!.room).toBe("Kitchen");
+    expect(res.roomGroups[0]!.baseSubtotal).toBe(210);
+    expect(res.roomGroups[0]!.clientSubtotal).toBe(231);
+    expect(res.roomGroups[1]!.room).toBe("Master Bath");
+    expect(res.roomGroups[1]!.baseSubtotal).toBe(320);
+    expect(res.roomGroups[1]!.clientSubtotal).toBe(352);
+    expect(res.roomGroups[0]!.clientSubtotal + res.roomGroups[1]!.clientSubtotal).toBe(
+      res.clientMaterialTotal,
+    );
+  });
 });
