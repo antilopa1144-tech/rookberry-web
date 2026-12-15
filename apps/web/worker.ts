@@ -1000,10 +1000,12 @@ export default {
       const systemPrompt = [
         "You are a construction supplier receipt and price-list extractor for Rookberry.",
         `Market=${market}, currency=${currencySymbol}.`,
-        "Extract each material line item with its clean product name, UNIT price (price for 1 sheet/box/bag/gallon/roll/piece — divide line total by quantity if only a line total is printed), unit label (sheets, boxes, bags, gal, rolls, pcs, etc.), and quantity.",
+        "Extract each material line item with its clean product name, UNIT price (price for 1 sheet/box/bag/gallon/roll/piece — divide line total by quantity if only a line total is printed), unit label (sheets, boxes, bags, gal, rolls, pcs, etc.), and integer quantity.",
         "Ignore subtotal, sales tax/VAT, grand total, payment method, and store address lines.",
-        "Return ONLY a JSON object in this exact shape:",
-        '{"supplier":"Home Depot","items":[{"name":"1/2 in. x 4 ft. x 8 ft. Drywall Sheet","unitPrice":14.98,"unitLabel":"sheets","quantity":12}],"notes":"Extracted 4 material unit prices."}',
+        "Respond with a valid JSON object containing three top-level keys:",
+        "1) supplier (string: store name, e.g. Home Depot),",
+        "2) items (array of objects, each with string name, number unitPrice, string unitLabel, integer quantity),",
+        "3) notes (short one-sentence summary string).",
       ].join(" ");
 
       try {
@@ -1027,7 +1029,14 @@ export default {
           );
         }
 
-        const parsed = extractJsonObject(raw);
+        let parsed = extractJsonObject(raw);
+        // Defensive recovery if a model stringifies nested keys inside `supplier`
+        if (parsed && !Array.isArray(parsed.items) && typeof parsed.supplier === "string" && parsed.supplier.includes('"items"')) {
+          const repaired = extractJsonObject(`{"supplier":"${parsed.supplier}}`);
+          if (repaired && Array.isArray(repaired.items)) {
+            parsed = repaired;
+          }
+        }
         const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
         const sanitizedItems = rawItems
           .slice(0, 40)

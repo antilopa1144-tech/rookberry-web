@@ -133,35 +133,43 @@
 
   onMount(() => {
     const params = new URLSearchParams(window.location.search);
+    const regionParam = params.get("region") as MarketStandard | null;
+    if (!regionStore.initialized || regionParam) {
+      regionStore.initFromEnvironment(regionParam);
+    }
     const token = params.get("s");
     if (token) {
       const decoded = decodeShareState<{ v?: number; input?: Partial<WallpaperInput>; roomLabel?: string }>(token);
       if (decoded?.input) {
-        input = { ...input, ...decoded.input };
+        input = { ...createDefaultWallpaperInput(regionStore.marketStandard, regionStore.unitSystem), ...decoded.input };
         if (decoded.roomLabel) roomLabel = decoded.roomLabel;
         lastMarketSynced = regionStore.marketStandard;
+        return;
       }
     }
+    lastMarketSynced = regionStore.marketStandard;
+    input = createDefaultWallpaperInput(regionStore.marketStandard, regionStore.unitSystem);
   });
 
   $effect(() => {
-    if (!regionStore.initialized) return;
-    if (lastMarketSynced !== regionStore.marketStandard) {
-      if (lastMarketSynced !== null) {
-        input = createDefaultWallpaperInput(regionStore.marketStandard, regionStore.unitSystem);
-      }
-      lastMarketSynced = regionStore.marketStandard;
+    const currentMarket = regionStore.marketStandard;
+    if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
+      lastMarketSynced = currentMarket;
+      input = createDefaultWallpaperInput(currentMarket, regionStore.unitSystem);
     }
   });
 
   const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
 </script>
 
-<div class="studio-shell">
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-    <!-- Left Column: Drop & Pattern Repeat Elevation -->
-    <div class="space-y-5 lg:col-span-7">
-      <div class="studio-stage surface-card overflow-hidden">
+<div class="studio-workbench">
+  {#if !embed}
+    <StudioLinks />
+  {/if}
+
+  <!-- Left Column: Drop & Pattern Repeat Elevation -->
+  <section id="estimate" class="studio-output space-y-5">
+      <div class="studio-canvas surface-card overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
           <div>
             <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
@@ -334,10 +342,10 @@
           </ol>
         </details>
       </div>
-    </div>
+  </section>
 
-    <!-- Right Column: Controls -->
-    <div class="studio-controls surface-card space-y-5 p-5 lg:col-span-5">
+  <!-- Right Column: Controls -->
+  <aside id="controls" class="studio-controls space-y-5">
       <div class="border-b border-[var(--border-structural)] pb-4">
         <div class="font-mono-num text-xs uppercase tracking-wider text-[var(--text-secondary)]">
           Wallpaper Rolls ({result.activeScenario.label})
@@ -520,18 +528,13 @@
           {/if}
         </button>
       </div>
-    </div>
-  </div>
+  </aside>
 
-  {#if !embed}
-    <StudioLinks currentId="wallpaper" />
-  {/if}
+  <StickyEstimateBar
+    headline={`${result.rollsToOrder} rolls`}
+    sublabel={`${result.netDrops} drops · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
+    onAdd={handleAddToBom}
+    {addedMessage}
+    {embed}
+  />
 </div>
-
-<StickyEstimateBar
-  headline={`${result.rollsToOrder} rolls`}
-  sublabel={`${result.netDrops} drops · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
-  onAdd={handleAddToBom}
-  {addedMessage}
-  {embed}
-/>

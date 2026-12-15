@@ -51,7 +51,7 @@
     const W = Math.max(300, result.input.widthMm);
     const H = Math.max(300, result.input.heightMm);
     const D = Math.max(150, result.input.depthMm);
-    const gapMm = Math.max(120, Math.round(W * 0.14));
+    const gapMm = Math.max(320, Math.round(W * 0.42));
     const totalW = W + gapMm + D;
     const scale = Math.min(430 / totalW, 170 / H);
     const drawW = W * scale;
@@ -660,11 +660,11 @@
         <table class="w-full text-left text-xs">
           <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
             <tr>
-              <th class="py-2 pr-3 font-semibold">Part</th>
-              <th class="py-2 pr-3 font-semibold">Width × Length</th>
-              <th class="py-2 pr-3 text-center font-semibold">Qty</th>
-              <th class="py-2 pr-3 font-semibold">Edge Banding</th>
-              <th class="py-2 font-semibold">Joinery Note</th>
+              <th class="whitespace-nowrap py-2 pr-3 font-semibold">Part</th>
+              <th class="whitespace-nowrap py-2 pr-3 font-semibold">Width × Length</th>
+              <th class="whitespace-nowrap py-2 pr-3 text-center font-semibold">Qty</th>
+              <th class="whitespace-nowrap py-2 pr-3 font-semibold">Edge Banding</th>
+              <th class="whitespace-nowrap py-2 font-semibold">Joinery Note</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">

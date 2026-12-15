@@ -666,7 +666,8 @@
             class="field-input ml-2 px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)]"
           >
             {#each projects as p (p.id)}
-              <option value={p.id}>{p.name} ({REGION_PRESETS[p.marketStandard].currency})</option>
+              {@const code = REGION_PRESETS[p.marketStandard].currency}
+              <option value={p.id}>{p.name.includes(`(${code})`) ? p.name : `${p.name} (${code})`}</option>
             {/each}
           </select>
         </label>
@@ -831,8 +832,8 @@
           aria-label="Custom item unit"
           class="field-input w-14 px-2 py-1.5 text-center"
         />
-        <div class="flex items-center gap-1">
-          <span class="text-[var(--text-secondary)]">{currencySymbol}</span>
+        <div class="flex items-center gap-1.5 pl-1">
+          <span class="font-semibold text-[var(--text-secondary)]">{currencySymbol}</span>
           <input
             type="number"
             min={0}
@@ -1160,7 +1161,7 @@
                         room: (e.currentTarget as HTMLInputElement).value.trim() || undefined,
                       })}
                     aria-label="Room tag"
-                    class="field-input w-24 px-2 py-1 text-[11px] text-[var(--text-secondary)]"
+                    class="field-input w-32 px-2 py-1 text-[11px] text-[var(--text-secondary)]"
                   />
                   <input
                     type="number"
