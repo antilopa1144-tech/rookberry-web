@@ -142,6 +142,41 @@ export function computeWorkshopSheetQuote(
   };
 }
 
+export interface WorkshopQuoteDiff {
+  sheetsDelta: number;
+  edgeBandingMetersDelta: number;
+  grandTotalDelta: number;
+  minimumAppliedChanged: boolean;
+  hasChanges: boolean;
+}
+
+/**
+ * Computes transparent revision deltas ("Was -> Now") between a saved revision
+ * quote snapshot and the live updated workshop quote (ROADMAP W2.3).
+ */
+export function computeWorkshopQuoteDiff(
+  prev: Pick<WorkshopSheetQuoteResult, "sheetsCount" | "edgeBandingMeters" | "grandTotal" | "minimumApplied">,
+  next: Pick<WorkshopSheetQuoteResult, "sheetsCount" | "edgeBandingMeters" | "grandTotal" | "minimumApplied">,
+): WorkshopQuoteDiff {
+  const sheetsDelta = next.sheetsCount - prev.sheetsCount;
+  const edgeBandingMetersDelta = round2(next.edgeBandingMeters - prev.edgeBandingMeters);
+  const grandTotalDelta = roundMoney(next.grandTotal - prev.grandTotal);
+  const minimumAppliedChanged = prev.minimumApplied !== next.minimumApplied;
+  const hasChanges =
+    sheetsDelta !== 0 ||
+    Math.abs(edgeBandingMetersDelta) >= 0.01 ||
+    Math.abs(grandTotalDelta) >= 0.01 ||
+    minimumAppliedChanged;
+
+  return {
+    sheetsDelta,
+    edgeBandingMetersDelta,
+    grandTotalDelta,
+    minimumAppliedChanged,
+    hasChanges,
+  };
+}
+
 function parseEdgeToken(token: string | undefined): EdgeBandingPreset {
   if (!token) return "none";
   const t = token.trim().toLowerCase();

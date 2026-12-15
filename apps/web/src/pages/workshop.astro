@@ -1,0 +1,196 @@
+---
+import { encodeShareState, SITE_CONFIG } from "@kerfkit/core";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const benchmarkShareToken = encodeShareState({
+  v: 1,
+  market: "us",
+  stockPresetId: "us-ply-4x8",
+  stockWidthMm: 1220,
+  stockHeightMm: 2440,
+  kerfMm: 3,
+  edgeTrimMm: 5,
+  minReusableOffcutMm: 300,
+  allowRotation: true,
+  sheetUnitPrice: 60,
+  edgeBandingRatePerM: 2,
+  setupFee: 10,
+  minimumOrder: 80,
+  taxPercent: 0,
+  parts: [
+    {
+      id: "bench-door",
+      label: "Cabinet Door",
+      widthMm: 500,
+      heightMm: 500,
+      quantity: 4,
+      canRotate: true,
+      edgeBanding: "all_four",
+    },
+  ],
+});
+
+const benchmarkHref = `/tools/sheet-cut-optimizer?s=${encodeURIComponent(benchmarkShareToken)}`;
+const reviewMailto = `mailto:${SITE_CONFIG.supportEmail}?subject=${encodeURIComponent("Rookberry Workshop — Sample Cut-List Walkthrough")}`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: `${SITE_CONFIG.name} Workshop`,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any (Web Browser)",
+  url: `${SITE_CONFIG.url}/workshop`,
+  description:
+    "Panel cutting, edge banding, revision tracking, and dual Shop/Client PDF quoting workflow for cabinet and cut-to-size workshops.",
+};
+---
+
+<BaseLayout
+  title={`Workshop Cut-List & Quote Workflow — ${SITE_CONFIG.name}`}
+  description="Paste an Excel or CSV part list, nest 2D sheets with edge banding, track revisions with instant price deltas, and export separate Shop Cut and Client Quote PDFs."
+  canonicalPath="/workshop"
+  {jsonLd}
+>
+  <section class="border-b border-[var(--border-structural)] bg-[var(--pour-stage)]">
+    <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+      <div class="max-w-3xl space-y-5">
+        <span class="font-mono-num inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--field)] px-3 py-1 text-xs font-semibold text-[var(--accent-brass)]">
+          For Cut-to-Size &amp; Cabinet Shops · Runs Locally in Your Browser
+        </span>
+        <h1 class="text-4xl font-bold tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl sm:leading-[1.05]">
+          Turn customer part tables into nested cut sheets and client quotes — without re-keying revisions.
+        </h1>
+        <p class="text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+          Paste directly from Excel or Google Sheets, apply sheet pricing, edge banding rates, setup fees, and minimum order thresholds, then export two separate PDFs from the same revision: a shop floor cutting map and a clean client estimate.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <a
+            href={benchmarkHref}
+            class="inline-flex items-center justify-center rounded-full bg-[var(--accent-blueprint)] px-6 py-3 text-sm font-semibold text-[var(--accent-blueprint-fg)] shadow-sm transition-colors hover:bg-[var(--accent-blueprint-hover)]"
+          >
+            Open Live Sample Order ($86 → $80)
+          </a>
+          <a
+            href={reviewMailto}
+            class="inline-flex items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--field)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-brass)]"
+          >
+            Request a Sample Order Walkthrough
+          </a>
+        </div>
+        <p class="text-xs text-[var(--text-secondary)]">
+          No account required. Your part lists, pricing, and saved revisions stay in your browser with portable <code class="font-mono-num">.rookberry.json</code> backup.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6">
+    <!-- Step-by-Step Workflow -->
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-4">
+      <div class="surface-card space-y-2 p-5">
+        <div class="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-brass)]">01 · Paste</div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Bulk Excel / CSV Input</h2>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Paste mixed US fractions (<span class="font-mono-num">23-1/2"</span>) or metric (<span class="font-mono-num">580 mm</span>) with quantities and edge banding. Invalid rows are flagged by line number before nesting.
+        </p>
+      </div>
+
+      <div class="surface-card space-y-2 p-5">
+        <div class="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-brass)]">02 · Nest &amp; Price</div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Off-Thread 2D Engine</h2>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Runs guillotine nesting in a browser Web Worker with kerf, edge trim, grain lock, linear edge banding, setup fee, and automatic minimum order enforcement.
+        </p>
+      </div>
+
+      <div class="surface-card space-y-2 p-5">
+        <div class="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-brass)]">03 · Revise</div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Saved Revisions &amp; Deltas</h2>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Save non-destructive revisions (<span class="font-mono-num">Rev #1 → Rev #2</span>). When a client changes one dimension or quantity, see exact deltas in sheets, edge meters, and total cost immediately.
+        </p>
+      </div>
+
+      <div class="surface-card space-y-2 p-5">
+        <div class="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-brass)]">04 · Issue 2 PDFs</div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Shop Map + Client Quote</h2>
+        <p class="text-sm text-[var(--text-secondary)]">
+          Download a paginated 2D saw diagram with numbered checklists for the shop, plus a separate client-facing quote PDF with panel schedule and approval signature line.
+        </p>
+      </div>
+    </div>
+
+    <!-- Transparent Benchmark Walkthrough -->
+    <div class="surface-card space-y-4 p-6">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-[var(--text-primary)]">Verifiable Pricing Example (1-Sheet Order)</h2>
+          <p class="mt-1 text-sm text-[var(--text-secondary)]">
+            Stock: <span class="font-mono-num">1220 × 2440 mm</span> @ <span class="font-mono-num">$60/sheet</span> · Trim <span class="font-mono-num">5 mm</span> · Kerf <span class="font-mono-num">3 mm</span> · Edge banding <span class="font-mono-num">$2/m</span> (all 4 sides) · Setup <span class="font-mono-num">$10</span> · Minimum order <span class="font-mono-num">$80</span>.
+          </p>
+        </div>
+        <a href={benchmarkHref} class="font-mono-num text-sm font-semibold text-[var(--accent-brass)] hover:underline">
+          Load this exact order →
+        </a>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-xs uppercase tracking-wider text-[var(--text-secondary)]">
+              <th class="py-2.5 pr-4">Revision</th>
+              <th class="py-2.5 pr-4">Panels (500 × 500 mm)</th>
+              <th class="py-2.5 pr-4">Edge Banding</th>
+              <th class="py-2.5 pr-4">Raw Subtotal</th>
+              <th class="py-2.5 pr-4">Client Total</th>
+              <th class="py-2.5">Rule Applied</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-structural)] font-mono-num">
+            <tr>
+              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #1</td>
+              <td class="py-3 pr-4">4 pcs (all 4 sides)</td>
+              <td class="py-3 pr-4">8.0 m ($16.00)</td>
+              <td class="py-3 pr-4">$86.00</td>
+              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$86.00</td>
+              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Standard pricing ($60 + $16 + $10)</td>
+            </tr>
+            <tr>
+              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #2</td>
+              <td class="py-3 pr-4">3 pcs (all 4 sides)</td>
+              <td class="py-3 pr-4">6.0 m ($12.00)</td>
+              <td class="py-3 pr-4">$82.00</td>
+              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$82.00</td>
+              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Delta vs Rev #1: -2.0 m edge, -$4.00</td>
+            </tr>
+            <tr>
+              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #3</td>
+              <td class="py-3 pr-4">2 pcs (all 4 sides)</td>
+              <td class="py-3 pr-4">4.0 m ($8.00)</td>
+              <td class="py-3 pr-4">$78.00</td>
+              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$80.00</td>
+              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Minimum shop order ($80) applied automatically</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Connected Tools -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <a href="/tools/sheet-cut-optimizer" class="surface-card block p-5 transition-colors hover:border-[var(--accent-brass)]">
+        <div class="text-sm font-bold text-[var(--text-primary)]">2D Plywood &amp; Sheet Optimizer</div>
+        <p class="mt-1 text-xs text-[var(--text-secondary)]">Guillotine nesting, Excel paste, edge banding, revisions, Shop &amp; Client PDFs.</p>
+      </a>
+      <a href="/tools/cut-list-optimizer" class="surface-card block p-5 transition-colors hover:border-[var(--accent-brass)]">
+        <div class="text-sm font-bold text-[var(--text-primary)]">1D Linear Cut Optimizer</div>
+        <p class="mt-1 text-xs text-[var(--text-secondary)]">Exact Branch-and-Bound solver for trim, framing lumber, aluminum, and pipe.</p>
+      </a>
+      <a href="/projects" class="surface-card block p-5 transition-colors hover:border-[var(--accent-brass)]">
+        <div class="text-sm font-bold text-[var(--text-primary)]">Projects &amp; Portable Backups</div>
+        <p class="mt-1 text-xs text-[var(--text-secondary)]">Combine multiple trade takeoffs, add markup &amp; tax, and back up to .rookberry.json.</p>
+      </a>
+    </div>
+  </section>
+</BaseLayout>

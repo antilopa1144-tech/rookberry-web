@@ -33,6 +33,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -548,6 +549,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={result.exceedsStockLength ? "Exceeds stock length" : `${result.totalStudSticks} studs · ${result.totalBoardFeet} BF`}
+    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={result.exceedsStockLength ? undefined : handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

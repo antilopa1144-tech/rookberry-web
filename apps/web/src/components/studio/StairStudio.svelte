@@ -33,6 +33,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -98,7 +99,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "stairs",
       result.materials.map((item) => ({
@@ -111,8 +112,12 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length} items`;
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length} items`;
+    } else {
+      addedMessage = "Storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -190,39 +195,87 @@
 
     <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
       <svg
-        viewBox={`-40 -40 ${stringerSvg.totalW + 80} ${stringerSvg.totalH + 80}`}
-        class="max-h-64 w-full"
+        viewBox={`-120 -90 ${stringerSvg.totalW + 260} ${stringerSvg.totalH + 220}`}
+        class="max-h-72 w-full"
         role="img"
-        aria-label="Notched stair stringer blueprint"
+        aria-label="Notched stair stringer blueprint with rise, run, and upper landing callouts"
       >
+        <!-- Upper Landing / Deck Ledger Block -->
+        <rect
+          x={stringerSvg.totalW}
+          y={input.mountType === "flush" ? 0 : result.actualRiserMm}
+          width={Math.max(120, stringerSvg.totalW * 0.1)}
+          height={Math.max(90, result.actualRiserMm * 0.9)}
+          class="fill-[var(--control)] stroke-[var(--border-strong)]"
+          stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
+        />
+        <text
+          x={stringerSvg.totalW + Math.max(60, stringerSvg.totalW * 0.05)}
+          y={(input.mountType === "flush" ? 0 : result.actualRiserMm) - Math.max(24, stringerSvg.totalH * 0.03)}
+          text-anchor="middle"
+          font-size={Math.max(46, stringerSvg.totalW * 0.032)}
+          class="fill-[var(--text-secondary)] font-semibold"
+        >
+          {input.mountType === "flush" ? "Top Landing (Flush)" : "Top Landing (-1 Step)"}
+        </text>
+
         <polygon
           points={stringerSvg.poly}
           stroke-width={Math.max(6, stringerSvg.totalW * 0.005)}
           class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
         />
-        <!-- Framing square notch labels on first step -->
-        {#if result.steps[0]}
-          <line
-            x1={0}
-            y1={stringerSvg.totalH}
-            x2={stringerSvg.totalW}
-            y2={stringerSvg.totalH}
-            stroke="var(--accent-blueprint)"
-            stroke-dasharray="16 12"
-            stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
-          />
-        {/if}
+
+        <!-- Total Run dimension baseline -->
+        <line
+          x1={0}
+          y1={stringerSvg.totalH + Math.max(45, stringerSvg.totalH * 0.05)}
+          x2={stringerSvg.totalW}
+          y2={stringerSvg.totalH + Math.max(45, stringerSvg.totalH * 0.05)}
+          stroke="var(--accent-blueprint)"
+          stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
+        />
+        <text
+          x={stringerSvg.totalW / 2}
+          y={stringerSvg.totalH + Math.max(100, stringerSvg.totalH * 0.11)}
+          text-anchor="middle"
+          font-size={Math.max(54, stringerSvg.totalW * 0.036)}
+          class="fill-[var(--text-primary)] font-mono-num font-bold"
+        >
+          Total Run: {formatMm(result.totalRunMm, unitSystem)} ({result.treadCount} treads)
+        </text>
+
+        <!-- Total Rise vertical callout -->
+        <line
+          x1={stringerSvg.totalW + Math.max(50, stringerSvg.totalW * 0.04)}
+          y1={0}
+          x2={stringerSvg.totalW + Math.max(50, stringerSvg.totalW * 0.04)}
+          y2={stringerSvg.totalH}
+          stroke="var(--accent-brass)"
+          stroke-dasharray="18 12"
+          stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
+        />
+        <text
+          x={stringerSvg.totalW + Math.max(65, stringerSvg.totalW * 0.05)}
+          y={stringerSvg.totalH / 2}
+          font-size={Math.max(50, stringerSvg.totalW * 0.034)}
+          class="fill-[var(--accent-brass)] font-mono-num font-bold"
+        >
+          Rise {formatMm(input.totalRiseMm, unitSystem)}
+        </text>
       </svg>
       <p class="mt-2 text-xs text-[var(--text-secondary)]">
         Framing square settings:
         <strong class="font-mono-num text-[var(--text-primary)]">
           {formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
         </strong>
-        tongue ×
+        riser (tongue) ×
         <strong class="font-mono-num text-[var(--text-primary)]">
           {formatMm(input.treadRunMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
         </strong>
-        blade. Trim bottom riser by tread thickness ({formatMm(input.treadThicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}) so the first step matches all others.
+        tread (blade). Trim bottom riser by tread thickness ({formatMm(input.treadThicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}).
+      </p>
+      <p class="mt-1 text-[11px] text-[var(--text-secondary)]">
+        Geometry &amp; {result.codeName} rise/run layout only — verify stringer lumber span, throat depth, and load rating with local building codes.
       </p>
     </div>
   </div>
@@ -554,6 +607,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.riserCount} risers · ${result.stringerCount} stringers`}
+    sublabel={`Rise ${formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

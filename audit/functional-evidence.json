@@ -1,0 +1,137 @@
+{
+  "concrete": {
+    "initial_has_3yd": true,
+    "initial_has_495": true,
+    "after_20ft_has_3_5yd": true,
+    "after_20ft_order_line": [
+      "$165 / yd³",
+      "Order volume",
+      "3.50 yd³",
+      "Rounded up to 0.5 yd³ increments",
+      "Ready-Mix (yd³)",
+      "3.50 yd³"
+    ],
+    "saved_to_project": true,
+    "drawer_has_ready_mix": true,
+    "drawer_rows": [
+      "3.50 yd³",
+      "Ready-Mix (yd³)",
+      "3.50 yd³",
+      "3.50 yd³",
+      "3.50 yd³",
+      "3.50 yd³",
+      "3.5 yd³",
+      "Ready-Mix Concrete (4000 PSI (Driveways & Slabs))"
+    ],
+    "pdf_name": "rookberry-concrete-takeoff.pdf",
+    "pdf_bytes": 23816
+  },
+  "hub_de": {
+    "lang": "de",
+    "headerText": "Rookberry\nCalculators\nGuides\nWidgets\nUS\nMetric\nMy projects\n1",
+    "h1": "Visuelle Baukalkulatoren & Schnittpläne für Europa (Metrisch)",
+    "cards": 22,
+    "cardTitles": [
+      "KI-Projektkalkulator (AI Takeoff)",
+      "3D-Raum- & Badplaner",
+      "1D-Zuschnittoptimierer",
+      "Board Foot Calculator",
+      "2D-Plattenzuschnitt (Sperrholz / OSB / MDF)",
+      "Trockenbau & Gipskarton",
+      "Holzständerwand-Planer",
+      "Beton, Streifenfundament & Säcke",
+      "Terrassendielen & Unterkonstruktion",
+      "Fliesen-Verlegeplaner",
+      "Treppenwangen-Rechner (DIN 18065)",
+      "Dachneigung & Dacheindeckung",
+      "Rindenmulch, Schotter & Mutterboden",
+      "Wandfarbe & Grundierung",
+      "Zaunbau-Kalkulator",
+      "Einbaustrahler-Lichtplanung",
+      "Kabelquerschnitt & Spannungsfall",
+      "Dämmung, WLG & U-Wert",
+      "Pflasterfläche & Unterbau",
+      "Klimaanlage & Wärmepumpe (kW / BTU)",
+      "Fassadenverkleidung & Stülpschalung",
+      "Sockelleisten, Stuck & Zuschnittplan"
+    ],
+    "hreflang": [
+      [
+        "en",
+        "https://rookberry.com/"
+      ],
+      [
+        "de",
+        "https://rookberry.com/de"
+      ],
+      [
+        "es",
+        "https://rookberry.com/es"
+      ],
+      [
+        "pl",
+        "https://rookberry.com/pl"
+      ],
+      [
+        "x-default",
+        "https://rookberry.com/"
+      ]
+    ],
+    "linksWithRegion": 22,
+    "englishFallbackCards": 1,
+    "headerLocale": "US"
+  },
+  "hub_click_concrete": {
+    "lang": "en",
+    "h1": "Concrete Slab, Footing & Bag Calculator",
+    "headerLocale": "EU",
+    "title": "Concrete Calculator (yd³, m³ & 40/60/80 lb Bags) — Rookberry",
+    "visible": "Rookberry\nConcrete calculator\nEU\nMetric\nMy projects\n1\nConcrete Slab, Footing & Bag Calculator\n\nSwitch instantly between ready-mix truck volume and premix concrete bags, view a scaled cross-section blueprint, and price gravel sub-base, rebar, and edge forms.\n\nSlab\nFooting\nColumn\nSteps\n3D\nSection\nSlab dimensions\nReset\nLength\nWidth\nThickness\nExtra concrete\n5%\n10%\n15%\nReady-mix rate\n€155 / m³\nOrder volume\n2.50 m³\nEst. cost\n€387.50\n\nRounded up to 0.5 m³ increments\n\nSave to project\nMix, bags & extras\n",
+    "usesEuro": true
+  },
+  "region_query_eu": {
+    "lang": "en",
+    "headerRegion": "US",
+    "h1": "Concrete Slab, Footing & Bag Calculator",
+    "title": "Concrete Calculator (yd³, m³ & 40/60/80 lb Bags) — Rookberry",
+    "text": "Rookberry\nConcrete calculator\nUS\nMetric\nMy projects\n1\nConcrete Slab, Footing & Bag Calculator\n\nSwitch instantly between ready-mix truck volume and premix concrete bags, view a scaled cross-section blueprint, and price gravel sub-base, rebar, and edge forms.\n\nSlab\nFooting\nColumn\nSteps\n3D\nSection\nSlab dimensions\nReset\nLength\nWidth\nThickness\nExtra concrete\n5%\n10%\n15%\nReady-mix rate\n$165 / yd³\nOrder v"
+  },
+  "ai": {
+    "status_preview_message": true,
+    "has_estimated": true,
+    "body_snippet": "Rookberry\nAI Project Takeoff Brief\nUS\nMetric\nMy projects\n1\nAI Project Takeoff Brief\n\nDescribe your remodel, garage EV run, or patio build in plain English. Get instant deterministic math across matched calculators, deep links pre-loaded with your dimensions, and a combined Project BOM.\n\nDescribe Your Construction Project\n\nType dimensions and trades in plain English (ft/in or meters). Every studio link opens pre-filled.\n\nExample Briefs\nRemodel 12' x 16' basement bedroom with 8ft ceiling: framing, drywall, R-13 insulation, paint, and LVP/tile flooring (2 doors, 1 window)\n50A 240V EV charger run 65 ft from main panel + 20' x 20' x 4\" concrete garage slab\n14' x 18' backyard cedar deck + 12' x 16' herringbone paver patio + 18k mini-split HVAC\nProject Scope Notes\nExtracted Dimensions (SI Core)\nL"
+  },
+  "custom_item_price_validation": {
+    "valid": false,
+    "message": "Please enter a valid value. The two nearest valid values are 12 and 13.",
+    "step": "1",
+    "still_empty_after_submit": true
+  },
+  "project_unicode": {
+    "app_shows_project": true,
+    "app_shows_item": true,
+    "app_shows_total": true,
+    "pdf_name": "rookberry-client-quote.pdf",
+    "pdf_bytes": 24428
+  },
+  "command_palette": {
+    "opens": true,
+    "focus_escaped_dialog": true,
+    "escaped_at": 29,
+    "example_escape_focus": {
+      "tag": "BODY",
+      "text": "Rookberry Project Bill of Materials & Quote US Metric My projects 1 Project Bill",
+      "inDialog": false
+    }
+  },
+  "bom_drawer_focus": {
+    "activeTag": "BUTTON",
+    "activeText": "Open Project BOM drawer",
+    "inDialog": false,
+    "focus_escaped": true,
+    "escaped_at": 1
+  },
+  "page_errors": [
+    "console:error:Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+}

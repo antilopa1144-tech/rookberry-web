@@ -31,6 +31,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -421,6 +422,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.postCount} posts · ${result.picketCount > 0 ? `${result.picketCount} pickets` : `${result.railCount} rails`}`}
+    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

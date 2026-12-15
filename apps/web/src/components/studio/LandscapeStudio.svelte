@@ -36,6 +36,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -122,7 +123,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "landscape",
       result.materials.map((item) => ({
@@ -135,8 +136,12 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length} items`;
+    if (persisted) {
+      regionStore.setBomCount(totalCount);
+      addedMessage = `Added ${result.materials.length} items`;
+    } else {
+      addedMessage = "Storage blocked";
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -171,10 +176,79 @@
       customPrices = {};
     }
   });
+  const avgDepthMm = $derived(
+    input.beds.length > 0
+      ? input.beds.reduce((sum, b) => sum + b.depthMm, 0) / input.beds.length
+      : 75,
+  );
+  const densityLbPerYd3 = $derived(Math.round(result.materialSpec.densityKgPerM3 * 1.68555));
+  const layerH = $derived(Math.max(22, Math.min(72, Math.round((avgDepthMm / 150) * 60))));
+  const layerY = $derived(114 - layerH);
 </script>
 
-<div class="studio-workbench">
-  <StudioLinks />
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Cross-Section Depth & Density Blueprint (T1.3) -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          Layer Cross-Section &amp; Density Profile
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          {result.materialSpec.label} · Assumed density:
+          {unitSystem === "metric"
+            ? `${result.materialSpec.densityKgPerM3} kg/m³`
+            : `${densityLbPerYd3.toLocaleString("en-US")} lb/yd³ (${result.materialSpec.densityKgPerM3} kg/m³)`}
+        </p>
+      </div>
+      <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
+        {formatWeight(result.activeScenario.weightKg, market)} total
+      </span>
+    </div>
+
+    <svg
+      viewBox="0 0 560 185"
+      class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/85"
+      role="img"
+      aria-label="Cross section of material spread depth over compacted soil base"
+    >
+      <!-- Subgrade / native soil -->
+      <rect x="24" y="114" width="410" height="44" rx="3" class="fill-[var(--control)] stroke-[var(--border-strong)]" stroke-width="1" />
+      <text x="229" y="140" text-anchor="middle" class="fill-[var(--text-secondary)] text-[11px] font-medium">
+        Compacted Subgrade / Landscape Fabric Base
+      </text>
+
+      <!-- Material fill layer scaled visually by average depth -->
+      <rect
+        x="24"
+        y={layerY}
+        width="410"
+        height={layerH}
+        rx="3"
+        class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+        stroke-width="1.8"
+      />
+      <text x="229" y={layerY + layerH / 2 + 4} text-anchor="middle" class="fill-[var(--text-primary)] font-mono-num text-[12px] font-semibold">
+        {result.materialSpec.label} — {formatArea(result.totalAreaM2, unitSystem)} ({input.beds.length} {input.beds.length === 1 ? "zone" : "zones"})
+      </text>
+
+      <!-- Depth dimension callout -->
+      <line x1="454" y1={layerY} x2="454" y2="114" stroke="var(--accent-brass)" stroke-width="1.6" />
+      <line x1="448" y1={layerY} x2="460" y2={layerY} stroke="var(--accent-brass)" stroke-width="1.6" />
+      <line x1="448" y1="114" x2="460" y2="114" stroke="var(--accent-brass)" stroke-width="1.6" />
+      <text x="466" y={layerY + layerH / 2 + 4} class="fill-[var(--accent-brass)] font-mono-num text-[12px] font-bold">
+        {formatMm(avgDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+      </text>
+      <text x="466" y={layerY + layerH / 2 + 18} class="fill-[var(--text-secondary)] text-[10px]">
+        Avg depth
+      </text>
+
+      <text x="24" y="174" class="fill-[var(--text-secondary)] text-[10px]">
+        Weight varies with moisture content &amp; aggregate gradation. Verify truck payload before bulk pickup.
+      </text>
+    </svg>
+  </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Landscape inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Material &amp; Garden Zones</h2>
@@ -525,6 +599,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={result.activeScenario.orderDisplay}
+    sublabel={`${formatWeight(result.activeScenario.weightKg, market)} · Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

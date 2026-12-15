@@ -1,0 +1,93 @@
+{
+  "direct_query": [
+    {
+      "iteration": 1,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    },
+    {
+      "iteration": 2,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    },
+    {
+      "iteration": 3,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    },
+    {
+      "iteration": 4,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    },
+    {
+      "iteration": 5,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    },
+    {
+      "iteration": 6,
+      "headerRegion": "US",
+      "orderLine": [
+        "$165 / yd³",
+        "3.00 yd³",
+        "Rounded up to 0.5 yd³ increments"
+      ],
+      "lang": "en"
+    }
+  ],
+  "embed_query": [
+    {
+      "iteration": 1,
+      "text": [
+        "Ready-Mix (m³)",
+        "2.50 m³",
+        "Exact net: 2.10 m³ · Or 185 × 25 bags · Est. €960.50"
+      ],
+      "theme": ""
+    },
+    {
+      "iteration": 2,
+      "text": [
+        "Ready-Mix (m³)",
+        "2.50 m³",
+        "Exact net: 2.10 m³ · Or 185 × 25 bags · Est. €960.50"
+      ],
+      "theme": ""
+    },
+    {
+      "iteration": 3,
+      "text": [
+        "Ready-Mix (m³)",
+        "2.50 m³",
+        "Exact net: 2.10 m³ · Or 185 × 25 bags · Est. €960.50"
+      ],
+      "theme": ""
+    }
+  ]
+}

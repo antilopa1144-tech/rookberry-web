@@ -34,6 +34,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -508,6 +509,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.activeScenario.purchasePacks} ${result.activeScenario.purchasePacks === 1 ? result.spec.packUnitLabel : `${result.spec.packUnitLabel}s`}`}
+    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)} · ${result.spec.shortLabel}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

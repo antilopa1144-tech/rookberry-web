@@ -29,6 +29,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -416,6 +417,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={`${result.actualCount} fixtures`}
+    sublabel={`${result.achievedLux} lx · Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

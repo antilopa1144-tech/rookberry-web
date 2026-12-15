@@ -70,10 +70,45 @@ export interface StoredCutProgress {
   updatedAt: number;
 }
 
+export interface StoredCutRevision {
+  id: string;
+  revNumber: number;
+  label: string;
+  createdAt: number;
+  stockPresetId: string;
+  stockWidthMm: number;
+  stockHeightMm: number;
+  kerfMm: number;
+  edgeTrimMm: number;
+  minReusableOffcutMm: number;
+  allowRotation: boolean;
+  sheetUnitPrice: number;
+  edgeBandingRatePerM: number;
+  setupFee: number;
+  minimumOrder: number;
+  taxPercent: number;
+  parts: Array<{
+    id: string;
+    label: string;
+    widthMm: number;
+    heightMm: number;
+    quantity: number;
+    canRotate?: boolean;
+    edgeBanding?: "none" | "two_long" | "all_four";
+  }>;
+  snapshotSummary: {
+    sheetsCount: number;
+    edgeBandingMeters: number;
+    grandTotal: number;
+    minimumApplied: boolean;
+  };
+}
+
 class RookberryDatabase extends Dexie {
   projects!: Table<StoredProject, string>;
   bomItems!: Table<StoredBomItem, string>;
   cutProgress!: Table<StoredCutProgress, string>;
+  cutRevisions!: Table<StoredCutRevision, string>;
 
   constructor() {
     super("rookberry_v1");
@@ -81,6 +116,12 @@ class RookberryDatabase extends Dexie {
       projects: "id, name, marketStandard, createdAt, updatedAt",
       bomItems: "id, projectId, sourceTool, category, checked, createdAt",
       cutProgress: "id, updatedAt",
+    });
+    this.version(2).stores({
+      projects: "id, name, marketStandard, createdAt, updatedAt",
+      bomItems: "id, projectId, sourceTool, category, checked, createdAt",
+      cutProgress: "id, updatedAt",
+      cutRevisions: "id, revNumber, createdAt",
     });
   }
 }
@@ -196,5 +237,77 @@ export async function getActiveBomCount(): Promise<number> {
     return await db.bomItems.where("projectId").equals(project.id).count();
   } catch {
     return 0;
+  }
+}
+
+export interface RookberryBackupPayload {
+  format: "rookberry-backup";
+  version: 1;
+  exportedAt: string;
+  projects: StoredProject[];
+  bomItems: StoredBomItem[];
+  cutRevisions: StoredCutRevision[];
+}
+
+export async function exportWorkspaceBackupJson(): Promise<string | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const [projects, bomItems, cutRevisions] = await Promise.all([
+      db.projects.toArray(),
+      db.bomItems.toArray(),
+      db.cutRevisions.toArray(),
+    ]);
+    const payload: RookberryBackupPayload = {
+      format: "rookberry-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      projects,
+      bomItems,
+      cutRevisions,
+    };
+    return JSON.stringify(payload, null, 2);
+  } catch {
+    return null;
+  }
+}
+
+export async function importWorkspaceBackupJson(rawText: string): Promise<
+  | { ok: true; projectsRestored: number; itemsRestored: number; revisionsRestored: number }
+  | { ok: false; error: string }
+> {
+  const db = getDb();
+  if (!db) return { ok: false, error: "Browser storage is unavailable." };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return { ok: false, error: "File is not valid JSON." };
+  }
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    (parsed as RookberryBackupPayload).format !== "rookberry-backup" ||
+    (parsed as RookberryBackupPayload).version !== 1
+  ) {
+    return { ok: false, error: "Unrecognized backup format. Expected a .rookberry.json file." };
+  }
+  const data = parsed as RookberryBackupPayload;
+  const projects = Array.isArray(data.projects) ? data.projects : [];
+  const bomItems = Array.isArray(data.bomItems) ? data.bomItems : [];
+  const cutRevisions = Array.isArray(data.cutRevisions) ? data.cutRevisions : [];
+  try {
+    if (projects.length > 0) await db.projects.bulkPut(projects);
+    if (bomItems.length > 0) await db.bomItems.bulkPut(bomItems);
+    if (cutRevisions.length > 0) await db.cutRevisions.bulkPut(cutRevisions);
+    if (projects[0]?.id) setActiveProjectId(projects[0].id);
+    return {
+      ok: true,
+      projectsRestored: projects.length,
+      itemsRestored: bomItems.length,
+      revisionsRestored: cutRevisions.length,
+    };
+  } catch {
+    return { ok: false, error: "Could not save imported backup to browser storage." };
   }
 }

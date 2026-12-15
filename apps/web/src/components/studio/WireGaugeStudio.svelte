@@ -32,6 +32,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -541,6 +542,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={result.recommendedSize ? result.recommendedSize.label : "Exceeds table"}
+    sublabel={result.recommendedSize ? `${result.voltageDropPercent.toFixed(1)}% drop · Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}` : "Consult licensed electrician"}
+    onAdd={result.recommendedSize ? handleAddToProject : undefined}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

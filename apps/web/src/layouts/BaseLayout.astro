@@ -33,6 +33,7 @@ const {
 
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.url).toString();
 const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || "";
 ---
 
 <!doctype html>
@@ -86,6 +87,13 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
     ))}
 
     <ThemeInit />
+    {cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+      ></script>
+    )}
   </head>
   <body class="flex min-h-screen flex-col">
     <RegionalBar client:load />
@@ -115,6 +123,7 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
         <div class="flex flex-wrap items-center gap-4">
           <a href="/guides" class="hover:text-[var(--text-primary)]">Guides</a>
           <a href="/projects" class="hover:text-[var(--text-primary)]">Projects</a>
+          <a href="/workshop" class="hover:text-[var(--text-primary)]">Workshop</a>
           <a href="/widgets" class="hover:text-[var(--text-primary)]">Free widgets</a>
           <a href="/about" class="hover:text-[var(--text-primary)]">About</a>
           <a href="/privacy" class="hover:text-[var(--text-primary)]">Privacy</a>

@@ -33,6 +33,7 @@
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
+  import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -468,6 +469,13 @@
       </div>
     </div>
   </section>
+  <StickyEstimateBar
+    headline={result.exceedsTable ? "Custom Manual J needed" : result.activeScenario.equipmentLabel}
+    sublabel={result.exceedsTable ? "Exceeds residential table" : `Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    onAdd={result.exceedsTable ? undefined : handleAddToProject}
+    {addedMessage}
+    {embed}
+  />
 </div>
 
 <EmbedModal

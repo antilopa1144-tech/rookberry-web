@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computePartEdgeBandingMm,
+  computeWorkshopQuoteDiff,
   computeWorkshopSheetQuote,
   parseCutListTable,
 } from "../src/layouts/workshop-quote";
@@ -84,5 +85,34 @@ describe("workshop-quote (W2.4 & G01)", () => {
     expect(parsedEu.rows).toHaveLength(2);
     expect(parsedEu.rows[0]!.widthMm).toBe(580);
     expect(parsedEu.rows[1]!.quantity).toBe(2);
+  });
+
+  it("computes exact revision deltas between saved and edited workshop quotes (W2.3)", () => {
+    const rev1 = computeWorkshopSheetQuote({
+      sheetsCount: 1,
+      sheetUnitPrice: 60,
+      parts: [{ id: "p1", label: "Door", widthMm: 500, heightMm: 500, quantity: 2, edgeBanding: "all_four" }],
+      edgeBandingRatePerM: 2,
+      setupFee: 10,
+      minimumOrder: 80,
+    });
+    const rev2 = computeWorkshopSheetQuote({
+      sheetsCount: 2,
+      sheetUnitPrice: 60,
+      parts: [{ id: "p1", label: "Door", widthMm: 500, heightMm: 500, quantity: 4, edgeBanding: "all_four" }],
+      edgeBandingRatePerM: 2,
+      setupFee: 10,
+      minimumOrder: 80,
+    });
+
+    const diff = computeWorkshopQuoteDiff(rev1, rev2);
+    expect(diff.hasChanges).toBe(true);
+    expect(diff.sheetsDelta).toBe(1);
+    expect(diff.edgeBandingMetersDelta).toBe(4);
+    expect(diff.grandTotalDelta).toBe(66); // $80 -> $146
+    expect(diff.minimumAppliedChanged).toBe(true);
+
+    const same = computeWorkshopQuoteDiff(rev2, rev2);
+    expect(same.hasChanges).toBe(false);
   });
 });

@@ -1,0 +1,40 @@
+[
+  {
+    "url": "/",
+    "nodes": []
+  },
+  {
+    "url": "/guides",
+    "nodes": []
+  },
+  {
+    "url": "/calculators/paint-calculator",
+    "nodes": [
+      {
+        "target": [
+          ".pour-size.studio-size.gap-1:nth-child(1) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+        ],
+        "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">3.66 m</span>",
+        "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.11 (foreground color: #837a73, background color: #fffcf9, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+      },
+      {
+        "target": [
+          ".pour-size.studio-size.gap-1:nth-child(2) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+        ],
+        "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">3.05 m</span>",
+        "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.11 (foreground color: #837a73, background color: #fffcf9, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+      },
+      {
+        "target": [
+          ".pour-size.studio-size.gap-1:nth-child(3) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+        ],
+        "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">2.44 m</span>",
+        "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.11 (foreground color: #837a73, background color: #fffcf9, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+      }
+    ]
+  },
+  {
+    "url": "/calculators/concrete-calculator",
+    "nodes": []
+  }
+]

@@ -2,12 +2,14 @@
   import { onMount } from "svelte";
   import {
     Briefcase,
+    Download,
     FileDown,
     FileSpreadsheet,
     FolderPlus,
     Plus,
     ShoppingCart,
     Trash2,
+    Upload,
   } from "@lucide/svelte";
   import {
     computeProjectQuote,
@@ -18,8 +20,10 @@
   import { regionStore } from "../../lib/region.svelte";
   import {
     ensureActiveProject,
+    exportWorkspaceBackupJson,
     getDb,
     getStoredActiveProjectId,
+    importWorkspaceBackupJson,
     setActiveProjectId,
     type StoredBomItem,
     type StoredProject,
@@ -49,6 +53,8 @@
   let items = $state<StoredBomItem[]>([]);
   let newProjectName = $state("");
   let activeTab = $state<"bom" | "quote">("bom");
+  let backupStatus = $state<string | null>(null);
+  let backupFileInput = $state<HTMLInputElement | null>(null);
 
   let quoteSettings = $state<StoredQuoteSettings>(defaultQuoteSettings("us"));
   let lastQuoteProjectId = $state<string>("");
@@ -250,6 +256,40 @@
     });
   }
 
+  async function handleExportBackup() {
+    const json = await exportWorkspaceBackupJson();
+    if (!json) {
+      backupStatus = "Browser storage unavailable";
+      setTimeout(() => (backupStatus = null), 3000);
+      return;
+    }
+    const blob = new Blob([json], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rookberry-backup-${new Date().toISOString().slice(0, 10)}.rookberry.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    backupStatus = "Backup saved (.rookberry.json)";
+    setTimeout(() => (backupStatus = null), 2600);
+  }
+
+  async function handleImportBackup(event: Event) {
+    const inputEl = event.currentTarget as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = "";
+    if (!file) return;
+    const text = await file.text();
+    const res = await importWorkspaceBackupJson(text);
+    if (res.ok) {
+      await refreshAll();
+      backupStatus = `Restored ${res.projectsRestored} project(s), ${res.itemsRestored} item(s)`;
+    } else {
+      backupStatus = res.error;
+    }
+    setTimeout(() => (backupStatus = null), 3600);
+  }
+
   onMount(async () => {
     if (!regionStore.initialized) {
       regionStore.initFromEnvironment();
@@ -297,6 +337,32 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
+          onclick={handleExportBackup}
+          class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+          title="Download portable .rookberry.json backup"
+        >
+          <Download class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          Backup
+        </button>
+        <button
+          type="button"
+          onclick={() => backupFileInput?.click()}
+          class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
+          title="Restore projects from .rookberry.json"
+        >
+          <Upload class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          Restore
+        </button>
+        <input
+          bind:this={backupFileInput}
+          type="file"
+          accept=".json,.rookberry.json,application/json"
+          onchange={handleImportBackup}
+          class="hidden"
+          aria-label="Import Rookberry backup JSON"
+        />
+        <button
+          type="button"
           onclick={exportCsv}
           disabled={items.length === 0}
           class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
@@ -327,6 +393,12 @@
         {/if}
       </div>
     </div>
+
+    {#if backupStatus}
+      <p role="status" class="font-mono-num rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]">
+        {backupStatus}
+      </p>
+    {/if}
 
     <!-- Mode Switcher + Add Custom Line Item -->
     <div class="flex flex-col justify-between gap-3 border-t border-[var(--border-structural)] pt-3.5 lg:flex-row lg:items-center">

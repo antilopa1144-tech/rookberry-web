@@ -10,14 +10,17 @@
     FileDown,
     FileSpreadsheet,
     FolderPlus,
+    History,
     Plus,
     RotateCcw,
     RotateCw,
+    Save,
     Share2,
     Trash2,
   } from "@lucide/svelte";
   import {
     calculatePanelCutLayout,
+    computeWorkshopQuoteDiff,
     computeWorkshopSheetQuote,
     decodeShareState,
     encodeShareState,
@@ -33,7 +36,8 @@
     type PanelCutResult,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
-  import { addItemsToActiveProject, getDb } from "../../lib/db";
+  import { addItemsToActiveProject, getDb, type StoredCutRevision } from "../../lib/db";
+  import { trackFunnelEvent } from "../../lib/analytics";
   import { downloadPanelCutPdf, downloadWorkshopClientQuotePdf } from "../../lib/pdf-export";
   import { runPanelCutAsync } from "../../lib/cut-runner";
   import { getRetailerLinks } from "../../lib/retailers";
@@ -54,6 +58,11 @@
     minReusableOffcutMm: number;
     allowRotation: boolean;
     parts: SheetPartRow[];
+    sheetUnitPrice?: number;
+    edgeBandingRatePerM?: number;
+    setupFee?: number;
+    minimumOrder?: number;
+    taxPercent?: number;
   }
 
   let { embed = false }: { embed?: boolean } = $props();
@@ -79,6 +88,9 @@
   let workshopSetupFee = $state(15);
   let workshopMinOrder = $state(0);
   let workshopTaxPercent = $state(0);
+  let revisions = $state<StoredCutRevision[]>([]);
+  let activeRevisionId = $state<string | null>(null);
+  let revisionMessage = $state<string | null>(null);
   let embedModalOpen = $state(false);
   let shareCopied = $state(false);
   let addedMessage = $state<string | null>(null);
@@ -166,6 +178,84 @@
       taxPercent: workshopTaxPercent,
     }),
   );
+
+  const activeRevision = $derived(
+    revisions.find((r) => r.id === activeRevisionId) ?? revisions[0] ?? null,
+  );
+
+  const revisionDiff = $derived(
+    activeRevision
+      ? computeWorkshopQuoteDiff(activeRevision.snapshotSummary, workshopQuote)
+      : null,
+  );
+
+  function fmtSigned(val: number, decimals = 0, prefix = ""): string {
+    const sign = val > 0 ? "+" : val < 0 ? "-" : "";
+    return `${sign}${prefix}${Math.abs(val).toFixed(decimals)}`;
+  }
+
+  async function saveRevision() {
+    const db = getDb();
+    const nextNum = (revisions[0]?.revNumber ?? 0) + 1;
+    const rev: StoredCutRevision = {
+      id: `rev-${Date.now()}-${nextNum}`,
+      revNumber: nextNum,
+      label: `Rev #${nextNum}`,
+      createdAt: Date.now(),
+      stockPresetId,
+      stockWidthMm,
+      stockHeightMm,
+      kerfMm,
+      edgeTrimMm,
+      minReusableOffcutMm,
+      allowRotation,
+      sheetUnitPrice: effectiveUnitPrice,
+      edgeBandingRatePerM,
+      setupFee: workshopSetupFee,
+      minimumOrder: workshopMinOrder,
+      taxPercent: workshopTaxPercent,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        canRotate: p.canRotate,
+        edgeBanding: p.edgeBanding ?? "none",
+      })),
+      snapshotSummary: {
+        sheetsCount: workshopQuote.sheetsCount,
+        edgeBandingMeters: workshopQuote.edgeBandingMeters,
+        grandTotal: workshopQuote.grandTotal,
+        minimumApplied: workshopQuote.minimumApplied,
+      },
+    };
+    if (db) {
+      await db.cutRevisions.put(rev);
+    }
+    revisions = [rev, ...revisions].slice(0, 12);
+    activeRevisionId = rev.id;
+    revisionMessage = `Saved ${rev.label}`;
+    trackFunnelEvent("revision_saved", { tool: "sheet-cut", market });
+    setTimeout(() => (revisionMessage = null), 2200);
+  }
+
+  function loadRevision(rev: StoredCutRevision) {
+    stockPresetId = rev.stockPresetId;
+    stockWidthMm = rev.stockWidthMm;
+    stockHeightMm = rev.stockHeightMm;
+    kerfMm = rev.kerfMm;
+    edgeTrimMm = rev.edgeTrimMm;
+    minReusableOffcutMm = rev.minReusableOffcutMm;
+    allowRotation = rev.allowRotation;
+    customUnitPrice = rev.sheetUnitPrice;
+    edgeBandingRatePerM = rev.edgeBandingRatePerM;
+    workshopSetupFee = rev.setupFee;
+    workshopMinOrder = rev.minimumOrder;
+    workshopTaxPercent = rev.taxPercent;
+    parts = rev.parts.map((p) => ({ ...p }));
+    activeRevisionId = rev.id;
+  }
 
   const retailers = $derived(
     getRetailerLinks(
@@ -272,6 +362,11 @@
       minReusableOffcutMm,
       allowRotation,
       parts,
+      sheetUnitPrice: effectiveUnitPrice,
+      edgeBandingRatePerM,
+      setupFee: workshopSetupFee,
+      minimumOrder: workshopMinOrder,
+      taxPercent: workshopTaxPercent,
     };
     const token = encodeShareState(payload);
     const url = new URL(window.location.href);
@@ -283,6 +378,7 @@
   }
 
   async function handleExportPdf() {
+    trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "shop-pdf" });
     await downloadPanelCutPdf({
       result,
       stockLabel: activeStockPreset.label,
@@ -294,6 +390,7 @@
   }
 
   async function handleExportClientQuotePdf() {
+    trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "client-quote-pdf" });
     await downloadWorkshopClientQuotePdf({
       stockLabel: activeStockPreset.label,
       unitSystem,
@@ -364,8 +461,14 @@
         edgeTrimMm = decoded.edgeTrimMm;
         minReusableOffcutMm = decoded.minReusableOffcutMm;
         allowRotation = decoded.allowRotation;
-        parts = decoded.parts;
+        parts = decoded.parts.map((p) => ({ ...p, edgeBanding: p.edgeBanding ?? "none" }));
+        if (typeof decoded.sheetUnitPrice === "number") customUnitPrice = decoded.sheetUnitPrice;
+        if (typeof decoded.edgeBandingRatePerM === "number") edgeBandingRatePerM = decoded.edgeBandingRatePerM;
+        if (typeof decoded.setupFee === "number") workshopSetupFee = decoded.setupFee;
+        if (typeof decoded.minimumOrder === "number") workshopMinOrder = decoded.minimumOrder;
+        if (typeof decoded.taxPercent === "number") workshopTaxPercent = decoded.taxPercent;
         lastMarketSynced = decoded.market;
+        trackFunnelEvent("sample_loaded", { tool: "sheet-cut", market: decoded.market });
       }
     }
 
@@ -374,11 +477,20 @@
       loadStarter(PANEL_CUT_STARTERS[regionStore.marketStandard][0]!.id);
     }
 
+    trackFunnelEvent("tool_open", { tool: "sheet-cut", market: regionStore.marketStandard });
+
     const db = getDb();
     if (db) {
       const saved = await db.cutProgress.get("sheet-cut-active");
       if (saved?.checkedIds) {
         checkedPieceIds = new Set(saved.checkedIds);
+      }
+      try {
+        const storedRevs = await db.cutRevisions.orderBy("createdAt").reverse().limit(12).toArray();
+        revisions = storedRevs;
+        if (storedRevs[0]) activeRevisionId = storedRevs[0].id;
+      } catch {
+        // Ignore if table not yet available
       }
     }
   });
@@ -896,6 +1008,52 @@
           {/if}
           {#if workshopQuote.taxAmount > 0}
             <span>Tax: {currencySymbol}{workshopQuote.taxAmount.toFixed(2)}</span>
+          {/if}
+        </div>
+
+        <!-- Revisions & Live "Was -> Now" Diff Bar (W2.3) -->
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-structural)] pt-2.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onclick={saveRevision}
+              class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+            >
+              {#if revisionMessage}
+                <Check class="h-3 w-3 text-[var(--status-reusable)]" />
+                {revisionMessage}
+              {:else}
+                <Save class="h-3 w-3 text-[var(--accent-brass)]" />
+                Save Revision (#{(revisions[0]?.revNumber ?? 0) + 1})
+              {/if}
+            </button>
+
+            {#each revisions.slice(0, 4) as rev (rev.id)}
+              <button
+                type="button"
+                onclick={() => loadRevision(rev)}
+                class="font-mono-num inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] {activeRevisionId === rev.id
+                  ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] font-semibold text-[var(--accent-brass)]'
+                  : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}"
+                title={`Restore ${rev.label} (${currencySymbol}${rev.snapshotSummary.grandTotal.toFixed(2)})`}
+              >
+                <History class="h-2.5 w-2.5" />
+                {rev.label} · {currencySymbol}{rev.snapshotSummary.grandTotal.toFixed(0)}
+              </button>
+            {/each}
+          </div>
+
+          {#if activeRevision && revisionDiff?.hasChanges}
+            <div class="font-mono-num flex flex-wrap items-center gap-2 rounded-lg border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)]">
+              <span class="text-[var(--text-secondary)]">vs {activeRevision.label}:</span>
+              {#if revisionDiff.sheetsDelta !== 0}
+                <span>{fmtSigned(revisionDiff.sheetsDelta)} {Math.abs(revisionDiff.sheetsDelta) === 1 ? "sheet" : "sheets"}</span>
+              {/if}
+              {#if Math.abs(revisionDiff.edgeBandingMetersDelta) >= 0.01}
+                <span>{fmtSigned(revisionDiff.edgeBandingMetersDelta, 1)} m edge</span>
+              {/if}
+              <span class="text-[var(--accent-brass)]">{fmtSigned(revisionDiff.grandTotalDelta, 2, currencySymbol)}</span>
+            </div>
           {/if}
         </div>
       </div>

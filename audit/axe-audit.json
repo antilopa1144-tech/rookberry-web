@@ -1,0 +1,935 @@
+{
+  "pages": 53,
+  "pages_with_violations": 16,
+  "rules": [
+    {
+      "id": "heading-order",
+      "impact": "moderate",
+      "help": "Heading levels should only increase by one",
+      "pages_affected": 12,
+      "node_count": 12,
+      "sample_pages": [
+        "/calculators/baseboard-trim-calculator",
+        "/calculators/deck-calculator",
+        "/calculators/drywall-calculator",
+        "/calculators/fence-calculator",
+        "/calculators/paint-calculator",
+        "/calculators/roofing-calculator",
+        "/calculators/siding-calculator",
+        "/calculators/stair-stringer-calculator",
+        "/calculators/tile-calculator",
+        "/calculators/wall-framing-calculator"
+      ]
+    },
+    {
+      "id": "nested-interactive",
+      "impact": "serious",
+      "help": "Interactive controls must not be nested",
+      "pages_affected": 2,
+      "node_count": 18,
+      "sample_pages": [
+        "/tools/cut-list-optimizer",
+        "/tools/sheet-cut-optimizer"
+      ]
+    },
+    {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "pages_affected": 2,
+      "node_count": 2,
+      "sample_pages": [
+        "/embed/concrete-calculator",
+        "/embed/paint-calculator"
+      ]
+    },
+    {
+      "id": "label",
+      "impact": "critical",
+      "help": "Form elements must have labels",
+      "pages_affected": 1,
+      "node_count": 1,
+      "sample_pages": [
+        "/calculators/roofing-calculator"
+      ]
+    },
+    {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "pages_affected": 1,
+      "node_count": 1,
+      "sample_pages": [
+        "/calculators/baseboard-trim-calculator"
+      ]
+    }
+  ],
+  "light_theme": [
+    {
+      "url": "/",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".group.p-5.duration-200:nth-child(1) > div > .text-\\[11px\\].font-mono-num"
+              ],
+              "html": "<span class=\"font-mono-num text-[11px] font-semibold text-[var(--text-secondary)]\">Interior Trim · 4 min</span>"
+            },
+            {
+              "target": [
+                ".group.p-5.duration-200:nth-child(1) > div > .mt-1\\.5.text-base.group-hover\\:text-\\[var\\(--accent-blueprint\\)\\]"
+              ],
+              "html": "<h3 class=\"mt-1.5 text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-blueprint)]\">Baseboard, Skirting &amp; Crown Molding Cut-List Guide</h3>"
+            },
+            {
+              "target": [
+                ".group.p-5.duration-200:nth-child(1) > div > .mt-1.leading-relaxed.text-xs"
+              ],
+              "html": "<p class=\"mt-1 text-xs leading-relaxed text-[var(--text-secondary)]\">Measuring rectangular and L-shaped rooms for baseboard and crown molding, subtracting doorways properly, counting inside vs. outside miters, and minimizing scarf joints.</p>"
+            }
+          ],
+          "node_count": 24
+        }
+      ]
+    },
+    {
+      "url": "/calculators/concrete-calculator",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".border-\\[var\\(--accent-brass\\)\\]"
+              ],
+              "html": "<button type=\"button\" class=\"rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] font-semibold\">Ready-Mix (yd³)</button>"
+            },
+            {
+              "target": [
+                ".grid-cols-2 > .rounded-lg.bg-\\[var\\(--bg-surface\\)\\].transition-colors"
+              ],
+              "html": "<button type=\"button\" class=\"rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]\">Premix Bags</button>"
+            },
+            {
+              "target": [
+                ".hover\\:bg-\\[var\\(--bg-surface\\)\\]\\/50.py-1\\.5.text-left:nth-child(1) > .text-\\[11px\\].font-medium.text-\\[var\\(--text-secondary\\)\\]"
+              ],
+              "html": "<div class=\"text-[11px] font-medium text-[var(--text-secondary)]\">Tight (+5%)</div>"
+            }
+          ],
+          "node_count": 5
+        }
+      ]
+    },
+    {
+      "url": "/calculators/paint-calculator",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".pour-size.studio-size.gap-1:nth-child(1) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+              ],
+              "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">3.66 m</span>"
+            },
+            {
+              "target": [
+                ".pour-size.studio-size.gap-1:nth-child(2) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+              ],
+              "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">3.05 m</span>"
+            },
+            {
+              "target": [
+                ".pour-size.studio-size.gap-1:nth-child(3) > .items-baseline.justify-between.gap-2 > .opacity-80.text-\\[11px\\].text-\\[var\\(--text-secondary\\)\\]"
+              ],
+              "html": "<span class=\"font-mono-num text-[11px] text-[var(--text-secondary)] opacity-80\">2.44 m</span>"
+            }
+          ],
+          "node_count": 3
+        }
+      ]
+    },
+    {
+      "url": "/guides",
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".surface-card.group.p-5:nth-child(1) > div > .text-\\[11px\\].gap-2.items-center > .font-mono-num.text-\\[var\\(--text-secondary\\)\\]"
+              ],
+              "html": "<span class=\"font-mono-num text-[var(--text-secondary)]\">4 min read</span>"
+            },
+            {
+              "target": [
+                ".surface-card.group.p-5:nth-child(1) > div > .mt-1\\.5.leading-relaxed"
+              ],
+              "html": "<p class=\"mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]\">Measuring rectangular and L-shaped rooms for baseboard and crown molding, subtracting doorways properly, counting inside vs. outside miters, and minimizing scarf joints.</p>"
+            },
+            {
+              "target": [
+                ".surface-card.group.p-5:nth-child(1) > .mt-4.text-\\[var\\(--accent-blueprint\\)\\].text-xs"
+              ],
+              "html": "<span class=\"mt-4 text-xs font-semibold text-[var(--accent-blueprint)]\">Read guide</span>"
+            }
+          ],
+          "node_count": 54
+        }
+      ]
+    },
+    {
+      "url": "/de",
+      "violations": []
+    }
+  ],
+  "page_errors": [],
+  "results": [
+    {
+      "url": "/",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 14
+        }
+      ]
+    },
+    {
+      "url": "/tools/ai-takeoff",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/planners/room-3d",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/tools/cut-list-optimizer",
+      "violations": [
+        {
+          "id": "nested-interactive",
+          "impact": "serious",
+          "help": "Interactive controls must not be nested",
+          "description": "Ensure interactive controls are not nested as they are not always announced by screen readers or can cause focus problems for assistive technologies",
+          "nodes": [
+            {
+              "target": [
+                ".p-3.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(1) > .h-14.overflow-visible[viewBox=\"0 0 1000 54\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1000 54\" class=\"h-14 w-full overflow-visible\" role=\"img\" aria-label=\"Cutting diagram for stock board 1\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            },
+            {
+              "target": [
+                ".p-3.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(2) > .h-14.overflow-visible[viewBox=\"0 0 1000 54\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1000 54\" class=\"h-14 w-full overflow-visible\" role=\"img\" aria-label=\"Cutting diagram for stock board 2\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            },
+            {
+              "target": [
+                ".p-3.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(3) > .h-14.overflow-visible[viewBox=\"0 0 1000 54\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1000 54\" class=\"h-14 w-full overflow-visible\" role=\"img\" aria-label=\"Cutting diagram for stock board 3\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            },
+            {
+              "target": [
+                ".p-3.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(4) > .h-14.overflow-visible[viewBox=\"0 0 1000 54\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1000 54\" class=\"h-14 w-full overflow-visible\" role=\"img\" aria-label=\"Cutting diagram for stock board 4\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            }
+          ],
+          "node_count": 16
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 78
+        }
+      ]
+    },
+    {
+      "url": "/calculators/board-foot-calculator",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/tools/sheet-cut-optimizer",
+      "violations": [
+        {
+          "id": "nested-interactive",
+          "impact": "serious",
+          "help": "Interactive controls must not be nested",
+          "description": "Ensure interactive controls are not nested as they are not always announced by screen readers or can cause focus problems for assistive technologies",
+          "nodes": [
+            {
+              "target": [
+                ".p-3\\.5.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(1) > .max-w-md.mx-auto > .max-h-\\[420px\\].border-\\[var\\(--border-strong\\)\\][viewBox=\"0 0 1219.2 2438.4\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1219.2 2438.4\" class=\"max-h-[420px] w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]/40\" role=\"img\" aria-label=\"2D cutting diagram for stock sheet 1\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            },
+            {
+              "target": [
+                ".p-3\\.5.rounded-lg.bg-\\[var\\(--bg-surface\\)\\]:nth-child(2) > .max-w-md.mx-auto > .max-h-\\[420px\\].border-\\[var\\(--border-strong\\)\\][viewBox=\"0 0 1219.2 2438.4\"]"
+              ],
+              "html": "<svg viewBox=\"0 0 1219.2 2438.4\" class=\"max-h-[420px] w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]/40\" role=\"img\" aria-label=\"2D cutting diagram for stock sheet 2\">",
+              "failureSummary": "Fix any of the following:\n  Element has focusable descendants"
+            }
+          ],
+          "node_count": 2
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 27
+        }
+      ]
+    },
+    {
+      "url": "/calculators/drywall-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".justify-between.flex-wrap.gap-2 > div:nth-child(1) > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Sheet Elevation &amp; Cut Map</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 6
+        }
+      ]
+    },
+    {
+      "url": "/calculators/wall-framing-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".justify-between.text-xs.items-center > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Stud &amp; Header Framing Elevation</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/concrete-calculator",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/deck-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".justify-between.flex-wrap.gap-2 > div:nth-child(1) > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Decking &amp; Framing Blueprint</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/tile-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".flex-wrap.justify-between.gap-2 > div:nth-child(1) > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">Tile Cut &amp; Pattern Blueprint</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/stair-stringer-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "#plan > .flex-wrap.justify-between.gap-2 > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Notched Stringer Layout</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/roofing-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "#plan > .justify-between.flex.items-center > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Roof Pitch Profile</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "description": "Ensure every form element has a label",
+          "nodes": [
+            {
+              "target": [
+                ".mt-2"
+              ],
+              "html": "<input type=\"range\" min=\"2\" max=\"14\" step=\"0.5\" class=\"mt-2 w-full accent-[var(--accent-blueprint)]\">",
+              "failureSummary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/calculators/mulch-gravel-calculator",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/calculators/paint-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".justify-between.flex-wrap.gap-2 > div:nth-child(1) > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">Unfolded Room Elevation &amp; Paint Zones</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 11
+        }
+      ]
+    },
+    {
+      "url": "/calculators/fence-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "#plan > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Typical Bay Elevation (Post + Footing + Rails)</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/tools/lighting-layout-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                ".flex-wrap.justify-between.gap-2 > h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Reflected Ceiling Plan (RCP)</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 14
+        }
+      ]
+    },
+    {
+      "url": "/calculators/wire-gauge-calculator",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 35
+        }
+      ]
+    },
+    {
+      "url": "/calculators/insulation-calculator",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 6
+        }
+      ]
+    },
+    {
+      "url": "/calculators/paver-patio-calculator",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 6
+        }
+      ]
+    },
+    {
+      "url": "/calculators/hvac-btu-calculator",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 2
+        }
+      ]
+    },
+    {
+      "url": "/calculators/siding-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">2D Facade &amp; Gable Elevation Diagram</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/calculators/baseboard-trim-calculator",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "h3"
+              ],
+              "html": "<h3 class=\"text-sm font-semibold text-[var(--text-primary)]\">Room Miter Plan &amp; Optimized Cut Sticks</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "description": "Ensure elements that have scrollable content are accessible by keyboard",
+          "nodes": [
+            {
+              "target": [
+                ".max-h-36"
+              ],
+              "html": "<div class=\"max-h-36 space-y-1.5 overflow-y-auto pr-1\">",
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 5
+        }
+      ]
+    },
+    {
+      "url": "/widgets",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 3
+        }
+      ]
+    },
+    {
+      "url": "/guides/baseboard-miter-cuts-and-trim-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/concrete-bags-vs-ready-mix-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/deck-joist-spacing-and-board-gap-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/drywall-horizontal-vs-vertical-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/fence-post-depth-and-concrete-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/hvac-btu-mini-split-sizing-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/insulation-r-value-vs-u-value-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/mulch-gravel-depth-and-tonnage-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/nec-awg-vs-iec-wire-gauge-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/paint-coverage-coats-and-primer-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/paver-patio-base-depth-and-sand-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/plywood-sheet-cut-list-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/recessed-lighting-spacing-and-lumens-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/roof-pitch-multiplier-and-squares-guide",
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 1
+        }
+      ]
+    },
+    {
+      "url": "/guides/siding-squares-starter-and-trim-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/stair-stringer-irc-code-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/tile-layout-patterns-and-waste-guide",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/guides/us-vs-metric-lumber-and-sheet-sizes",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/de",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/es",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/pl",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/projects",
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "nodes": [
+            {
+              "target": [
+                "h3"
+              ],
+              "html": "<h3 class=\"text-base font-semibold text-[var(--text-primary)]\">Your project BOM is empty</h3>",
+              "failureSummary": "Fix any of the following:\n  Heading order invalid"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": []
+    },
+    {
+      "url": "/about",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/privacy",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/terms",
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "url": "/embed/concrete-calculator",
+      "violations": [
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "html": "<html lang=\"en\" data-embed=\"\" class=\"dark\">",
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 3
+        }
+      ]
+    },
+    {
+      "url": "/embed/paint-calculator",
+      "violations": [
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "html": "<html lang=\"en\" data-embed=\"\" class=\"dark\">",
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading"
+            }
+          ],
+          "node_count": 1
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "node_count": 11
+        }
+      ]
+    },
+    {
+      "url": "/does-not-exist",
+      "violations": [],
+      "incomplete": []
+    }
+  ]
+}
