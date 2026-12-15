@@ -26,6 +26,8 @@
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
+  let { embed = false }: { embed?: boolean } = $props();
+
   let input = $state<CabinetBoxInput>(createDefaultCabinetBoxInput("us", "imperial_frac"));
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let csvCopied = $state(false);
@@ -704,8 +706,9 @@
 
   <StickyEstimateBar
     headline={`${result.carcassNesting.totalSheets} ${result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"} · ${result.totalCarcassPieces} parts`}
-    subline={`Est. ${currencySymbol}${result.estimatedCarcassSheetCost} · Edge ${formatLinear(result.totalEdgeBandingMeters, unitSystem)}`}
-    onAddToBom={handleAddToProject}
-    addedLabel={addedMessage}
+    sublabel={`Est. ${currencySymbol}${result.estimatedCarcassSheetCost} · Edge ${formatLinear(result.totalEdgeBandingMeters, unitSystem)}`}
+    onAdd={handleAddToProject}
+    {addedMessage}
+    {embed}
   />
 </div>

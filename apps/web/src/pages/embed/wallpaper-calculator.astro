@@ -1,0 +1,8 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import WallpaperStudio from "../../components/studio/WallpaperStudio.svelte";
+---
+
+<EmbedLayout title="Wallpaper & Pattern Repeat Calculator" sourcePath="/calculators/wallpaper-calculator">
+  <WallpaperStudio embed={true} client:load />
+</EmbedLayout>

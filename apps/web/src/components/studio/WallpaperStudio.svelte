@@ -27,6 +27,8 @@
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
+  let { embed = false }: { embed?: boolean } = $props();
+
   let input = $state<WallpaperInput>(createDefaultWallpaperInput("us", "imperial_frac"));
   let roomLabel = $state("Dining Room");
   let lastMarketSynced = $state<MarketStandard | null>(null);
@@ -521,13 +523,15 @@
     </div>
   </div>
 
-  <StudioLinks currentId="wallpaper" />
+  {#if !embed}
+    <StudioLinks currentId="wallpaper" />
+  {/if}
 </div>
 
 <StickyEstimateBar
-  label="Wallpaper Order"
-  value={`${result.rollsToOrder} rolls`}
+  headline={`${result.rollsToOrder} rolls`}
   sublabel={`${result.netDrops} drops · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
-  actionLabel={addedMessage ?? "Add to BOM"}
-  onAction={handleAddToBom}
+  onAdd={handleAddToBom}
+  {addedMessage}
+  {embed}
 />

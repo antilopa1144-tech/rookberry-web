@@ -1,0 +1,31 @@
+---
+title: "Cabinet & Bookshelf Carcass Cut-List Guide: Butt vs. Dado Joinery & Grain Lock"
+description: "Exact plywood panel formulas for frameless base cabinets, wall cabinets, and bookshelves — including dado depth additions, rabbet back panels, overlay door gaps, and 2D nesting + DXF export."
+publishedDate: "2026-12-15"
+readingMinutes: 5
+category: "Woodworking & Cabinets"
+relatedToolHref: "/tools/cabinet-box-generator"
+relatedToolLabel: "Open Cabinet & Bookshelf Box Generator"
+---
+
+## The Three Carcass Joinery Styles (and How They Change Cut Lengths)
+
+Before cutting a single sheet of `3/4"` (`18 mm`) birch plywood or melamine, lock in how the top and bottom deck panels meet the vertical side panels — a `1/4"` (`6 mm`) dado error multiplies across every shelf and door in the cabinet.
+
+| Joinery Style | Side Panel Height | Top & Bottom Deck Width | Fixed Shelf Width | Best Tooling |
+| --- | --- | --- | --- | --- |
+| **Butt / Pocket / Dowel** | `H` (full height) | `W − 2 × T` | `W − 2 × T` | Track saw, pocket-hole jig, Domino/dowels |
+| **Dado Housing** (`6 mm` / `1/4"` deep) | `H` (full height) | `W − 2 × T + 2 × D_dado` | `W − 2 × T + 2 × D_dado` | Table saw dado stack or CNC router |
+| **Top-Over (Countertop Deck)** | `H − T` | `W` (full outer width) | `W − 2 × T` | Heavy bookshelves, credenzas, workbenches |
+
+*Where `W` = outer width, `H` = outer height, `T` = carcass sheet thickness (`18 mm` or `3/4"`), and `D_dado` = dado groove depth (`6 mm` or `1/4"`).*
+
+## Standard Cabinet Box Clearances That Prevent Binding
+
+1. **Adjustable shelves:** Cut shelf width `3 mm` (`1/8"`) narrower than the interior bay width (`innerWidth − 3 mm`) so shelves drop cleanly onto `5 mm` shelf pins without scraping finished side walls. Cut shelf depth `20–25 mm` (`3/4–1"`) shallower than the carcass to clear cabinet hinges and door bumpers.
+2. **Rabbeted `1/4"` (`6 mm`) back panel:** Route a `10 mm × 6 mm` (`3/8" × 1/4"`) rabbet along the rear inside edge of the sides, top, and bottom. Size the back panel to `innerWidth + 2 × rabbet − 2 mm` (`1/16"` assembly play) so the back squares the entire box without forcing joints open.
+3. **Frameless European overlay doors:** For a pair of doors on a frameless carcass, use `3 mm` (`1/8"`) total reveal per door: `doorWidth = (W / doorCount) − 3 mm` and `doorHeight = (H − toeKick) − 3 mm`. Always **grain-lock** door slabs vertically and apply edge banding to all four edges.
+
+## Fast Shop Workflow: Box Generator → 2D Nesting → CNC DXF & Part Labels
+
+Instead of manually typing 18 carcass parts into a spreadsheet, enter the outer `W × H × D`, joinery style, shelf count, and toe-kick in the [Cabinet & Bookshelf Box Generator](/tools/cabinet-box-generator), then click **Open Full 2D Cut Map, DXF & Labels** to automatically nest every panel on US `4×8` / `5×5` or UK/EU `2440×1220` / `2800×2070` sheets — complete with **AutoCAD R12 CNC DXF export** and **3×8 printable shop part stickers** with edge-banding diagrams.

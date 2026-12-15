@@ -1,0 +1,8 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import FlooringStudio from "../../components/studio/FlooringStudio.svelte";
+---
+
+<EmbedLayout title="LVP, Laminate & Hardwood Flooring Calculator" sourcePath="/calculators/flooring-calculator">
+  <FlooringStudio embed={true} client:load />
+</EmbedLayout>

@@ -1,0 +1,8 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import CabinetBoxStudio from "../../components/studio/CabinetBoxStudio.svelte";
+---
+
+<EmbedLayout title="Cabinet & Bookshelf Cut-List Generator" sourcePath="/tools/cabinet-box-generator">
+  <CabinetBoxStudio embed={true} client:load />
+</EmbedLayout>

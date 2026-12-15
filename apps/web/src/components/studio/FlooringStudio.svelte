@@ -29,6 +29,8 @@
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
+  let { embed = false }: { embed?: boolean } = $props();
+
   let input = $state<FlooringInput>(createDefaultFlooringInput("us", "imperial_frac"));
   let roomLabel = $state("Living Room");
   let lastMarketSynced = $state<MarketStandard | null>(null);
@@ -585,13 +587,15 @@
     </div>
   </div>
 
-  <StudioLinks currentId="flooring" />
+  {#if !embed}
+    <StudioLinks currentId="flooring" />
+  {/if}
 </div>
 
 <StickyEstimateBar
-  label="Flooring Order"
-  value={`${result.boxesToOrder} ${result.activeScenario.unitLabel}`}
+  headline={`${result.boxesToOrder} ${result.activeScenario.unitLabel}`}
   sublabel={`${formatArea(result.netAreaM2, unitSystem)} · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
-  actionLabel={addedMessage ?? "Add to BOM"}
-  onAction={handleAddToBom}
+  onAdd={handleAddToBom}
+  {addedMessage}
+  {embed}
 />
