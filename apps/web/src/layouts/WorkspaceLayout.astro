@@ -42,6 +42,7 @@ const heading = canonicalPath === "/planners/room-3d" ? "3D room planner" : orig
 const concrete = canonicalPath === "/calculators/concrete-calculator";
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.url).toString();
 const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || "";
 ---
 
 <!doctype html>
@@ -83,22 +84,23 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={new URL("/og-card.png", SITE_CONFIG.url).toString()} />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-
     {jsonLdList.map((schema) => (
       <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
 
     <ThemeInit />
+    {cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+      ></script>
+    )}
   </head>
   <body class="flex min-h-screen flex-col">
+    <a href="#main-content" class="skip-link">Skip to calculator</a>
     <RegionalBar heading={concrete ? "Concrete calculator" : heading} client:load />
-    <main class="flex min-w-0 flex-1">
+    <main id="main-content" class="flex min-w-0 flex-1">
       <StudioSidebar currentPath={canonicalPath} client:load transition:persist="studio-sidebar" />
 
       <div class="flex min-w-0 flex-1 flex-col">

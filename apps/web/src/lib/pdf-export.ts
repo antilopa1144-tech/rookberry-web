@@ -653,22 +653,47 @@ export async function downloadClientQuotePdf(options: {
   const todayStr = new Date().toISOString().slice(0, 10);
   const fmtMoney = (v: number) => pdfText(`${currencySymbol}${v.toFixed(2)}`, unicode);
 
-  // Field Job Ticket header card
-  const cardH = 78;
+  // Field Job Ticket header card (with optional contractor company logo)
+  const cardH = 82;
   const cardBottom = y - cardH;
   page.drawRectangle({ x: margin, y: cardBottom, width: contentW, height: cardH, color: paper });
   page.drawRectangle({ x: margin, y: cardBottom, width: 3.5, height: cardH, color: sienna });
 
+  let headerTextX = margin + 14;
+  if (settings.companyLogoDataUrl) {
+    try {
+      const match = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(settings.companyLogoDataUrl.trim());
+      if (match) {
+        const mime = match[1]!.toLowerCase();
+        const binStr = atob(match[2]!);
+        const logoBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) logoBytes[i] = binStr.charCodeAt(i);
+        const logoImg =
+          mime === "png" ? await doc.embedPng(logoBytes) : await doc.embedJpg(logoBytes);
+        const maxBox = 40;
+        const scale = Math.min(maxBox / logoImg.width, maxBox / logoImg.height);
+        const drawW = logoImg.width * scale;
+        const drawH = logoImg.height * scale;
+        const logoX = margin + 14;
+        const logoY = cardBottom + 32 + (maxBox - drawH) / 2;
+        page.drawImage(logoImg, { x: logoX, y: logoY, width: drawW, height: drawH });
+        headerTextX = logoX + drawW + 12;
+      }
+    } catch {
+      // Fall back silently if logo bytes cannot be decoded
+    }
+  }
+
   page.drawText(pdfText("CLIENT PROPOSAL & JOB TICKET", unicode), {
-    x: margin + 14,
+    x: headerTextX,
     y: y - 16,
     size: 8,
     font: mono,
     color: sienna,
   });
   page.drawText(pdfText(issuer, unicode), {
-    x: margin + 14,
-    y: y - 35,
+    x: headerTextX,
+    y: y - 36,
     size: 16.5,
     font: fontBold,
     color: ink,

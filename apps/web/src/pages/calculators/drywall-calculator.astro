@@ -18,6 +18,14 @@ const faqs = [
     q: "Does this calculator include framing studs, joint compound, and tape?",
     a: "Yes. Beyond sheet count, it calculates wall studs (16\"/24\" OC or 400/600/625 mm), top/bottom plates or CW/UW tracks, drywall screws, joint tape, mud/filler buckets or bags, and primer containers.",
   },
+  {
+    q: "How many screws and how much joint compound do I need per 4×8 sheet?",
+    a: "Plan roughly 32–36 drywall screws per 4×8 sheet on 16\" OC studs (about 1 lb of 1-1/4\" coarse screws per 8–10 sheets) and 0.05–0.06 gallons of ready-mix joint compound per sq ft for a standard Level 4 paint-ready finish.",
+  },
+  {
+    q: "When should I use 5/8\" Type X instead of 1/2\" drywall?",
+    a: "Use 5/8\" (15 mm) Type X fire-rated board on attached garage separation walls, ceilings spanning 24\" OC joists to prevent sag, and anywhere local fire-resistance or sound-attenuation requirements apply.",
+  },
 ];
 
 const jsonLd = [
@@ -55,66 +63,93 @@ const jsonLd = [
 
   <!-- Static 0-JS Reference Tables & FAQ -->
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-7 space-y-5">
-        <div>
-          <h2 class="text-lg font-bold text-[var(--text-primary)]">
-            Quick Drywall Sheet Reference by Room Size (8' Ceilings, Walls Only)
-          </h2>
-          <p class="mt-1 text-xs text-[var(--text-secondary)]">
-            Assumes 4×8 ft sheets (32 sq ft each), 1 standard interior door (21 sq ft) + 1 window (15 sq ft) deducted, and 10% recommended waste.
-          </p>
-          <div class="mt-3 overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
-                <tr>
-                  <th class="py-2 pr-4 font-semibold">Room Size</th>
-                  <th class="py-2 pr-4 font-semibold">Net Wall Area</th>
-                  <th class="py-2 pr-4 font-semibold">4×8 Sheets (+10%)</th>
-                  <th class="py-2 font-semibold">With Ceiling (+10%)</th>
-                </tr>
-              </thead>
-              <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
-                <tr><td class="py-2 pr-4">10×10 ft</td><td class="py-2 pr-4">284 sq ft</td><td class="py-2 pr-4">10 sheets</td><td class="py-2">14 sheets</td></tr>
-                <tr><td class="py-2 pr-4">10×12 ft</td><td class="py-2 pr-4">316 sq ft</td><td class="py-2 pr-4">11 sheets</td><td class="py-2">15 sheets</td></tr>
-                <tr><td class="py-2 pr-4">12×14 ft</td><td class="py-2 pr-4">380 sq ft</td><td class="py-2 pr-4">14 sheets</td><td class="py-2">19 sheets</td></tr>
-                <tr><td class="py-2 pr-4">14×16 ft</td><td class="py-2 pr-4">444 sq ft</td><td class="py-2 pr-4">16 sheets</td><td class="py-2">23 sheets</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="border-t border-[var(--border-structural)] pt-4">
-          <h3 class="text-sm font-bold text-[var(--text-primary)]">UK &amp; European Board Coverage</h3>
-          <div class="mt-2 overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
-                <tr>
-                  <th class="py-1.5 pr-4 font-semibold">Market</th>
-                  <th class="py-1.5 pr-4 font-semibold">Standard Board</th>
-                  <th class="py-1.5 pr-4 font-semibold">Coverage / Sheet</th>
-                  <th class="py-1.5 font-semibold">Stud Centres</th>
-                </tr>
-              </thead>
-              <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
-                <tr><td class="py-1.5 pr-4">UK</td><td class="py-1.5 pr-4">1200 × 2400 mm</td><td class="py-1.5 pr-4">2.88 m²</td><td class="py-1.5">400 / 600 mm</td></tr>
-                <tr><td class="py-1.5 pr-4">EU (DIN)</td><td class="py-1.5 pr-4">1250 × 2000 mm</td><td class="py-1.5 pr-4">2.50 m²</td><td class="py-1.5">625 mm</td></tr>
-                <tr><td class="py-1.5 pr-4">EU (Tall)</td><td class="py-1.5 pr-4">1200 × 2500 mm</td><td class="py-1.5 pr-4">3.00 m²</td><td class="py-1.5">600 mm</td></tr>
-              </tbody>
-            </table>
-          </div>
+    <div class="surface-card space-y-5 p-6 lg:col-span-7">
+      <div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">
+          Quick Drywall Sheet Reference by Room Size (8' Ceilings)
+        </h2>
+        <p class="mt-1 text-xs text-[var(--text-secondary)]">
+          Assumes 4×8 ft sheets (32 sq ft each), 1 standard interior door (21 sq ft) + 1 window (15 sq ft) deducted, and 10% recommended waste.
+        </p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-2 pr-4 font-semibold">Room Size</th>
+                <th class="py-2 pr-4 font-semibold">Net Wall Area</th>
+                <th class="py-2 pr-4 font-semibold">4×8 Sheets (+10%)</th>
+                <th class="py-2 font-semibold">With Ceiling (+10%)</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr><td class="py-2 pr-4">10×10 ft</td><td class="py-2 pr-4">284 sq ft</td><td class="py-2 pr-4">10 sheets</td><td class="py-2">14 sheets</td></tr>
+              <tr><td class="py-2 pr-4">10×12 ft</td><td class="py-2 pr-4">316 sq ft</td><td class="py-2 pr-4">11 sheets</td><td class="py-2">15 sheets</td></tr>
+              <tr><td class="py-2 pr-4">12×14 ft</td><td class="py-2 pr-4">380 sq ft</td><td class="py-2 pr-4">14 sheets</td><td class="py-2">19 sheets</td></tr>
+              <tr><td class="py-2 pr-4">14×16 ft</td><td class="py-2 pr-4">444 sq ft</td><td class="py-2 pr-4">16 sheets</td><td class="py-2">23 sheets</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div class="surface-card p-6 lg:col-span-5">
-        <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-        <dl class="mt-4 space-y-4">
-          {faqs.map((faq) => (
-            <div>
-              <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-              <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
-            </div>
-          ))}
-        </dl>
+      <div class="border-t border-[var(--border-structural)] pt-4">
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">UK &amp; European Board Coverage &amp; Stud Centres</h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-1.5 pr-4 font-semibold">Market</th>
+                <th class="py-1.5 pr-4 font-semibold">Standard Board</th>
+                <th class="py-1.5 pr-4 font-semibold">Coverage / Sheet</th>
+                <th class="py-1.5 font-semibold">Stud Centres</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr><td class="py-1.5 pr-4">UK</td><td class="py-1.5 pr-4">1200 × 2400 mm</td><td class="py-1.5 pr-4">2.88 m²</td><td class="py-1.5">400 / 600 mm</td></tr>
+              <tr><td class="py-1.5 pr-4">EU (DIN)</td><td class="py-1.5 pr-4">1250 × 2000 mm</td><td class="py-1.5 pr-4">2.50 m²</td><td class="py-1.5">625 mm</td></tr>
+              <tr><td class="py-1.5 pr-4">EU (Tall)</td><td class="py-1.5 pr-4">1200 × 2500 mm</td><td class="py-1.5 pr-4">3.00 m²</td><td class="py-1.5">600 mm</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-    </section>
+
+      <div class="border-t border-[var(--border-structural)] pt-4">
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">GA-214 / ASTM C840 Finish Levels &amp; Mud Usage</h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-1.5 pr-4 font-semibold">Finish Level</th>
+                <th class="py-1.5 pr-4 font-semibold">Typical Use</th>
+                <th class="py-1.5 font-semibold">Joint Compound / 1,000 sq ft</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr><td class="py-1.5 pr-4">Level 2</td><td class="py-1.5 pr-4">Tile substrate / garage</td><td class="py-1.5">~2.5 gal (11 kg)</td></tr>
+              <tr><td class="py-1.5 pr-4">Level 3</td><td class="py-1.5 pr-4">Heavy texture / wallpaper</td><td class="py-1.5">~4.0 gal (18 kg)</td></tr>
+              <tr><td class="py-1.5 pr-4">Level 4</td><td class="py-1.5 pr-4">Flat / eggshell paint (standard)</td><td class="py-1.5">~5.5 gal (25 kg)</td></tr>
+              <tr><td class="py-1.5 pr-4">Level 5</td><td class="py-1.5 pr-4">Gloss paint / critical raking light</td><td class="py-1.5">~8.0+ gal (skim coat)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-3 border-t border-[var(--border-structural)] pt-4 text-xs">
+        <a href="/planners/room-takeoff" class="font-semibold text-[var(--accent-blueprint)] underline">Quote Drywall + Paint + Tile + Trim Together</a>
+        <a href="/guides/drywall-horizontal-vs-vertical-guide" class="font-semibold text-[var(--accent-blueprint)] underline">Horizontal vs. Vertical Drywall Guide</a>
+        <a href="/calculators/wall-framing-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Wall Framing Calculator</a>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
 </WorkspaceLayout>

@@ -5,17 +5,47 @@ import RoomTakeoffWorkspace from "../../components/studio/RoomTakeoffWorkspace.s
 
 const pageUrl = `${SITE_CONFIG.url}/planners/room-takeoff`;
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Multi-Trade Room Quote & Material Takeoff Studio",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Any (Web Browser)",
-  url: pageUrl,
-  description:
-    "Measure one room once to calculate drywall, paint, floor tile, and baseboard trim in a single Bill of Materials and client quote.",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-};
+const faqs = [
+  {
+    q: "How does one room measurement calculate drywall, paint, tile, and baseboard together?",
+    a: "Rookberry converts your room length, width, ceiling height, optional L-shape notch, and door/window openings into shared SI geometry (floor area, gross/net wall area, ceiling area, and linear perimeter). Each enabled trade reads from that single geometry model so every line item stays synchronized when dimensions change.",
+  },
+  {
+    q: "Does the room estimator deduct doors and windows accurately per trade?",
+    a: "Yes. Door and window openings are deducted from drywall and paint net wall area, while only door widths are deducted from linear baseboard perimeter. If casing trim is enabled, the perimeter of every door and window jamb is added back into the trim cut list.",
+  },
+  {
+    q: "Can I paste client notes or dictate room measurements from the jobsite?",
+    a: "Yes. Use the Quick Fill from Notes or Voice bar to paste a client message or dictate dimensions into your microphone. Rookberry extracts the measurements into standard millimeters and runs them through the deterministic calculator engine — you always review and verify every field before quoting.",
+  },
+  {
+    q: "How do I turn the 4-trade takeoff into a client-ready quote PDF?",
+    a: "Click Create Project & Quote to push all combined materials into a dedicated project in /projects. From there you can apply your material markup, add hourly or flat-rate labor, configure US Sales Tax or UK/EU VAT, upload your company logo, and export a clean Letter or A4 Client Proposal PDF.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Multi-Trade Room Quote & Material Takeoff Studio",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Any (Web Browser)",
+    url: pageUrl,
+    description:
+      "Measure one room once to calculate drywall, paint, floor tile, and baseboard trim in a single Bill of Materials and client quote.",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
 ---
 
 <WorkspaceLayout
@@ -28,4 +58,89 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <RoomTakeoffWorkspace client:load />
+
+  <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div class="surface-card space-y-5 p-6 lg:col-span-7">
+      <div>
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">
+          Worked Room Remodel Reference (Recommended +10% Waste)
+        </h2>
+        <p class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Typical 4-trade quantities generated from a single room measurement (8' / 2.5 m ceilings, 1 interior door, 1 window, 2 coats wall paint + primer, brick-bond floor tile, and baseboard with door/window casing).
+        </p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-2 pr-4 font-semibold">Sample Room</th>
+                <th class="py-2 pr-4 font-semibold">Drywall (w/ Ceil.)</th>
+                <th class="py-2 pr-4 font-semibold">Paint (2 Coats)</th>
+                <th class="py-2 pr-4 font-semibold">Floor Tile</th>
+                <th class="py-2 font-semibold">Baseboard Run</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr>
+                <td class="py-2 pr-4">Primary Bath (9×7 ft)</td>
+                <td class="py-2 pr-4">11 sheets (4×8)</td>
+                <td class="py-2 pr-4">2 gal + 1 primer</td>
+                <td class="py-2 pr-4">70 sq ft (5 boxes)</td>
+                <td class="py-2">29 lf + casing</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4">Bedroom (12×14 ft)</td>
+                <td class="py-2 pr-4">19 sheets (4×8)</td>
+                <td class="py-2 pr-4">3 gal + 2 primer</td>
+                <td class="py-2 pr-4">185 sq ft (13 boxes)</td>
+                <td class="py-2">49 lf + casing</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4">Living Room (18×14 ft)</td>
+                <td class="py-2 pr-4">26 sheets (4×8)</td>
+                <td class="py-2 pr-4">4 gal + 2 primer</td>
+                <td class="py-2 pr-4">278 sq ft (19 boxes)</td>
+                <td class="py-2">61 lf + casing</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4">EU Room (4.2×3.6 m)</td>
+                <td class="py-2 pr-4">21 boards (1250×2000)</td>
+                <td class="py-2 pr-4">10 L + 5 L primer</td>
+                <td class="py-2 pr-4">16.6 m² (12 boxes)</td>
+                <td class="py-2">14.7 m + trim</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="border-t border-[var(--border-structural)] pt-4">
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">How Each Trade Reads the Shared Geometry</h3>
+        <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <li><strong class="text-[var(--text-primary)]">Drywall / Plasterboard:</strong> Net wall area plus optional ceiling area, rounded up to whole US 4×8 ft, UK 1200×2400 mm, or EU 1250×2000 mm boards with joint tape, compound, and screws.</li>
+          <li><strong class="text-[var(--text-primary)]">Paint &amp; Primer:</strong> Net walls × coat count (plus optional ceiling) at 350 sq ft/gal (US) or 10 m²/L (UK/EU), optimized into whole 5-gal/1-gal or 10 L/2.5 L containers.</li>
+          <li><strong class="text-[var(--text-primary)]">Floor Tile:</strong> Exact floor area (minus L-shape cutout) plus pattern waste (grid, brick, diagonal, or herringbone), rounded up to whole tile boxes with thinset and grout bags.</li>
+          <li><strong class="text-[var(--text-primary)]">Baseboard &amp; Casing:</strong> Room perimeter minus door openings plus optional casing perimeter, nested onto standard 8'/12' or 2.4 m trim sticks using our 1D cut optimizer.</li>
+        </ul>
+      </div>
+
+      <div class="flex flex-wrap gap-3 border-t border-[var(--border-structural)] pt-4 text-xs">
+        <a href="/calculators/drywall-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Deep Drywall 2D Elevation</a>
+        <a href="/calculators/paint-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Detailed Paint Studio</a>
+        <a href="/calculators/tile-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">2D Tile Layout</a>
+        <a href="/calculators/baseboard-trim-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">1D Trim Cut Map</a>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
 </WorkspaceLayout>

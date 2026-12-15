@@ -18,6 +18,14 @@ const faqs = [
     q: "Does the 2D optimizer deduct saw kerf and factory edge trim?",
     a: "Yes. Every guillotine rip and crosscut deducts the blade kerf width (default 1/8\" or 3 mm), and optional edge trim removes factory-chipped perimeter edges before nesting.",
   },
+  {
+    q: "Can I import a cut list from Excel, CSV, or a photo of a handwritten sketch?",
+    a: "Yes. Click Paste CSV to paste columns straight from Excel or Google Sheets (Label, Width, Length, Qty, Edge Banding), or click Photo / Notes to snap a handwritten list and review every dimension before nesting.",
+  },
+  {
+    q: "Does it calculate edge banding length and workshop cutting quotes?",
+    a: "Yes. Assign None, 2 Long, or 4 Sides edge banding per panel to calculate exact linear feet or meters of tape, then toggle Shop Quote settings to generate a client-ready PDF without exposing your internal markup.",
+  },
 ];
 
 const jsonLd = [
@@ -44,7 +52,7 @@ const jsonLd = [
 
 <WorkspaceLayout
   title={`2D Plywood & Sheet Cut Optimizer (4x8 & Metric) — ${SITE_CONFIG.name}`}
-  description="Free 2D plywood, OSB, and MDF cut list optimizer. Guillotine nesting with saw kerf, grain-direction locking, reusable offcuts, and US Letter / A4 PDF shop diagrams."
+  description="Free 2D plywood, OSB, and MDF cut list optimizer. Guillotine nesting with saw kerf, grain-direction locking, reusable offcuts, edge banding, and US Letter / A4 PDF shop diagrams."
   canonicalPath="/tools/sheet-cut-optimizer"
   discipline="2D Panel Nesting"
   heading="2D Plywood & Sheet Cut Optimizer"
@@ -54,42 +62,74 @@ const jsonLd = [
   <SheetCutStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-7">
+    <div class="surface-card space-y-5 p-6 lg:col-span-7">
+      <div>
         <h2 class="text-lg font-bold text-[var(--text-primary)]">
           US, UK &amp; European Sheet Good Size Reference
         </h2>
-        <div class="mt-4 overflow-x-auto">
+        <div class="mt-3 overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
               <tr>
                 <th class="py-2 pr-4 font-semibold">Market</th>
                 <th class="py-2 pr-4 font-semibold">Sheet Standard</th>
-                <th class="py-2 font-semibold">Metric Size (mm)</th>
+                <th class="py-2 pr-4 font-semibold">Metric Size (mm)</th>
+                <th class="py-2 font-semibold">Area / Sheet</th>
               </tr>
             </thead>
             <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
-              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">4×8 ft Plywood / OSB</td><td class="py-2">1219 × 2438 mm</td></tr>
-              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">5×5 ft Baltic Birch</td><td class="py-2">1524 × 1524 mm</td></tr>
-              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">49" × 97" Cabinet MDF</td><td class="py-2">1245 × 2464 mm</td></tr>
-              <tr><td class="py-2 pr-4">UK / EU</td><td class="py-2 pr-4">8×4 Metric Ply / MDF</td><td class="py-2">1220 × 2440 mm</td></tr>
-              <tr><td class="py-2 pr-4">Continental EU</td><td class="py-2 pr-4">DIN Multiplex / OSB</td><td class="py-2">1250 × 2500 mm</td></tr>
-              <tr><td class="py-2 pr-4">EU Furniture</td><td class="py-2 pr-4">Full Melamine Dekor</td><td class="py-2">2070 × 2800 mm</td></tr>
+              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">4×8 ft Plywood / OSB</td><td class="py-2 pr-4">1219 × 2438 mm</td><td class="py-2">32.0 sq ft (2.97 m²)</td></tr>
+              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">5×5 ft Baltic Birch</td><td class="py-2 pr-4">1524 × 1524 mm</td><td class="py-2">25.0 sq ft (2.32 m²)</td></tr>
+              <tr><td class="py-2 pr-4">United States</td><td class="py-2 pr-4">49" × 97" Cabinet MDF</td><td class="py-2 pr-4">1245 × 2464 mm</td><td class="py-2">33.0 sq ft (3.07 m²)</td></tr>
+              <tr><td class="py-2 pr-4">UK / EU</td><td class="py-2 pr-4">8×4 Metric Ply / MDF</td><td class="py-2 pr-4">1220 × 2440 mm</td><td class="py-2">2.98 m²</td></tr>
+              <tr><td class="py-2 pr-4">Continental EU</td><td class="py-2 pr-4">DIN Multiplex / OSB</td><td class="py-2 pr-4">1250 × 2500 mm</td><td class="py-2">3.13 m²</td></tr>
+              <tr><td class="py-2 pr-4">EU Furniture</td><td class="py-2 pr-4">Full Melamine Dekor</td><td class="py-2 pr-4">2070 × 2800 mm</td><td class="py-2">5.80 m²</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div class="surface-card p-6 lg:col-span-5">
-        <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-        <dl class="mt-4 space-y-4">
-          {faqs.map((faq) => (
-            <div>
-              <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-              <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
-            </div>
-          ))}
-        </dl>
+      <div class="border-t border-[var(--border-structural)] pt-4">
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">
+          Typical Saw Kerf &amp; Edge-Trim Settings by Machine
+        </h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-1.5 pr-4 font-semibold">Saw / Machine</th>
+                <th class="py-1.5 pr-4 font-semibold">Typical Kerf</th>
+                <th class="py-1.5 font-semibold">Recommended Edge Trim</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr><td class="py-1.5 pr-4">Track Saw (Plunge)</td><td class="py-1.5 pr-4">3/32" (2.2 mm)</td><td class="py-1.5">0–1/4" (0–5 mm)</td></tr>
+              <tr><td class="py-1.5 pr-4">Cabinet Table Saw (Full Kerf)</td><td class="py-1.5 pr-4">1/8" (3.2 mm)</td><td class="py-1.5">1/4" (6 mm) on melamine</td></tr>
+              <tr><td class="py-1.5 pr-4">Sliding Panel Saw (Scoring)</td><td class="py-1.5 pr-4">1/8" (3.2 mm)</td><td class="py-1.5">3/8" (10 mm) factory edge</td></tr>
+              <tr><td class="py-1.5 pr-4">CNC Router (1/4" Compression)</td><td class="py-1.5 pr-4">1/4" (6.35 mm)</td><td class="py-1.5">1/2" (12 mm) perimeter</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-        <p class="text-sm lg:col-span-12">Pricing solid lumber by volume? Use the <a class="underline" href="/calculators/board-foot-calculator">board foot calculator</a> for a mixed stock list.</p>
+
+      <div class="flex flex-wrap gap-3 border-t border-[var(--border-structural)] pt-4 text-xs">
+        <a href="/workshop" class="font-semibold text-[var(--accent-blueprint)] underline">Workshop Cut-to-Size Quoting</a>
+        <a href="/guides/plywood-sheet-cut-list-guide" class="font-semibold text-[var(--accent-blueprint)] underline">Plywood Nesting Guide</a>
+        <a href="/calculators/board-foot-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Board Foot Lumber Calculator</a>
+        <a href="/tools/cut-list-optimizer" class="font-semibold text-[var(--accent-blueprint)] underline">1D Linear Cut List Optimizer</a>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   </section>
 </WorkspaceLayout>

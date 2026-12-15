@@ -8,6 +8,7 @@
     FileSpreadsheet,
     FolderPlus,
     History,
+    ImagePlus,
     Loader2,
     Plus,
     Save,
@@ -38,6 +39,7 @@
     type StoredQuoteSettings,
   } from "../../lib/db";
   import {
+    compressLogoToPngDataUrl,
     draftQuoteScopeWithAi,
     runBomSanityCheckWithAi,
     type AiSanitySuggestion,
@@ -83,6 +85,29 @@
 
   let scopeDrafting = $state(false);
   let scopeError = $state<string | null>(null);
+  let logoError = $state<string | null>(null);
+
+  async function handleCompanyLogoUpload(ev: Event) {
+    const inputEl = ev.currentTarget as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = "";
+    if (!file) return;
+    logoError = null;
+    try {
+      const dataUrl = await compressLogoToPngDataUrl(file, 260);
+      quoteSettings.companyLogoDataUrl = dataUrl;
+      await persistQuoteSettings();
+      backupStatus = "Company logo saved to Client Quote PDF header";
+      setTimeout(() => (backupStatus = null), 2400);
+    } catch (err) {
+      logoError = err instanceof Error ? err.message : "Could not load logo image.";
+    }
+  }
+
+  async function removeCompanyLogo() {
+    quoteSettings.companyLogoDataUrl = undefined;
+    await persistQuoteSettings();
+  }
 
   // Quick Custom Line Item inputs
   let customName = $state("");
@@ -881,6 +906,52 @@
             />
           </label>
         </div>
+
+        <!-- Contractor Company Logo for PDF Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 px-3 py-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            {#if quoteSettings.companyLogoDataUrl}
+              <img
+                src={quoteSettings.companyLogoDataUrl}
+                alt="Company logo preview"
+                class="h-9 w-9 rounded-md border border-[var(--border-structural)] bg-white object-contain p-0.5"
+              />
+            {:else}
+              <div class="flex h-9 w-9 items-center justify-center rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                <ImagePlus class="h-4 w-4" />
+              </div>
+            {/if}
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-[var(--text-primary)]">Company Logo (PDF Header)</div>
+              <div class="text-[11px] text-[var(--text-secondary)]">
+                {quoteSettings.companyLogoDataUrl ? "Embedded in Client Proposal PDF" : "Optional PNG/JPG stamped on proposal"}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <label class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]">
+              {quoteSettings.companyLogoDataUrl ? "Change" : "Upload Logo"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onchange={handleCompanyLogoUpload}
+                class="sr-only"
+              />
+            </label>
+            {#if quoteSettings.companyLogoDataUrl}
+              <button
+                type="button"
+                onclick={removeCompanyLogo}
+                class="rounded-full px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--status-waste)]"
+              >
+                Remove
+              </button>
+            {/if}
+          </div>
+        </div>
+        {#if logoError}
+          <p class="text-[11px] text-red-700 dark:text-red-300">{logoError}</p>
+        {/if}
 
         <div class="grid grid-cols-3 gap-2.5">
           <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">

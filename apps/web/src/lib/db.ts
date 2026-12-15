@@ -3,6 +3,7 @@ import { REGION_PRESETS, type MarketStandard } from "@kerfkit/core";
 
 export interface StoredQuoteSettings {
   companyName: string;
+  companyLogoDataUrl?: string;
   clientName: string;
   quoteNumber: string;
   validDays: number;

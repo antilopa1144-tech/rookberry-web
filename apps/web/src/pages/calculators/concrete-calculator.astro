@@ -18,6 +18,14 @@ const faqs = [
     q: "When is ready-mix delivery better than premix bags?",
     a: "Once a project exceeds roughly 1 cubic yard (45 × 80 lb bags), mixing by hand becomes exhausting and slow. Compare ready-mix truck pricing even when a short-load fee applies under 3 yd³.",
   },
+  {
+    q: "How thick should a residential patio slab or driveway be?",
+    a: "Patios and walkways are typically poured 4 inches (100 mm) thick over 4 inches of compacted crushed gravel. Residential driveways and garage slabs generally require 4–6 inches (100–150 mm) with #4 rebar or 6×6 welded wire mesh; verify local ACI 332 and municipal requirements.",
+  },
+  {
+    q: "How many bags of concrete do I need for a 10×10 ft slab at 4 inches?",
+    a: "A 10×10 ft × 4\" slab has an exact volume of 33.33 cu ft (1.23 yd³). At 10% recommended waste (1.36 yd³), that equals 62 bags of 80 lb concrete or a 1.5 yd³ ready-mix order.",
+  },
 ];
 
 const jsonLd = [
@@ -54,40 +62,75 @@ const jsonLd = [
   <ConcreteStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-7 space-y-4">
+    <div class="surface-card space-y-5 p-6 lg:col-span-7">
+      <div>
         <h2 class="text-lg font-bold text-[var(--text-primary)]">
-          US Concrete Bags &amp; Coverage Reference (1 Cubic Yard = 27 cu ft)
+          US &amp; Metric Concrete Bag Yield Reference (1 yd³ = 27 cu ft)
         </h2>
-        <div class="overflow-x-auto">
+        <div class="mt-3 overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
               <tr>
                 <th class="py-2 pr-4 font-semibold">Bag Weight</th>
                 <th class="py-2 pr-4 font-semibold">Yield / Bag</th>
-                <th class="py-2 pr-4 font-semibold">Bags per 1 yd³</th>
-                <th class="py-2 font-semibold">4" Slab Coverage / Bag</th>
+                <th class="py-2 pr-4 font-semibold">Bags per Unit</th>
+                <th class="py-2 font-semibold">4" / 100 mm Slab Coverage</th>
               </tr>
             </thead>
             <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
-              <tr><td class="py-2 pr-4">40 lb (18 kg)</td><td class="py-2 pr-4">0.30 cu ft</td><td class="py-2 pr-4">90 bags</td><td class="py-2">0.90 sq ft</td></tr>
-              <tr><td class="py-2 pr-4">60 lb (27 kg)</td><td class="py-2 pr-4">0.45 cu ft</td><td class="py-2 pr-4">60 bags</td><td class="py-2">1.35 sq ft</td></tr>
-              <tr><td class="py-2 pr-4">80 lb (36 kg)</td><td class="py-2 pr-4">0.60 cu ft</td><td class="py-2 pr-4">45 bags</td><td class="py-2">1.80 sq ft</td></tr>
-              <tr><td class="py-2 pr-4">EU/UK 25 kg</td><td class="py-2 pr-4">0.0125 m³</td><td class="py-2 pr-4">80 bags / m³</td><td class="py-2">0.125 m² @ 100 mm</td></tr>
+              <tr><td class="py-2 pr-4">40 lb (18 kg)</td><td class="py-2 pr-4">0.30 cu ft</td><td class="py-2 pr-4">90 bags / yd³</td><td class="py-2">0.90 sq ft</td></tr>
+              <tr><td class="py-2 pr-4">60 lb (27 kg)</td><td class="py-2 pr-4">0.45 cu ft</td><td class="py-2 pr-4">60 bags / yd³</td><td class="py-2">1.35 sq ft</td></tr>
+              <tr><td class="py-2 pr-4">80 lb (36 kg)</td><td class="py-2 pr-4">0.60 cu ft</td><td class="py-2 pr-4">45 bags / yd³</td><td class="py-2">1.80 sq ft</td></tr>
+              <tr><td class="py-2 pr-4">UK / EU 25 kg</td><td class="py-2 pr-4">0.0125 m³</td><td class="py-2 pr-4">80 bags / m³</td><td class="py-2">0.125 m²</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div class="surface-card p-6 lg:col-span-5">
-        <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-        <dl class="mt-4 space-y-4">
-          {faqs.map((faq) => (
-            <div>
-              <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-              <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
-            </div>
-          ))}
-        </dl>
+      <div class="border-t border-[var(--border-structural)] pt-4">
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">
+          Typical Residential Slab Thickness &amp; Strength Reference (ACI 332 / EN 206)
+        </h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <tr>
+                <th class="py-1.5 pr-4 font-semibold">Application</th>
+                <th class="py-1.5 pr-4 font-semibold">Typical Thickness</th>
+                <th class="py-1.5 pr-4 font-semibold">US Mix (PSI)</th>
+                <th class="py-1.5 font-semibold">UK / EU Class</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+              <tr><td class="py-1.5 pr-4">Walkway / Shed Pad</td><td class="py-1.5 pr-4">4" (100 mm)</td><td class="py-1.5 pr-4">3,000–3,500 PSI</td><td class="py-1.5">C20/25 (GEN3)</td></tr>
+              <tr><td class="py-1.5 pr-4">Patio Slab</td><td class="py-1.5 pr-4">4" (100 mm)</td><td class="py-1.5 pr-4">3,500–4,000 PSI</td><td class="py-1.5">C25/30 (ST4)</td></tr>
+              <tr><td class="py-1.5 pr-4">Residential Driveway</td><td class="py-1.5 pr-4">4"–6" (100–150 mm)</td><td class="py-1.5 pr-4">4,000 PSI (air-entr.)</td><td class="py-1.5">C30/37 (RC30)</td></tr>
+              <tr><td class="py-1.5 pr-4">Footings / Foundation</td><td class="py-1.5 pr-4">8"–12" (200–300 mm)</td><td class="py-1.5 pr-4">3,000–3,500 PSI</td><td class="py-1.5">C25/30 (GEN3)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-2 text-[11px] text-[var(--text-secondary)]">
+          Reference ranges only — verify soil bearing capacity, frost depth, and reinforcement schedule with local building codes or a structural engineer.
+        </p>
       </div>
-    </section>
+
+      <div class="flex flex-wrap gap-3 border-t border-[var(--border-structural)] pt-4 text-xs">
+        <a href="/guides/concrete-bags-vs-ready-mix-guide" class="font-semibold text-[var(--accent-blueprint)] underline">Bags vs. Ready-Mix Break-Even Guide</a>
+        <a href="/calculators/mulch-gravel-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Gravel Sub-Base Calculator</a>
+        <a href="/calculators/paver-patio-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Paver Patio Calculator</a>
+      </div>
+    </div>
+
+    <div class="surface-card p-6 lg:col-span-5">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 space-y-4">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
 </WorkspaceLayout>
