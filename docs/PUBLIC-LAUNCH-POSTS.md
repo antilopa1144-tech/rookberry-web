@@ -18,7 +18,7 @@ Most online construction calculators are ad-heavy single-purpose forms that forc
 
 A few architecture choices that might be interesting here:
 
-1. Strictly SI core, localized at the edges: All 22 calculators live in a zero-DOM TypeScript package running internally in mm, m², m³, kg, and L. Regional presets (US 4×8 ft drywall & 16" OC studs, UK 1200×2400 mm boards, EU DIN 1250×2000 mm & 625 mm profiles) pass physical dimensions into the same formulas, and rounding happens only upward at discrete store packaging (sheets, boxes, buckets, bags).
+1. Strictly SI core, localized at the edges: All 24 calculators live in a zero-DOM TypeScript package running internally in mm, m², m³, kg, and L. Regional presets (US 4×8 ft drywall & 16" OC studs, UK 1200×2400 mm boards, EU DIN 1250×2000 mm & 625 mm profiles) pass physical dimensions into the same formulas, and rounding happens only upward at discrete store packaging (sheets, boxes, buckets, bags).
 
 2. "AI translates messy input; deterministic math does the numbers": I wired Cloudflare Workers AI (Llama 3.3 70B, Llama 4 Scout Vision, Whisper Large v3 Turbo) strictly as an intake/drafting layer — never for arithmetic. On /planners/room-takeoff you can paste a messy WhatsApp message or dictate room specs; on /tools/sheet-cut-optimizer you can snap a photo of a handwritten cut list. The model outputs clamped SI JSON that feeds our deterministic calculators, with a review/undo step before anything is calculated.
 
@@ -26,9 +26,10 @@ A few architecture choices that might be interesting here:
 
 4. Stack: Astro 7 static output + Svelte 5 islands + Tailwind CSS v4 + Web Worker 2D guillotine nesting + Cloudflare Workers Static Assets. Self-hosted fonts (zero Google Fonts calls) and cookieless analytics.
 
-Would love feedback from anyone who does woodworking, remodeling, or builds local-first tools — especially on edge cases in the 2D sheet optimizer or room-to-quote flow:
+Would love feedback from anyone who does woodworking, remodeling, or builds local-first tools — especially on edge cases in the 2D sheet optimizer, CNC DXF export, or room-to-quote flow:
 - 4-trade Room Quote: https://rookberry.com/planners/room-takeoff
-- 2D Plywood Cut Optimizer: https://rookberry.com/tools/sheet-cut-optimizer
+- 2D Plywood Cut Optimizer (DXF + Part Labels): https://rookberry.com/tools/sheet-cut-optimizer
+- Parametric Cabinet & Bookshelf Box Generator: https://rookberry.com/tools/cabinet-box-generator
 ```
 
 ---
@@ -38,13 +39,14 @@ Would love feedback from anyone who does woodworking, remodeling, or builds loca
 *(Check subreddit self-promotion rules before posting; lead with usefulness and answer every comment.)*
 
 - **Title:**
-  `I built a free 2D plywood cut-list optimizer with saw kerf, per-part grain lock, edge banding, and handwritten sketch photo scan (no login)`
+  `I built a free 2D plywood cut-list optimizer + cabinet box generator with CNC DXF export, printable part labels, and photo scan (no login)`
 
 - **Body:**
 ```text
-I got tired of clunky sheet-cutting tools that hide PDF export behind a paywall or ignore fractional inches like 23-1/2", so I built a free browser-based 2D plywood/MDF cut optimizer:
+I got tired of clunky sheet-cutting tools that hide PDF, DXF, or part-label export behind a paywall or ignore fractional inches like 23-1/2", so I built a free browser-based 2D plywood/MDF cut optimizer and parametric cabinet box generator:
 
-https://rookberry.com/tools/sheet-cut-optimizer?utm_source=reddit&utm_medium=woodworking
+- 2D Sheet Cut Optimizer: https://rookberry.com/tools/sheet-cut-optimizer?utm_source=reddit&utm_medium=woodworking
+- Cabinet & Bookshelf Cut-List Generator (1-click handoff to 2D nesting): https://rookberry.com/tools/cabinet-box-generator?utm_source=reddit&utm_medium=woodworking
 
 What it does:
 - Standard US (4×8 ply, 5×5 Baltic Birch, 49×97 MDF), UK (2440×1220), and EU (2500×1250, 2800×2070) sheet presets — or any custom size
@@ -52,9 +54,11 @@ What it does:
 - Guillotine rip/crosscut nesting with adjustable saw kerf and factory edge trim
 - Global OR per-part 90° grain locking (so drawer fronts keep grain direction while hidden carcass panels rotate to save a sheet)
 - Paste directly from Excel/Google Sheets CSV — OR click "Photo / Notes" to upload a photo of a handwritten cut list and preview the extracted dimensions before nesting
-- Edge banding length calculator (2 long / 4 sides) + printable US Letter / A4 shop diagram PDF with checkboxes
+- Direct AutoCAD R12 CNC DXF export (mm or inches, separate STOCK_SHEET / CUT_PARTS / REUSABLE_OFFCUTS / PART_LABELS layers) for VCarve, Fusion 360, LightBurn, and AutoCAD
+- Printable 3×8 Shop Part Labels PDF with visual edge-banding edge diagrams + US Letter / A4 shop diagram PDF with checkboxes
+- Parametric Cabinet Box Generator (bookshelf, base, wall, credenza; butt/dado/top-over joinery; shelves, dividers, toe-kick, rabbet back, frameless doors) that sends the full cut list straight into the 2D optimizer in 1 click
 
-Everything runs locally in your browser (no account required). If you spot any nesting edge case or sheet preset I should add, drop a comment and I'll patch it.
+Everything runs locally in your browser (no account required). If you spot any nesting, DXF, or joinery edge case I should add, drop a comment and I'll patch it.
 ```
 
 ---
@@ -101,10 +105,10 @@ I built Rookberry because small remodeling contractors and woodworkers shouldn't
 
 Key things you can try right now with zero signup:
 1. Measure Once, Quote Four Trades (/planners/room-takeoff): Shared room geometry drives Drywall, Paint, Tile, and Baseboard simultaneously — with jobsite voice dictation and messy notes intake.
-2. 2D Plywood & Sheet Cut Optimizer (/tools/sheet-cut-optimizer): Guillotine nesting with saw kerf, grain locking, Excel CSV paste, and sketch photo scanning.
+2. 2D Plywood & Sheet Cut Optimizer (/tools/sheet-cut-optimizer) + Cabinet Box Generator (/tools/cabinet-box-generator): Parametric carcass parts (butt/dado joinery), guillotine nesting with saw kerf & grain locking, AutoCAD R12 CNC DXF export, 3×8 printable Part Labels PDF, and sketch photo scanning.
 3. Branded Client Proposal PDFs (/projects): Add markup, labor, Sales Tax/VAT, upload your company logo, draft Scope & Exclusions with one click, and export Letter or A4 Job-Ticket PDFs right in the browser.
 
-All 22 core studios are free forever and run locally in your browser. We're also opening Early Access for Rookberry Pro (/pro) for contractors who want cloud sync and shared crew price books.
+All 24 core studios are free forever and run locally in your browser. We're also opening Early Access for Rookberry Pro (/pro) for contractors who want cloud sync and shared crew price books.
 
 I'd love your honest feedback on the workflow!
 ```

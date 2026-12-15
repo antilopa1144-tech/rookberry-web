@@ -31,6 +31,7 @@ const ICON_MAP: Record<string, LucideIconComponent> = {
   "cut-list": Ruler,
   "board-foot": Layers,
   "sheet-cut": LayoutGrid,
+  "cabinet-box": LayoutPanelTop,
   drywall: SquareStack,
   framing: Columns3,
   concrete: Layers,

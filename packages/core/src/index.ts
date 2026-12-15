@@ -7,6 +7,8 @@ export * from "./engine/packaging";
 export * from "./engine/quote";
 export * from "./layouts/linear-cut";
 export * from "./layouts/panel-cut";
+export * from "./export/dxf";
+export * from "./calculators/cabinet-box";
 export * from "./layouts/workshop-quote";
 export * from "./layouts/sheet-cut";
 export * from "./layouts/deck";

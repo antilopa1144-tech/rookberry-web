@@ -2218,3 +2218,189 @@ export async function downloadWorkshopClientQuotePdf(options: {
   const bytes = await saveBrandedPdf(doc, { headerMark: true, font, unicode });
   triggerPdfDownload(bytes, "rookberry-client-cut-quote.pdf");
 }
+
+/**
+ * Generates a 3x8 (24 labels/page) printable shop part-label sheet (Letter or A4)
+ * with sheet/part index, dimensions, rotation badge, and visual edge-banding diagram.
+ */
+export async function downloadPanelLabelsPdf(options: {
+  result: PanelCutResult;
+  stockLabel: string;
+  unitSystem: UnitSystem;
+  paperFormat: PaperFormat;
+  edgeBandingByPartId?: Record<string, "none" | "two_long" | "all_four">;
+}) {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const { result, stockLabel, unitSystem, paperFormat, edgeBandingByPartId = {} } = options;
+
+  const doc = await PDFDocument.create();
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
+  const [pageW, pageH] = getPageDimensions(paperFormat);
+
+  const marginX = 32;
+  const marginTop = 48;
+  const marginBottom = 46;
+  const cols = 3;
+  const rows = 8;
+  const gapX = 10;
+  const gapY = 8;
+  const cellW = (pageW - marginX * 2 - gapX * (cols - 1)) / cols;
+  const cellH = (pageH - marginTop - marginBottom - gapY * (rows - 1)) / rows;
+  const perPage = cols * rows;
+
+  const ink = rgb(0.08, 0.075, 0.067);
+  const muted = rgb(0.42, 0.395, 0.36);
+  const paper = rgb(0.965, 0.945, 0.915);
+  const hairline = rgb(0.82, 0.79, 0.74);
+  const sienna = rgb(0.84, 0.34, 0.16);
+
+  const flatLabels: Array<{
+    sheetIndex: number;
+    seq: number;
+    label: string;
+    widthMm: number;
+    heightMm: number;
+    rotated: boolean;
+    edge: "none" | "two_long" | "all_four";
+  }> = [];
+
+  for (const sheet of result.sheets) {
+    sheet.placements.forEach((p, idx) => {
+      flatLabels.push({
+        sheetIndex: sheet.index,
+        seq: idx + 1,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        rotated: p.rotated,
+        edge: edgeBandingByPartId[p.partId] ?? "none",
+      });
+    });
+  }
+
+  if (flatLabels.length === 0) return;
+
+  let page = doc.addPage([pageW, pageH]);
+  const drawPageTitle = (p: import("pdf-lib").PDFPage) => {
+    p.drawText(
+      pdfText(`${SITE_CONFIG.name} — Shop Part Labels (${flatLabels.length} pcs · ${stockLabel})`, unicode),
+      { x: marginX, y: pageH - 30, size: 10, font: fontBold, color: ink },
+    );
+  };
+  drawPageTitle(page);
+
+  flatLabels.forEach((item, index) => {
+    const slot = index % perPage;
+    if (index > 0 && slot === 0) {
+      page = doc.addPage([pageW, pageH]);
+      drawPageTitle(page);
+    }
+
+    const col = slot % cols;
+    const row = Math.floor(slot / cols);
+    const x = marginX + col * (cellW + gapX);
+    const y = pageH - marginTop - (row + 1) * cellH - row * gapY;
+
+    // Label border & subtle header tint
+    page.drawRectangle({
+      x,
+      y,
+      width: cellW,
+      height: cellH,
+      color: rgb(1, 1, 1),
+      borderColor: hairline,
+      borderWidth: 0.75,
+    });
+    page.drawRectangle({
+      x,
+      y: y + cellH - 16,
+      width: cellW,
+      height: 16,
+      color: paper,
+    });
+    page.drawRectangle({
+      x,
+      y: y + cellH - 16,
+      width: 3,
+      height: 16,
+      color: sienna,
+    });
+
+    const tagText = pdfText(
+      `SH #${item.sheetIndex} · PART #${item.seq}${item.rotated ? " · ROT" : ""}`,
+      unicode,
+    );
+    page.drawText(tagText, {
+      x: x + 7,
+      y: y + cellH - 11.5,
+      size: 6.8,
+      font: mono,
+      color: sienna,
+    });
+
+    // Part name
+    page.drawText(pdfText(item.label.slice(0, 22), unicode), {
+      x: x + 7,
+      y: y + cellH - 30,
+      size: 9.5,
+      font: fontBold,
+      color: ink,
+    });
+
+    // Dimensions
+    const dimStr = pdfText(
+      `${formatMm(item.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(item.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
+      unicode,
+    );
+    page.drawText(dimStr, {
+      x: x + 7,
+      y: y + cellH - 43,
+      size: 8,
+      font: mono,
+      color: muted,
+    });
+
+    // Edge banding text + mini edge graphic on bottom right
+    const edgeText =
+      item.edge === "all_four" ? "Edge: 4 sides" : item.edge === "two_long" ? "Edge: 2 long" : "Edge: none";
+    page.drawText(edgeText, {
+      x: x + 7,
+      y: y + 8,
+      size: 7,
+      font,
+      color: item.edge === "none" ? muted : sienna,
+    });
+
+    // Mini edge-banding box diagram
+    const bx = x + cellW - 34;
+    const by = y + 7;
+    const bw = 26;
+    const bh = 16;
+    page.drawRectangle({
+      x: bx,
+      y: by,
+      width: bw,
+      height: bh,
+      borderColor: hairline,
+      borderWidth: 0.6,
+      color: rgb(0.985, 0.98, 0.97),
+    });
+    if (item.edge === "two_long" || item.edge === "all_four") {
+      // Top & bottom long edges in thick burnt sienna
+      page.drawLine({ start: { x: bx, y: by + bh }, end: { x: bx + bw, y: by + bh }, thickness: 2, color: sienna });
+      page.drawLine({ start: { x: bx, y: by }, end: { x: bx + bw, y: by }, thickness: 2, color: sienna });
+    }
+    if (item.edge === "all_four") {
+      page.drawLine({ start: { x: bx, y: by }, end: { x: bx, y: by + bh }, thickness: 2, color: sienna });
+      page.drawLine({ start: { x: bx + bw, y: by }, end: { x: bx + bw, y: by + bh }, thickness: 2, color: sienna });
+    }
+  });
+
+  const bytes = await saveBrandedPdf(doc, {
+    headerMark: false,
+    footerLabel: `${SITE_CONFIG.name} Shop Part Labels · ${SITE_CONFIG.domain}`,
+    font,
+    unicode,
+  });
+  triggerPdfDownload(bytes, "rookberry-part-labels.pdf");
+}

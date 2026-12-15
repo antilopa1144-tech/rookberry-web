@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
+
+describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
+  it("computes accurate butt-joint US bookshelf carcass, shelves, toe-kick & rabbet back", () => {
+    const input = createDefaultCabinetBoxInput("us", "imperial_frac");
+    const res = computeCabinetBox(input);
+
+    const sides = res.carcassParts.find((p) => p.id === "cab-sides")!;
+    const bottom = res.carcassParts.find((p) => p.id === "cab-bottom")!;
+    const shelves = res.carcassParts.find((p) => p.id === "cab-shelves")!;
+    const back = res.backParts.find((p) => p.id === "cab-back")!;
+
+    expect(sides.quantity).toBe(2);
+    expect(sides.heightMm).toBeCloseTo(72 * MM_PER_INCH, 0);
+    // Bottom width = W - 2*t
+    expect(bottom.widthMm).toBeCloseTo(36 * MM_PER_INCH - 2 * 18.2, 0);
+    expect(shelves.quantity).toBe(4);
+    expect(back.quantity).toBe(1);
+    expect(res.carcassNesting.totalSheets).toBeGreaterThanOrEqual(1);
+    expect(res.sheetOptimizerHref).toMatch(/^\/tools\/sheet-cut-optimizer\?s=/);
+  });
+
+  it("adds dado depth to horizontal panels and generates top stretchers + overlay doors for base cabinets", () => {
+    const input = {
+      ...createDefaultCabinetBoxInput("eu", "metric"),
+      style: "base_cabinet" as const,
+      widthMm: 800,
+      heightMm: 850,
+      depthMm: 560,
+      materialThicknessMm: 18,
+      joinery: "dado" as const,
+      dadoDepthMm: 6,
+      shelfCount: 1,
+      dividerCount: 0,
+      toeKickHeightMm: 100,
+      includeDoors: true,
+      doorCount: 2,
+      doorRevealMm: 3,
+    };
+
+    const res = computeCabinetBox(input);
+
+    const bottom = res.carcassParts.find((p) => p.id === "cab-bottom")!;
+    const stretchers = res.carcassParts.find((p) => p.id === "cab-stretchers")!;
+    const doors = res.carcassParts.find((p) => p.id === "cab-doors")!;
+
+    // 800 - 2*18 + 2*6 = 776 mm
+    expect(bottom.widthMm).toBe(776);
+    expect(stretchers.quantity).toBe(2);
+    expect(res.carcassParts.find((p) => p.id === "cab-top")).toBeUndefined();
+    // 2 doors across 800 mm with 3*3mm = 9mm reveals -> 395.5 mm each
+    expect(doors.quantity).toBe(2);
+    expect(doors.widthMm).toBeCloseTo(395.5, 1);
+    expect(doors.edgeBanding).toBe("all_four");
+    expect(doors.canRotate).toBe(false);
+    expect(res.totalEdgeBandingMeters).toBeGreaterThan(5);
+  });
+});

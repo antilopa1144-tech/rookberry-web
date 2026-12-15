@@ -18,6 +18,7 @@
     RotateCw,
     Save,
     Share2,
+    Tag,
     Trash2,
     Wand2,
     X,
@@ -31,6 +32,7 @@
     formatArea,
     formatLinear,
     formatMm,
+    generatePanelCutDxf,
     PANEL_CUT_STARTERS,
     PANEL_STOCK_PRESETS,
     parseCutListTable,
@@ -42,7 +44,11 @@
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject, getDb, type StoredCutRevision } from "../../lib/db";
   import { trackFunnelEvent } from "../../lib/analytics";
-  import { downloadPanelCutPdf, downloadWorkshopClientQuotePdf } from "../../lib/pdf-export";
+  import {
+    downloadPanelCutPdf,
+    downloadPanelLabelsPdf,
+    downloadWorkshopClientQuotePdf,
+  } from "../../lib/pdf-export";
   import { runPanelCutAsync } from "../../lib/cut-runner";
   import { getRetailerLinks } from "../../lib/retailers";
   import {
@@ -486,6 +492,38 @@
     });
   }
 
+  async function handleExportLabelsPdf() {
+    trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "part-labels-pdf" });
+    const edgeByPart: Record<string, "none" | "two_long" | "all_four"> = {};
+    for (const p of parts) {
+      edgeByPart[p.id] = p.edgeBanding ?? "none";
+    }
+    await downloadPanelLabelsPdf({
+      result,
+      stockLabel: activeStockPreset.label,
+      unitSystem,
+      paperFormat: regionStore.config.paperFormat,
+      edgeBandingByPartId: edgeByPart,
+    });
+  }
+
+  function handleExportDxf() {
+    const units = unitSystem === "metric" ? "mm" : "in";
+    const dxfContent = generatePanelCutDxf(result, {
+      units,
+      includeOffcuts: true,
+      includeLabels: true,
+    });
+    const blob = new Blob([dxfContent], { type: "application/dxf;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rookberry-cut-map-${units}.dxf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: `dxf-${units}` });
+  }
+
   async function handleAddToProject() {
     const items = [
       {
@@ -618,6 +656,14 @@
             {starter.label}
           </button>
         {/each}
+        {#if !embed}
+          <a
+            href="/tools/cabinet-box-generator"
+            class="inline-flex items-center rounded-md border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)] hover:opacity-90"
+          >
+            Cabinet Box Generator →
+          </a>
+        {/if}
       </div>
     </div>
 
@@ -1110,6 +1156,26 @@
         >
           <FileSpreadsheet class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
           Client Quote PDF
+        </button>
+
+        <button
+          type="button"
+          onclick={handleExportLabelsPdf}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+          title="Printable 3x8 shop part labels with edge-banding diagrams"
+        >
+          <Tag class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          Part Labels PDF
+        </button>
+
+        <button
+          type="button"
+          onclick={handleExportDxf}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+          title="AutoCAD R12 DXF for Fusion 360, VCarve, Easel, Carbide Create & CNC"
+        >
+          <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+          CNC DXF ({unitSystem === "metric" ? "mm" : "in"})
         </button>
 
         <button
