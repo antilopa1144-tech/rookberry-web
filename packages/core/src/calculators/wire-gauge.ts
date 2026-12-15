@@ -329,10 +329,14 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     governingFactor = "both";
   }
 
+  const exceedsTable = recIdx === -1;
   const effectiveRow = recIdx !== -1 ? table[recIdx]! : table[table.length - 1]!;
   const recommendedSize = recIdx !== -1 ? table[recIdx]! : null;
-  const recommendedAmpacity =
-    raw.material === "copper" ? effectiveRow.ampacityCu : effectiveRow.ampacityAl;
+  const recommendedAmpacity = exceedsTable
+    ? 0
+    : raw.material === "copper"
+      ? effectiveRow.ampacityCu
+      : effectiveRow.ampacityAl;
 
   const voltageDropVolts = round(
     computeDropVolts(loadAmps, lengthM, effectiveRow.areaMm2, raw.material, raw.phase),
@@ -344,8 +348,10 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   const phaseFactor = raw.phase === "three" ? Math.sqrt(3) : 2;
   const rho = RESISTIVITY_75C[raw.material];
   const allowedDropV = (voltage * maxDropPercent) / 100;
-  const maxRunM = (allowedDropV * effectiveRow.areaMm2) / (phaseFactor * loadAmps * rho);
-  const maxRecommendedLengthMm = Math.round(maxRunM * 1000);
+  const maxRunM = exceedsTable
+    ? 0
+    : (allowedDropV * effectiveRow.areaMm2) / (phaseFactor * loadAmps * rho);
+  const maxRecommendedLengthMm = exceedsTable ? 0 : Math.round(maxRunM * 1000);
 
   const comparisonRows: WireComparisonRow[] = [];
   for (let i = 0; i < table.length; i++) {
@@ -393,22 +399,24 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     ? Math.max(18, round((activeScenario.purchaseRunM / Math.max(1, activeScenario.totalSpools)) * unitPricePerM, 0))
     : Math.max(18, round((activeScenario.purchaseRunM / Math.max(1, activeScenario.totalSpools)) * unitPricePerM, 0));
 
-  const materials: MaterialLineItem[] = [
-    {
-      id: "wire-cable",
-      category: "sheets",
-      name: `${effectiveRow.shortLabel} ${raw.material === "copper" ? "Copper" : "Aluminum"} ${isUs ? "THHN / NM-B Cable" : "NYM-J / Twin & Earth"} (${conductorCount}-cond.)`,
-      subtitle: `Smart coil mix: ${activeScenario.packPlanDisplay} (${activeScenario.label})`,
-      exactQtyLabel: formatLinear(activeScenario.exactRunM, raw.unitSystem),
-      purchaseCount: activeScenario.totalSpools,
-      purchaseUnitLabel: activeScenario.totalSpools === 1 ? "coil" : "coils",
-      packSizeLabel: activeScenario.packPlanDisplay,
-      defaultUnitPrice: packPriceFactor,
-      affiliateQuery: `${effectiveRow.shortLabel} ${raw.material} electrical wire cable`,
-    },
-  ];
+  const materials: MaterialLineItem[] = exceedsTable
+    ? []
+    : [
+        {
+          id: "wire-cable",
+          category: "sheets",
+          name: `${effectiveRow.shortLabel} ${raw.material === "copper" ? "Copper" : "Aluminum"} ${isUs ? "THHN / NM-B Cable" : "NYM-J / Twin & Earth"} (${conductorCount}-cond.)`,
+          subtitle: `Smart coil mix: ${activeScenario.packPlanDisplay} (${activeScenario.label})`,
+          exactQtyLabel: formatLinear(activeScenario.exactRunM, raw.unitSystem),
+          purchaseCount: activeScenario.totalSpools,
+          purchaseUnitLabel: activeScenario.totalSpools === 1 ? "coil" : "coils",
+          packSizeLabel: activeScenario.packPlanDisplay,
+          defaultUnitPrice: packPriceFactor,
+          affiliateQuery: `${effectiveRow.shortLabel} ${raw.material} electrical wire cable`,
+        },
+      ];
 
-  if (raw.includeGroundAndHardware) {
+  if (!exceedsTable && raw.includeGroundAndHardware) {
     materials.push({
       id: "wire-breaker",
       category: "framing",

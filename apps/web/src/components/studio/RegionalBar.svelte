@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ChevronDown, FolderKanban, Moon, Sun } from "@lucide/svelte";
-  import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "@kerfkit/core";
+  import { Bookmark, Menu, ChevronDown, Moon, Sun } from "@lucide/svelte";
+  import { SITE_CONFIG, REGION_PRESETS, type MarketStandard, type UnitSystem } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { getActiveBomCount } from "../../lib/db";
   import ProjectBomDrawer from "./ProjectBomDrawer.svelte";
 
-  let { compact = false, showProjectLink = true }: { compact?: boolean; showProjectLink?: boolean } =
-    $props();
+  import ToolSearchModal from "./ToolSearchModal.svelte";
+
+  let { heading = "" }: { heading?: string } = $props();
 
   let menuOpen = $state(false);
   let bomDrawerOpen = $state(false);
@@ -24,10 +25,6 @@
     { id: "imperial_dec", label: "Decimal Feet", short: "dec ft" },
     { id: "metric", label: "Metric (mm/m)", short: "mm" },
   ];
-
-  const activeUnitShort = $derived(
-    UNITS.find((u) => u.id === regionStore.unitSystem)?.short ?? "ft/in",
-  );
 
   onMount(() => {
     if (!regionStore.initialized) {
@@ -63,6 +60,23 @@
   });
 </script>
 
+<header class="pour-header">
+  <a href="/" class="pour-brand"><img src="/brand/rookberry-mark-128.png" alt="" width="32" height="32" decoding="async" />{SITE_CONFIG.name}</a>
+  {#if heading}
+    <span class="pour-title">{heading}</span>
+  {:else}
+    <nav class="site-links" aria-label="Main">
+      <a href="/#tools">Calculators</a>
+      <a href="/guides">Guides</a>
+      <a href="/widgets">Widgets</a>
+    </nav>
+  {/if}
+  <span class="site-search"><ToolSearchModal /></span>
+  {@render controls()}
+  <button class="pour-menu" aria-label="Open studio navigation" onclick={() => window.dispatchEvent(new CustomEvent("rookberry:toggle-drawer"))}><Menu /></button>
+</header>
+
+{#snippet controls()}
 <div bind:this={containerEl} class="relative flex items-center gap-1.5">
   <!-- Single Compact Region & Unit Popover Pill -->
   <button
@@ -73,15 +87,13 @@
     }}
     aria-expanded={menuOpen}
     aria-label="Regional market standard and measurement units"
-    class="font-mono-num inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)]/80 px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+    class="pour-region font-mono-num inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)]/80 px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
   >
     <span>{regionStore.marketStandard.toUpperCase()}</span>
-    {#if !compact}
-      <span class="text-[var(--text-secondary)]">· {activeUnitShort}</span>
-    {/if}
     <ChevronDown class="h-3 w-3 text-[var(--text-secondary)] transition-transform {menuOpen ? 'rotate-180' : ''}" />
   </button>
 
+  <button class="pour-unit" title="Toggle display units without changing the market" aria-pressed={regionStore.unitSystem === "metric"} onclick={() => regionStore.setUnitSystem(regionStore.unitSystem === "metric" ? "imperial_frac" : "metric")}>Metric</button>
   {#if menuOpen}
     <div
       class="glass-panel absolute right-0 top-full z-50 mt-2 w-64 space-y-3 p-3.5 shadow-xl"
@@ -133,30 +145,26 @@
     </div>
   {/if}
 
-  <!-- Monochrome Ink / Ivory BOM Drawer Trigger -->
-  {#if showProjectLink}
-    <button
-      type="button"
-      onclick={() => (bomDrawerOpen = true)}
-      aria-label="Open Project BOM drawer"
-      class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
-    >
-      <FolderKanban class="h-3.5 w-3.5" />
-      <span class="hidden sm:inline">BOM</span>
-      {#if regionStore.bomCount > 0}
-        <span class="font-mono-num rounded-full bg-[var(--accent-blueprint-fg)]/15 px-1.5 py-0.5 text-[10px] leading-none">
-          {regionStore.bomCount}
-        </span>
-      {/if}
-    </button>
-  {/if}
+  <button
+    type="button"
+    onclick={() => (bomDrawerOpen = true)}
+    aria-label="Open Project BOM drawer"
+    class="pour-project inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
+  >
+    <Bookmark /><span>My projects</span>
+    {#if regionStore.bomCount > 0}
+      <span class="max-[479px]:sr-only font-mono-num rounded-full bg-[var(--accent-blueprint-fg)]/15 px-1.5 py-0.5 text-[10px] leading-none">
+        {regionStore.bomCount}
+      </span>
+    {/if}
+  </button>
 
   <!-- Theme Toggle -->
   <button
     type="button"
     onclick={() => regionStore.toggleTheme()}
     aria-label={regionStore.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-    class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+    class="pour-theme inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
   >
     {#if regionStore.theme === "dark"}
       <Sun class="h-3.5 w-3.5" />
@@ -165,5 +173,7 @@
     {/if}
   </button>
 </div>
+
+{/snippet}
 
 <ProjectBomDrawer bind:open={bomDrawerOpen} />

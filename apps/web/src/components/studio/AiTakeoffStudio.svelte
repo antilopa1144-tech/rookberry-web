@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     ArrowUpRight,
@@ -129,9 +130,9 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT BRIEF INPUT -->
-  <section class="surface-card space-y-4 p-4 sm:p-5 lg:col-span-5" aria-label="Project brief input">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-4" aria-label="Project brief input">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Describe Your Construction Project</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -208,10 +209,9 @@
     {/if}
   </section>
 
-  <!-- RIGHT MULTI-TRADE OUTPUT -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Multi-trade takeoff estimate">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Multi-trade takeoff estimate">
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="text-xs font-medium text-[var(--text-secondary)]">
             Matched Calculators ({result.modules.length} Trades Detected)

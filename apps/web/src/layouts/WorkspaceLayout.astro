@@ -3,8 +3,8 @@ import { ClientRouter } from "astro:transitions";
 import { SITE_CONFIG } from "@kerfkit/core";
 import RegionalBar from "../components/studio/RegionalBar.svelte";
 import StudioSidebar from "../components/studio/StudioSidebar.svelte";
-import ToolSearchModal from "../components/studio/ToolSearchModal.svelte";
 import "../styles/global.css";
+import ThemeInit from "./ThemeInit.astro";
 
 interface HreflangAlternate {
   lang: string;
@@ -29,8 +29,7 @@ const {
   title,
   description,
   canonicalPath,
-  discipline,
-  heading,
+  heading: originalHeading,
   subtitle = "",
   noindex = false,
   lang = "en",
@@ -39,6 +38,8 @@ const {
   maxWidthClass = "max-w-[1440px]",
 } = Astro.props;
 
+const heading = canonicalPath === "/planners/room-3d" ? "3D room planner" : originalHeading;
+const concrete = canonicalPath === "/calculators/concrete-calculator";
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.url).toString();
 const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
 ---
@@ -48,7 +49,7 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#141311" />
+    <meta name="theme-color" content="#2a2522" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -93,90 +94,20 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
       <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
 
-    <script is:inline>
-      (() => {
-        const apply = () => {
-          try {
-            const saved = localStorage.getItem("rookberry_theme_v1");
-            const dark =
-              saved === "dark" ||
-              (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-            document.documentElement.classList.toggle("dark", dark);
-          } catch {}
-        };
-        apply();
-        if (!window.__rookberryThemeHook) {
-          window.__rookberryThemeHook = true;
-          document.addEventListener("astro:after-swap", apply);
-        }
-      })();
-    </script>
+    <ThemeInit />
   </head>
-  <body class="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-    <!-- Edge-to-Edge 2027 Workspace App Shell Topbar -->
-    <header class="sticky top-0 z-40 h-14 border-b border-[var(--border-structural)] bg-[var(--glass-bg)] px-3 backdrop-blur-xl sm:px-5">
-      <div class="flex h-full items-center justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onclick="window.dispatchEvent(new CustomEvent('rookberry:toggle-drawer'))"
-            aria-label="Open studio navigation"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] lg:hidden"
-          >
-            ☰
-          </button>
-
-          <a href="/" class="flex shrink-0 items-center gap-2 font-bold tracking-tight text-[var(--text-primary)]">
-            <img
-              src="/brand/rookberry-mark-128.png"
-              width="26"
-              height="26"
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              class="h-[26px] w-[26px] shrink-0 rounded-[7px] shadow-sm ring-1 ring-black/15 dark:ring-white/15"
-            />
-            <span class="text-sm sm:text-base">{SITE_CONFIG.name}</span>
-          </a>
-
-          <span class="hidden text-xs text-[var(--border-strong)] sm:inline">/</span>
-          <span class="hidden truncate text-xs font-medium text-[var(--text-secondary)] md:inline">
-            {heading}
-          </span>
-        </div>
-
-        <div class="flex shrink-0 items-center gap-2">
-          <ToolSearchModal client:load />
-          <RegionalBar client:load />
-        </div>
-      </div>
-    </header>
-
-    <!-- Main 2-Zone App Shell: Left Collapsible Studio Rail + Workspace Canvas -->
-    <div class="flex min-w-0 flex-1">
+  <body class="flex min-h-screen flex-col">
+    <RegionalBar heading={concrete ? "Concrete calculator" : heading} client:load />
+    <main class="flex min-w-0 flex-1">
       <StudioSidebar currentPath={canonicalPath} client:load transition:persist="studio-sidebar" />
 
       <div class="flex min-w-0 flex-1 flex-col">
-        <div class="hero-atmosphere flex-1 border-b border-[var(--border-structural)]">
-          <div class={`mx-auto ${maxWidthClass} px-4 pt-5 pb-10 sm:px-6 lg:px-8`}>
-            <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p class="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-brass)]">
-                  Rookberry // {discipline}
-                </p>
-                <h1 class="mt-0.5 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-                  {heading}
-                </h1>
-              </div>
-              {subtitle && (
-                <p class="max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {subtitle}
-                </p>
-              )}
-            </header>
-
-            <slot />
-          </div>
+        <header class={concrete ? "sr-only" : "studio-heading"}>
+          <h1>{heading}</h1>
+          {subtitle && <p class="sr-only">{subtitle}</p>}
+        </header>
+        <div class:list={["studio-page flex-1", { "projects-page": canonicalPath === "/projects" }]}>
+          <slot />
         </div>
 
         {Astro.slots.has("below-fold") && (
@@ -214,14 +145,7 @@ const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
           </div>
         </footer>
       </div>
-    </div>
+    </main>
 
-    <script is:inline>
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("/sw.js").catch(() => {});
-        });
-      }
-    </script>
   </body>
 </html>

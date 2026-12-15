@@ -435,37 +435,33 @@
   });
 </script>
 
-<section class="hero-atmosphere relative overflow-hidden border-b border-[var(--border-structural)]">
+<section class="home-stage hero-atmosphere relative overflow-hidden border-b border-[var(--border-structural)]">
   <div class="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6 lg:pb-14 lg:pt-12">
     <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
       <!-- Left Editorial Copy -->
       <div class="space-y-5 lg:col-span-5">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--text-secondary)]">
-          Rookberry Spatial Calculator
-        </p>
-
         <h1 class="text-5xl font-bold tracking-[-0.035em] text-[var(--text-primary)] sm:text-6xl sm:leading-[1.01]">
-          Design,<br />calculate,<br />build.
+          Construction <br />calculators
         </h1>
 
         <p class="max-w-md text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-          Interactive 3D L-rooms, 2D plywood nesting, and contractor quotes engineered for US 1/16" inches, UK, and European metric standards.
+          Plan a room, lay out cuts and price materials. Work in feet and inches or metric, then save your quantities in one project.
         </p>
 
         <div class="flex flex-wrap items-center gap-3 pt-1">
           <a
-            href={openStudioHref}
+            href="#tools"
             class="inline-flex items-center gap-2 rounded-full bg-[var(--accent-blueprint)] px-6 py-3 text-sm font-semibold text-[var(--accent-blueprint-fg)] shadow-md transition-all hover:bg-[var(--accent-blueprint-hover)] hover:shadow-lg"
           >
-            <span>Open Studio</span>
+            <span>All calculators</span>
             <ArrowRight class="h-4 w-4" />
           </a>
 
           <a
-            href="/tools/sheet-cut-optimizer"
+            href={openStudioHref}
             class="inline-flex items-center gap-2 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
           >
-            2D Sheet Cut
+            Open 3D planner
           </a>
         </div>
       </div>
@@ -509,7 +505,7 @@
     <!-- Bottom Floating HUD Dock (Reference Image 4) -->
     <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
       <div class="hidden text-xs text-[var(--text-secondary)] lg:block">
-        Drag model to orbit · Adjust live bounds in dock
+        Drag to rotate the room
       </div>
 
       <div class="floating-dock mx-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl px-3 py-2 text-xs sm:gap-3 sm:px-4">
@@ -590,7 +586,7 @@
       </div>
 
       <div class="hidden font-mono-num text-xs text-[var(--text-secondary)] lg:block">
-        01 · Timber-Concrete L-Room
+        L-shaped room
       </div>
     </div>
   </div>

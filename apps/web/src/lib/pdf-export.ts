@@ -36,6 +36,17 @@ import type { StoredBomItem, StoredQuoteSettings } from "./db";
 
 function toPdfSafeText(text: string): string {
   return text
+    .replace(/[Ł]/g, "L")
+    .replace(/[ł]/g, "l")
+    .replace(/[Ø]/g, "O")
+    .replace(/[ø]/g, "o")
+    .replace(/[Æ]/g, "AE")
+    .replace(/[æ]/g, "ae")
+    .replace(/[Œ]/g, "OE")
+    .replace(/[œ]/g, "oe")
+    .replace(/[Đ]/g, "D")
+    .replace(/[đ]/g, "d")
+    .replace(/ß/g, "ss")
     .replace(/×/g, "x")
     .replace(/²/g, "2")
     .replace(/³/g, "3")
@@ -43,11 +54,88 @@ function toPdfSafeText(text: string): string {
     .replace(/•/g, "*")
     .replace(/€/g, "EUR ")
     .replace(/£/g, "GBP ")
+    .replace(/zł/gi, "PLN ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x20-\x7E]/g, " ");
 }
 
 function getPageDimensions(paper: PaperFormat): [number, number] {
   return paper === "letter" ? [612, 792] : [595.28, 841.89];
+}
+
+const BRAND_MARK_URL = "/brand/rookberry-mark-128.png";
+let brandMarkBytesPromise: Promise<Uint8Array | null> | null = null;
+
+function loadBrandMarkBytes(): Promise<Uint8Array | null> {
+  if (!brandMarkBytesPromise) {
+    brandMarkBytesPromise = fetch(BRAND_MARK_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? new Uint8Array(buf) : null))
+      .catch(() => null);
+  }
+  return brandMarkBytesPromise;
+}
+
+/**
+ * Stamps Rookberry branding onto a finished document and serializes it:
+ * - first page: 3D brand mark in the top-right header corner (optional)
+ * - every page: hairline footer with brand attribution and page numbers
+ */
+async function saveBrandedPdf(
+  doc: import("pdf-lib").PDFDocument,
+  options: { headerMark?: boolean; footerLabel?: string } = {},
+): Promise<Uint8Array> {
+  const { StandardFonts, rgb } = await import("pdf-lib");
+  const headerMark = options.headerMark ?? true;
+  const footerLabel = options.footerLabel ?? `${SITE_CONFIG.name} | ${SITE_CONFIG.domain}`;
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+
+  let mark: import("pdf-lib").PDFImage | null = null;
+  const markBytes = await loadBrandMarkBytes();
+  if (markBytes) {
+    try {
+      mark = await doc.embedPng(markBytes);
+    } catch {
+      mark = null;
+    }
+  }
+
+  const pages = doc.getPages();
+  const total = pages.length;
+  const ink = rgb(0.08, 0.075, 0.067);
+  const muted = rgb(0.5, 0.475, 0.44);
+  const hairline = rgb(0.886, 0.867, 0.831);
+
+  pages.forEach((page, index) => {
+    const { width, height } = page.getSize();
+    const margin = 40;
+
+    if (index === 0 && headerMark && mark) {
+      const size = 26;
+      page.drawImage(mark, { x: width - margin - size, y: height - 46, width: size, height: size });
+    }
+
+    page.drawLine({
+      start: { x: margin, y: 32 },
+      end: { x: width - margin, y: 32 },
+      thickness: 0.5,
+      color: hairline,
+    });
+
+    let textX = margin;
+    if (mark) {
+      page.drawImage(mark, { x: margin, y: 17, width: 10, height: 10 });
+      textX += 14;
+    }
+    page.drawText(toPdfSafeText(footerLabel), { x: textX, y: 19.5, size: 7.5, font, color: ink });
+
+    const pageLabel = `Page ${index + 1} of ${total}`;
+    const labelW = font.widthOfTextAtSize(pageLabel, 7.5);
+    page.drawText(pageLabel, { x: width - margin - labelW, y: 19.5, size: 7.5, font, color: muted });
+  });
+
+  return doc.save();
 }
 
 function triggerPdfDownload(bytes: Uint8Array, filename: string) {
@@ -92,14 +180,14 @@ export async function downloadLinearCutPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Stock: ${stockLabel} | Kerf: ${formatMm(result.input.sawKerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Boards needed: ${result.stockCount} | Waste: ${result.wastePercent}%`,
     ),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 24;
 
@@ -111,7 +199,7 @@ export async function downloadLinearCutPdf(options: {
       toPdfSafeText(
         `Board #${board.index}   Offcut: ${formatMm(board.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}${board.reusable ? " (Reusable)" : ""}`,
       ),
-      { x: margin, y, size: 10, font: fontBold, color: rgb(0.1, 0.14, 0.18) },
+      { x: margin, y, size: 10, font: fontBold, color: rgb(0.08, 0.075, 0.067) },
     );
     y -= 10;
 
@@ -122,8 +210,8 @@ export async function downloadLinearCutPdf(options: {
       y: barY,
       width: contentW,
       height: barH,
-      color: rgb(0.95, 0.96, 0.97),
-      borderColor: rgb(0.65, 0.72, 0.8),
+      color: rgb(0.965, 0.957, 0.94),
+      borderColor: rgb(0.773, 0.741, 0.69),
       borderWidth: 0.75,
     });
 
@@ -136,8 +224,8 @@ export async function downloadLinearCutPdf(options: {
         y: barY + 1,
         width: pw,
         height: barH - 2,
-        color: rgb(0.88, 0.93, 0.99),
-        borderColor: rgb(0.09, 0.3, 0.61),
+        color: rgb(0.918, 0.898, 0.863),
+        borderColor: rgb(0.2, 0.19, 0.17),
         borderWidth: 0.6,
       });
       if (pw > 38) {
@@ -149,7 +237,7 @@ export async function downloadLinearCutPdf(options: {
           y: barY + 8,
           size: 7.5,
           font: mono,
-          color: rgb(0.07, 0.16, 0.3),
+          color: rgb(0.08, 0.075, 0.067),
         });
       }
     }
@@ -166,12 +254,12 @@ export async function downloadLinearCutPdf(options: {
       y,
       size: 8,
       font: mono,
-      color: rgb(0.32, 0.37, 0.42),
+      color: rgb(0.44, 0.415, 0.38),
     });
     y -= 18;
   }
 
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-cut-list.pdf");
 }
 
@@ -200,14 +288,14 @@ export async function downloadDrywallPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Net Area: ${formatArea(result.geometry.netAreaM2, unitSystem)} | Sheet: ${result.sheetPreset.shortLabel} | Scenario: ${result.activeScenario.label}`,
     ),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 24;
 
@@ -225,9 +313,9 @@ export async function downloadDrywallPdf(options: {
     y: originY,
     width: drawW,
     height: drawH,
-    borderColor: rgb(0.2, 0.25, 0.3),
+    borderColor: rgb(0.24, 0.225, 0.2),
     borderWidth: 1,
-    color: rgb(0.97, 0.98, 0.99),
+    color: rgb(0.965, 0.957, 0.94),
   });
 
   const layer1 = result.primarySheetLayout.layers[0]?.placements ?? [];
@@ -239,8 +327,8 @@ export async function downloadDrywallPdf(options: {
       y: ry,
       width: p.widthMm * scale,
       height: p.heightMm * scale,
-      color: p.whole ? rgb(0.89, 0.94, 1) : rgb(0.99, 0.95, 0.87),
-      borderColor: rgb(0.15, 0.36, 0.65),
+      color: p.whole ? rgb(0.918, 0.898, 0.863) : rgb(0.961, 0.925, 0.863),
+      borderColor: rgb(0.2, 0.19, 0.17),
       borderWidth: 0.6,
     });
   }
@@ -251,7 +339,7 @@ export async function downloadDrywallPdf(options: {
     y,
     size: 12,
     font: fontBold,
-    color: rgb(0.08, 0.12, 0.16),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
 
@@ -267,19 +355,19 @@ export async function downloadDrywallPdf(options: {
       y,
       size: 9.5,
       font,
-      color: rgb(0.12, 0.15, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     page.drawText(toPdfSafeText(price), {
       x: pageW - margin - 45,
       y,
       size: 9.5,
       font: mono,
-      color: rgb(0.12, 0.15, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     y -= 16;
   }
 
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-drywall-takeoff.pdf");
 }
 
@@ -307,7 +395,7 @@ export async function downloadProjectBomPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(toPdfSafeText(`Project: ${projectName} | Items: ${items.length}`), {
@@ -315,7 +403,7 @@ export async function downloadProjectBomPdf(options: {
     y,
     size: 10,
     font,
-    color: rgb(0.3, 0.35, 0.4),
+    color: rgb(0.42, 0.395, 0.36),
   });
   y -= 24;
 
@@ -330,14 +418,14 @@ export async function downloadProjectBomPdf(options: {
     const mark = item.checked ? "[x]" : "[ ]";
     page.drawText(
       toPdfSafeText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} - ${item.name}`.slice(0, 72)),
-      { x: margin, y, size: 9.5, font, color: rgb(0.12, 0.16, 0.2) },
+      { x: margin, y, size: 9.5, font, color: rgb(0.13, 0.122, 0.11) },
     );
     page.drawText(toPdfSafeText(`${currencySymbol}${lineCost.toFixed(2)}`), {
       x: pageW - margin - 60,
       y,
       size: 9.5,
       font: mono,
-      color: rgb(0.12, 0.16, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     y -= 16;
   }
@@ -348,10 +436,10 @@ export async function downloadProjectBomPdf(options: {
     y,
     size: 12,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.604, 0.424, 0.184),
   });
 
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-project-bom.pdf");
 }
 
@@ -387,24 +475,24 @@ export async function downloadClientQuotePdf(options: {
     y,
     size: 18,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   page.drawText(toPdfSafeText(`PROPOSAL #${quoteNum}`), {
     x: pageW - margin - 130,
     y,
     size: 12,
     font: fontBold,
-    color: rgb(0.12, 0.16, 0.22),
+    color: rgb(0.13, 0.122, 0.11),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(`Prepared for: ${client}  |  Project: ${projectName}`),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 14;
   page.drawText(
     toPdfSafeText(`Date: ${todayStr}  |  Valid for ${settings.validDays} days`),
-    { x: margin, y, size: 9, font, color: rgb(0.4, 0.45, 0.5) },
+    { x: margin, y, size: 9, font, color: rgb(0.5, 0.475, 0.44) },
   );
   y -= 24;
 
@@ -414,12 +502,12 @@ export async function downloadClientQuotePdf(options: {
     y: y - 4,
     width: contentW,
     height: 18,
-    color: rgb(0.93, 0.96, 0.99),
+    color: rgb(0.933, 0.918, 0.886),
   });
-  page.drawText("Description", { x: margin + 6, y: y + 1, size: 9, font: fontBold, color: rgb(0.1, 0.16, 0.24) });
-  page.drawText("Qty", { x: pageW - margin - 175, y: y + 1, size: 9, font: fontBold, color: rgb(0.1, 0.16, 0.24) });
-  page.drawText("Unit", { x: pageW - margin - 120, y: y + 1, size: 9, font: fontBold, color: rgb(0.1, 0.16, 0.24) });
-  page.drawText("Amount", { x: pageW - margin - 56, y: y + 1, size: 9, font: fontBold, color: rgb(0.1, 0.16, 0.24) });
+  page.drawText("Description", { x: margin + 6, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
+  page.drawText("Qty", { x: pageW - margin - 175, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
+  page.drawText("Unit", { x: pageW - margin - 120, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
+  page.drawText("Amount", { x: pageW - margin - 56, y: y + 1, size: 9, font: fontBold, color: rgb(0.08, 0.075, 0.067) });
   y -= 20;
 
   for (const line of quote.lines) {
@@ -432,28 +520,28 @@ export async function downloadClientQuotePdf(options: {
       y,
       size: 9,
       font,
-      color: rgb(0.12, 0.16, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     page.drawText(toPdfSafeText(`${line.quantity} ${line.unitLabel}`.slice(0, 12)), {
       x: pageW - margin - 175,
       y,
       size: 9,
       font: mono,
-      color: rgb(0.25, 0.3, 0.36),
+      color: rgb(0.39, 0.365, 0.333),
     });
     page.drawText(toPdfSafeText(`${currencySymbol}${line.clientUnitPrice.toFixed(2)}`), {
       x: pageW - margin - 120,
       y,
       size: 9,
       font: mono,
-      color: rgb(0.25, 0.3, 0.36),
+      color: rgb(0.39, 0.365, 0.333),
     });
     page.drawText(toPdfSafeText(`${currencySymbol}${line.clientLineTotal.toFixed(2)}`), {
       x: pageW - margin - 62,
       y,
       size: 9,
       font: mono,
-      color: rgb(0.1, 0.14, 0.2),
+      color: rgb(0.08, 0.075, 0.067),
     });
     y -= 15;
   }
@@ -474,14 +562,14 @@ export async function downloadClientQuotePdf(options: {
       y,
       size: 9,
       font: fontBold,
-      color: rgb(0.12, 0.16, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     page.drawText(toPdfSafeText(`${currencySymbol}${quote.laborTotal.toFixed(2)}`), {
       x: pageW - margin - 62,
       y,
       size: 9,
       font: mono,
-      color: rgb(0.1, 0.14, 0.2),
+      color: rgb(0.08, 0.075, 0.067),
     });
     y -= 18;
   }
@@ -492,19 +580,19 @@ export async function downloadClientQuotePdf(options: {
     start: { x: pageW - margin - 220, y: y + 6 },
     end: { x: pageW - margin, y: y + 6 },
     thickness: 0.8,
-    color: rgb(0.75, 0.8, 0.86),
+    color: rgb(0.773, 0.741, 0.69),
   });
 
   const totalsX = pageW - margin - 210;
   const valX = pageW - margin - 68;
 
-  page.drawText("Subtotal:", { x: totalsX, y: y - 8, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) });
+  page.drawText("Subtotal:", { x: totalsX, y: y - 8, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) });
   page.drawText(toPdfSafeText(`${currencySymbol}${quote.preTaxSubtotal.toFixed(2)}`), {
     x: valX,
     y: y - 8,
     size: 9.5,
     font: mono,
-    color: rgb(0.12, 0.16, 0.22),
+    color: rgb(0.13, 0.122, 0.11),
   });
 
   page.drawText(toPdfSafeText(`${taxLabel} (${quote.input.taxPercent}%):`), {
@@ -512,14 +600,14 @@ export async function downloadClientQuotePdf(options: {
     y: y - 24,
     size: 9.5,
     font,
-    color: rgb(0.25, 0.3, 0.36),
+    color: rgb(0.39, 0.365, 0.333),
   });
   page.drawText(toPdfSafeText(`${currencySymbol}${quote.taxAmount.toFixed(2)}`), {
     x: valX,
     y: y - 24,
     size: 9.5,
     font: mono,
-    color: rgb(0.12, 0.16, 0.22),
+    color: rgb(0.13, 0.122, 0.11),
   });
 
   page.drawText("Total Estimate:", {
@@ -527,26 +615,26 @@ export async function downloadClientQuotePdf(options: {
     y: y - 44,
     size: 12,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   page.drawText(toPdfSafeText(`${currencySymbol}${quote.grandTotal.toFixed(2)}`), {
     x: valX,
     y: y - 44,
     size: 12,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.604, 0.424, 0.184),
   });
 
   y -= 74;
   if (settings.notes.trim() && y > 80) {
-    page.drawText("Scope & Terms:", { x: margin, y, size: 9.5, font: fontBold, color: rgb(0.15, 0.2, 0.28) });
+    page.drawText("Scope & Terms:", { x: margin, y, size: 9.5, font: fontBold, color: rgb(0.18, 0.17, 0.15) });
     y -= 13;
     page.drawText(toPdfSafeText(settings.notes.trim().slice(0, 180)), {
       x: margin,
       y,
       size: 8.5,
       font,
-      color: rgb(0.3, 0.35, 0.4),
+      color: rgb(0.42, 0.395, 0.36),
     });
     y -= 28;
   }
@@ -557,11 +645,14 @@ export async function downloadClientQuotePdf(options: {
       y: Math.max(46, y),
       size: 9,
       font,
-      color: rgb(0.25, 0.3, 0.36),
+      color: rgb(0.39, 0.365, 0.333),
     });
   }
 
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc, {
+    headerMark: false,
+    footerLabel: `Estimate prepared with ${SITE_CONFIG.name} | ${SITE_CONFIG.domain}`,
+  });
   triggerPdfDownload(bytes, "rookberry-client-quote.pdf");
 }
 
@@ -587,7 +678,7 @@ async function appendMaterialChecklistToPdf(
     y,
     size: 12,
     font: fontBold,
-    color: rgb(0.08, 0.12, 0.16),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
 
@@ -603,16 +694,26 @@ async function appendMaterialChecklistToPdf(
       y,
       size: 9.5,
       font,
-      color: rgb(0.12, 0.15, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     page.drawText(toPdfSafeText(price), {
       x: pageW - margin - 50,
       y,
       size: 9.5,
       font: mono,
-      color: rgb(0.12, 0.15, 0.2),
+      color: rgb(0.13, 0.122, 0.11),
     });
     y -= 16;
+  }
+
+  if (materials.length === 0) {
+    page.drawText("Out of standard catalog range - engineered selection required (no items scheduled).", {
+      x: margin,
+      y,
+      size: 9.5,
+      font,
+      color: rgb(0.604, 0.424, 0.184),
+    });
   }
 }
 
@@ -640,14 +741,14 @@ export async function downloadConcretePdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Shape: ${result.input.shape.toUpperCase()} | Net: ${formatVolume(result.exactVolumeM3, unitSystem)} | Order: ${result.activeScenario.orderDisplay} (${result.activeScenario.label})`,
     ),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 28;
 
@@ -664,7 +765,7 @@ export async function downloadConcretePdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-concrete-takeoff.pdf");
 }
 
@@ -693,14 +794,14 @@ export async function downloadDeckPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Area: ${formatArea(result.deckAreaM2, unitSystem)} | Boards: ${result.activeScenario.purchaseBoards} (${result.wastePercent}% cut waste) | Joists: ${result.joistCount}`,
     ),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 24;
 
@@ -716,9 +817,9 @@ export async function downloadDeckPdf(options: {
     y: originY,
     width: drawW,
     height: drawH,
-    borderColor: rgb(0.2, 0.25, 0.3),
+    borderColor: rgb(0.24, 0.225, 0.2),
     borderWidth: 1,
-    color: rgb(0.96, 0.97, 0.98),
+    color: rgb(0.965, 0.957, 0.94),
   });
 
   for (const p of result.placements.slice(0, 600)) {
@@ -727,8 +828,8 @@ export async function downloadDeckPdf(options: {
       y: originY + (result.crossWidthMm - p.yMm - p.widthMm) * scale,
       width: p.lengthMm * scale,
       height: p.widthMm * scale,
-      color: p.cut ? rgb(0.99, 0.95, 0.87) : rgb(0.89, 0.94, 1),
-      borderColor: rgb(0.15, 0.36, 0.65),
+      color: p.cut ? rgb(0.961, 0.925, 0.863) : rgb(0.918, 0.898, 0.863),
+      borderColor: rgb(0.2, 0.19, 0.17),
       borderWidth: 0.4,
     });
   }
@@ -747,7 +848,7 @@ export async function downloadDeckPdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-deck-plan.pdf");
 }
 
@@ -776,14 +877,14 @@ export async function downloadTilePdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Area: ${formatArea(result.roomAreaM2, unitSystem)} | Boxes: ${result.activeScenario.purchaseBoxes} (${result.activeScenario.purchaseTiles} tiles) | Pattern: ${result.input.pattern}`,
     ),
-    { x: margin, y, size: 10, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 24;
 
@@ -799,9 +900,9 @@ export async function downloadTilePdf(options: {
       y: originY,
       width: drawW,
       height: drawH,
-      borderColor: rgb(0.2, 0.25, 0.3),
+      borderColor: rgb(0.24, 0.225, 0.2),
       borderWidth: 1,
-      color: rgb(0.96, 0.97, 0.98),
+      color: rgb(0.965, 0.957, 0.94),
     });
 
     for (const c of result.previewCells.slice(0, 600)) {
@@ -810,8 +911,8 @@ export async function downloadTilePdf(options: {
         y: originY + (result.input.roomWidthMm - c.yMm - c.heightMm) * scale,
         width: c.widthMm * scale,
         height: c.heightMm * scale,
-        color: c.whole ? rgb(0.89, 0.94, 1) : rgb(0.99, 0.95, 0.87),
-        borderColor: rgb(0.15, 0.36, 0.65),
+        color: c.whole ? rgb(0.918, 0.898, 0.863) : rgb(0.961, 0.925, 0.863),
+        borderColor: rgb(0.2, 0.19, 0.17),
         borderWidth: 0.4,
       });
     }
@@ -831,7 +932,7 @@ export async function downloadTilePdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-tile-layout.pdf");
 }
 
@@ -859,14 +960,14 @@ export async function downloadStairsPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Risers: ${result.riserCount} @ ${formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Treads: ${result.treadCount} @ ${formatMm(result.input.treadRunMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Throat: ${formatMm(result.throatDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
     ),
-    { x: margin, y, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 28;
 
@@ -883,7 +984,7 @@ export async function downloadStairsPdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-stair-stringer.pdf");
 }
 
@@ -911,14 +1012,14 @@ export async function downloadRoofingPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Area: ${formatArea(result.roofAreaM2, unitSystem)} (${result.roofSquares} sq) | Pitch: ${result.input.pitchRisePer12}:12 (${result.pitchAngleDeg} deg) | Order: ${formatArea(result.activeScenario.areaM2, unitSystem)}`,
     ),
-    { x: margin, y, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 28;
 
@@ -935,7 +1036,7 @@ export async function downloadRoofingPdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-roofing-takeoff.pdf");
 }
 
@@ -963,14 +1064,14 @@ export async function downloadLandscapePdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Footprint: ${formatArea(result.totalAreaM2, unitSystem)} | Order: ${result.activeScenario.orderDisplay} (${formatWeight(result.activeScenario.weightKg, result.input.marketStandard)})`,
     ),
-    { x: margin, y, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 28;
 
@@ -987,7 +1088,7 @@ export async function downloadLandscapePdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-landscape-takeoff.pdf");
 }
 
@@ -1015,14 +1116,14 @@ export async function downloadRoom3dPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Room: ${formatMm(result.input.roomLengthMm, unitSystem)} x ${formatMm(result.input.roomWidthMm, unitSystem)} x ${formatMm(result.input.ceilingHeightMm, unitSystem)} | Floor: ${formatArea(result.floorAreaM2, unitSystem)} | Net Walls: ${formatArea(result.netWallAreaM2, unitSystem)}`,
     ),
-    { x: margin, y, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 28;
 
@@ -1039,7 +1140,7 @@ export async function downloadRoom3dPdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-room-3d-schedule.pdf");
 }
 
@@ -1067,7 +1168,7 @@ async function downloadSimpleChecklistPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(toPdfSafeText(options.subtitle), {
@@ -1075,7 +1176,7 @@ async function downloadSimpleChecklistPdf(options: {
     y,
     size: 9.5,
     font,
-    color: rgb(0.25, 0.3, 0.36),
+    color: rgb(0.39, 0.365, 0.333),
   });
   y -= 28;
 
@@ -1092,7 +1193,7 @@ async function downloadSimpleChecklistPdf(options: {
     mono,
     rgb,
   );
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, options.filename);
 }
 
@@ -1267,14 +1368,14 @@ export async function downloadPanelCutPdf(options: {
     y,
     size: 16,
     font: fontBold,
-    color: rgb(0.08, 0.22, 0.45),
+    color: rgb(0.08, 0.075, 0.067),
   });
   y -= 18;
   page.drawText(
     toPdfSafeText(
       `Sheet: ${stockLabel} | Kerf: ${formatMm(result.input.kerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Total Sheets: ${result.totalSheets} (${currencySymbol}${(result.totalSheets * unitPrice).toFixed(0)}) | Waste: ${result.wastePercent}%`,
     ),
-    { x: margin, y, size: 9.5, font, color: rgb(0.25, 0.3, 0.36) },
+    { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },
   );
   y -= 24;
 
@@ -1298,7 +1399,7 @@ export async function downloadPanelCutPdf(options: {
       toPdfSafeText(
         `Sheet #${sheet.index} - ${sheet.placements.length} pieces | Used: ${sheet.usedAreaM2} m2 | Waste: ${sheet.wastePercent}%`,
       ),
-      { x: margin, y, size: 10.5, font: fontBold, color: rgb(0.1, 0.14, 0.2) },
+      { x: margin, y, size: 10.5, font: fontBold, color: rgb(0.08, 0.075, 0.067) },
     );
     y -= 12;
 
@@ -1308,8 +1409,8 @@ export async function downloadPanelCutPdf(options: {
       y: originY,
       width: drawW,
       height: drawH,
-      color: rgb(0.97, 0.98, 0.99),
-      borderColor: rgb(0.22, 0.27, 0.34),
+      color: rgb(0.965, 0.957, 0.94),
+      borderColor: rgb(0.3, 0.28, 0.255),
       borderWidth: 1,
     });
 
@@ -1339,8 +1440,8 @@ export async function downloadPanelCutPdf(options: {
         y: py,
         width: pw,
         height: ph,
-        color: rgb(0.88, 0.94, 1),
-        borderColor: rgb(0.09, 0.3, 0.61),
+        color: rgb(0.918, 0.898, 0.863),
+        borderColor: rgb(0.2, 0.19, 0.17),
         borderWidth: 0.8,
       });
 
@@ -1353,7 +1454,7 @@ export async function downloadPanelCutPdf(options: {
           y: py + ph - 11,
           size: 7,
           font: fontBold,
-          color: rgb(0.06, 0.12, 0.22),
+          color: rgb(0.08, 0.075, 0.067),
         });
         const dimText = toPdfSafeText(
           `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}x${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
@@ -1364,37 +1465,74 @@ export async function downloadPanelCutPdf(options: {
             y: py + ph - 20,
             size: 6.5,
             font: mono,
-            color: rgb(0.22, 0.28, 0.36),
+            color: rgb(0.3, 0.28, 0.255),
           });
         }
       }
     }
 
-    // Side checklist beside diagram
+    // Side checklist beside diagram, continuing seamlessly across columns/pages
     const listX = margin + drawW + 16;
     let listY = y - 10;
-    page.drawText("Cut Checklist:", {
+    page.drawText(`Cut Checklist (${sheet.placements.length}):`, {
       x: listX,
       y: listY,
       size: 8.5,
       font: fontBold,
-      color: rgb(0.15, 0.2, 0.28),
+      color: rgb(0.18, 0.17, 0.15),
     });
     listY -= 12;
-    for (const piece of sheet.placements.slice(0, 14)) {
-      if (listY < originY + 4) break;
+
+    let placedInSide = 0;
+    for (let i = 0; i < sheet.placements.length; i++) {
+      if (listY < originY + 8) break;
+      const piece = sheet.placements[i]!;
       const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
       page.drawText(
-        toPdfSafeText(`[ ] ${piece.label.slice(0, 14)} (${dim})${piece.rotated ? " R" : ""}`),
-        { x: listX, y: listY, size: 7.5, font: mono, color: rgb(0.18, 0.23, 0.3) },
+        toPdfSafeText(`#${i + 1} [ ] ${piece.label.slice(0, 13)} (${dim})${piece.rotated ? " R" : ""}`),
+        { x: listX, y: listY, size: 7.5, font: mono, color: rgb(0.24, 0.225, 0.2) },
       );
       listY -= 10.5;
+      placedInSide = i + 1;
     }
 
-    y = originY - 26;
+    y = originY - 22;
+
+    // Paginate any remaining pieces in a full-width 2-column checklist below the sheet diagram
+    if (placedInSide < sheet.placements.length) {
+      if (y < 76) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 42;
+      }
+      page.drawText(
+        toPdfSafeText(`Sheet #${sheet.index} Checklist Continued (#${placedInSide + 1}-#${sheet.placements.length}):`),
+        { x: margin, y, size: 8.5, font: fontBold, color: rgb(0.18, 0.17, 0.15) },
+      );
+      y -= 13;
+
+      const colW = contentW / 2;
+      for (let i = placedInSide; i < sheet.placements.length; i += 2) {
+        if (y < 54) {
+          page = doc.addPage([pageW, pageH]);
+          y = pageH - 42;
+        }
+        for (let col = 0; col < 2; col++) {
+          const idx = i + col;
+          if (idx >= sheet.placements.length) break;
+          const piece = sheet.placements[idx]!;
+          const dim = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} x ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`;
+          page.drawText(
+            toPdfSafeText(`#${idx + 1} [ ] ${piece.label.slice(0, 20)} (${dim})${piece.rotated ? " R" : ""}`),
+            { x: margin + col * colW, y, size: 7.5, font: mono, color: rgb(0.24, 0.225, 0.2) },
+          );
+        }
+        y -= 11;
+      }
+      y -= 10;
+    }
   }
 
-  const bytes = await doc.save();
+  const bytes = await saveBrandedPdf(doc);
   triggerPdfDownload(bytes, "rookberry-sheet-cut-plan.pdf");
 }
 

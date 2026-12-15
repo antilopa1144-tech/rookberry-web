@@ -12,10 +12,18 @@ const STORAGE_KEY_MARKET = "rookberry_market_v1";
 const STORAGE_KEY_UNITS = "rookberry_units_v1";
 const STORAGE_KEY_THEME = "rookberry_theme_v1";
 
+function readPreference(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function savePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Storage is optional in embeds. */ }
+}
+
 class RegionStore {
   marketStandard = $state<MarketStandard>("us");
   unitSystem = $state<UnitSystem>("imperial_frac");
-  theme = $state<ThemeMode>("light");
+  theme = $state<ThemeMode>("dark");
   bomCount = $state<number>(0);
   initialized = $state<boolean>(false);
 
@@ -26,15 +34,8 @@ class RegionStore {
   initFromEnvironment(overrideMarket?: MarketStandard | null) {
     if (typeof window === "undefined") return;
 
-    const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
-    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    const nextTheme: ThemeMode =
-      savedTheme === "dark" || savedTheme === "light"
-        ? savedTheme
-        : prefersDark
-          ? "dark"
-          : "light";
-    this.setTheme(nextTheme, false);
+    // ThemeInit has already resolved the embed URL, saved choice and default.
+    this.setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light", false);
 
     if (overrideMarket && REGION_PRESETS[overrideMarket]) {
       this.applyRegionPreset(overrideMarket, false);
@@ -42,8 +43,8 @@ class RegionStore {
       return;
     }
 
-    const savedMarket = localStorage.getItem(STORAGE_KEY_MARKET) as MarketStandard | null;
-    const savedUnits = localStorage.getItem(STORAGE_KEY_UNITS) as UnitSystem | null;
+    const savedMarket = readPreference(STORAGE_KEY_MARKET) as MarketStandard | null;
+    const savedUnits = readPreference(STORAGE_KEY_UNITS) as UnitSystem | null;
 
     if (savedMarket && REGION_PRESETS[savedMarket]) {
       this.marketStandard = savedMarket;
@@ -77,7 +78,7 @@ class RegionStore {
         data.detected === true &&
         data.marketStandard &&
         REGION_PRESETS[data.marketStandard] &&
-        !localStorage.getItem(STORAGE_KEY_MARKET)
+        !readPreference(STORAGE_KEY_MARKET)
       ) {
         this.applyRegionPreset(data.marketStandard, false);
       }
@@ -90,15 +91,16 @@ class RegionStore {
     this.marketStandard = market;
     this.unitSystem = REGION_PRESETS[market].unitSystem;
     if (persist && typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY_MARKET, market);
-      localStorage.setItem(STORAGE_KEY_UNITS, this.unitSystem);
+      savePreference(STORAGE_KEY_MARKET, market);
+      savePreference(STORAGE_KEY_UNITS, this.unitSystem);
     }
   }
 
   setUnitSystem(unitSystem: UnitSystem, persist = true) {
     this.unitSystem = unitSystem;
     if (persist && typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY_UNITS, unitSystem);
+      savePreference(STORAGE_KEY_MARKET, this.marketStandard);
+      savePreference(STORAGE_KEY_UNITS, unitSystem);
     }
   }
 
@@ -108,7 +110,7 @@ class RegionStore {
       document.documentElement.classList.toggle("dark", theme === "dark");
     }
     if (persist && typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY_THEME, theme);
+      savePreference(STORAGE_KEY_THEME, theme);
     }
   }
 

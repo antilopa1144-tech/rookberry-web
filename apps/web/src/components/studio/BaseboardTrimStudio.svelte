@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     Check,
@@ -153,9 +154,95 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Baseboard & crown inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- 2D Perimeter + 1D Cut Strips -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          Room Miter Plan &amp; Optimized Cut Sticks
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Net Run: {formatLinear(result.netLinearM, unitSystem)} · {result.insideCorners} inside / {result.outsideCorners} outside corners
+        </p>
+      </div>
+      <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
+        {result.cutList.stockCount} Exact Sticks ({result.cutList.wastePercent}% waste)
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <!-- SVG Room Perimeter -->
+      <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
+        <svg
+          viewBox={`-250 -250 ${result.input.roomLengthMm + 500} ${result.input.roomWidthMm + 500}`}
+          class="h-44 w-full"
+          role="img"
+          aria-label="Room perimeter trim diagram"
+        >
+          {#if result.input.roomShape === "l-shape"}
+            {@const L = result.input.roomLengthMm}
+            {@const W = result.input.roomWidthMm}
+            {@const cL = result.input.cutoutLengthMm}
+            {@const cW = result.input.cutoutWidthMm}
+            <polygon
+              points={`0,0 ${L},0 ${L},${W - cW} ${L - cL},${W - cW} ${L - cL},${W} 0,${W}`}
+              stroke-width={Math.max(45, L * 0.018)}
+              class="fill-[var(--bg-subtle)] stroke-[var(--accent-blueprint)]"
+            />
+          {:else}
+            <rect
+              x="0"
+              y="0"
+              width={result.input.roomLengthMm}
+              height={result.input.roomWidthMm}
+              stroke-width={Math.max(45, result.input.roomLengthMm * 0.018)}
+              class="fill-[var(--bg-subtle)] stroke-[var(--accent-blueprint)]"
+            />
+          {/if}
+          <text
+            x={result.input.roomLengthMm / 2}
+            y={-75}
+            text-anchor="middle"
+            font-size={Math.max(150, result.input.roomLengthMm * 0.055)}
+            class="fill-[var(--text-secondary)] font-mono-num"
+          >
+            {formatMm(result.input.roomLengthMm, unitSystem)}
+          </text>
+        </svg>
+      </div>
+
+      <!-- Compact 1D Cut Sticks -->
+      <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
+        <div class="text-xs font-semibold text-[var(--text-primary)]">
+          Shop Cut List ({formatMm(result.input.stockLengthMm, unitSystem, { metricUnit: "m" })} sticks)
+        </div>
+        <div class="max-h-36 space-y-1.5 overflow-y-auto pr-1">
+          {#each result.cutList.stock as stick (stick.index)}
+            <div class="text-[11px]">
+              <div class="font-mono-num flex justify-between text-[var(--text-secondary)]">
+                <span>Stick #{stick.index}</span>
+                <span>Drop: {formatMm(stick.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}</span>
+              </div>
+              <div class="mt-0.5 flex h-5 w-full gap-0.5 rounded bg-[var(--bg-subtle)] p-0.5">
+                {#each stick.placements as p (p.id)}
+                  <div
+                    class="font-mono-num flex items-center justify-center overflow-hidden rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] px-1 text-[9px] font-semibold text-[var(--text-primary)]"
+                    style={`width:${(p.lengthMm / result.input.stockLengthMm) * 100}%`}
+                    title={`${p.label}: ${formatMm(p.lengthMm, unitSystem)}`}
+                  >
+                    {p.label.slice(0, 6)}
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/each}
+        </div>
+      </div>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Baseboard & crown inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Room Perimeter &amp; Trim Profile</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -239,7 +326,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1000}
         maxMm={25000}
-        compact
       />
       <SmartDimensionInput
         label="Room Width"
@@ -248,7 +334,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1000}
         maxMm={25000}
-        compact
       />
     </div>
 
@@ -261,7 +346,6 @@
           defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
           minMm={300}
           maxMm={Math.max(400, input.roomLengthMm - 400)}
-          compact
         />
         <SmartDimensionInput
           label="Notch Cutout Width"
@@ -270,7 +354,6 @@
           defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
           minMm={300}
           maxMm={Math.max(400, input.roomWidthMm - 400)}
-          compact
         />
       </div>
     {/if}
@@ -289,7 +372,6 @@
         metricUnit="mm"
         minMm={500}
         maxMm={3500}
-        compact
       />
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
         Extra Out Corners
@@ -305,101 +387,15 @@
     {/if}
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Trim perimeter and cut list">
-    <!-- 2D Perimeter + 1D Cut Strips -->
-    <div class="studio-canvas space-y-3 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-            Room Miter Plan &amp; Optimized Cut Sticks
-          </h3>
-          <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-            Net Run: {formatLinear(result.netLinearM, unitSystem)} · {result.insideCorners} inside / {result.outsideCorners} outside corners
-          </p>
-        </div>
-        <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
-          {result.cutList.stockCount} Exact Sticks ({result.cutList.wastePercent}% waste)
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <!-- SVG Room Perimeter -->
-        <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
-          <svg
-            viewBox={`-250 -250 ${result.input.roomLengthMm + 500} ${result.input.roomWidthMm + 500}`}
-            class="h-44 w-full"
-            role="img"
-            aria-label="Room perimeter trim diagram"
-          >
-            {#if result.input.roomShape === "l-shape"}
-              {@const L = result.input.roomLengthMm}
-              {@const W = result.input.roomWidthMm}
-              {@const cL = result.input.cutoutLengthMm}
-              {@const cW = result.input.cutoutWidthMm}
-              <polygon
-                points={`0,0 ${L},0 ${L},${W - cW} ${L - cL},${W - cW} ${L - cL},${W} 0,${W}`}
-                stroke-width={Math.max(45, L * 0.018)}
-                class="fill-[var(--bg-subtle)] stroke-[var(--accent-blueprint)]"
-              />
-            {:else}
-              <rect
-                x="0"
-                y="0"
-                width={result.input.roomLengthMm}
-                height={result.input.roomWidthMm}
-                stroke-width={Math.max(45, result.input.roomLengthMm * 0.018)}
-                class="fill-[var(--bg-subtle)] stroke-[var(--accent-blueprint)]"
-              />
-            {/if}
-            <text
-              x={result.input.roomLengthMm / 2}
-              y={-75}
-              text-anchor="middle"
-              font-size={Math.max(150, result.input.roomLengthMm * 0.055)}
-              class="fill-[var(--text-secondary)] font-mono-num"
-            >
-              {formatMm(result.input.roomLengthMm, unitSystem)}
-            </text>
-          </svg>
-        </div>
-
-        <!-- Compact 1D Cut Sticks -->
-        <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
-          <div class="text-xs font-semibold text-[var(--text-primary)]">
-            Shop Cut List ({formatMm(result.input.stockLengthMm, unitSystem, { metricUnit: "m" })} sticks)
-          </div>
-          <div class="max-h-36 space-y-1.5 overflow-y-auto pr-1">
-            {#each result.cutList.stock as stick (stick.index)}
-              <div class="text-[11px]">
-                <div class="font-mono-num flex justify-between text-[var(--text-secondary)]">
-                  <span>Stick #{stick.index}</span>
-                  <span>Drop: {formatMm(stick.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}</span>
-                </div>
-                <div class="mt-0.5 flex h-5 w-full gap-0.5 rounded bg-[var(--bg-subtle)] p-0.5">
-                  {#each stick.placements as p (p.id)}
-                    <div
-                      class="font-mono-num flex items-center justify-center overflow-hidden rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] px-1 text-[9px] font-semibold text-[var(--text-primary)]"
-                      style={`width:${(p.lengthMm / result.input.stockLengthMm) * 100}%`}
-                      title={`${p.label}: ${formatMm(p.lengthMm, unitSystem)}`}
-                    >
-                      {p.label.slice(0, 6)}
-                    </div>
-                  {/each}
-                </div>
-              </div>
-            {/each}
-          </div>
-        </div>
-      </div>
-    </div>
+  <section id="estimate" class="studio-output space-y-4" aria-label="Trim perimeter and cut list">
 
     <!-- Scenarios & Shopping List -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -410,7 +406,7 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="text-xs font-medium text-[var(--text-secondary)]">Trim Sticks to Buy</div>
           <div class="font-mono-num mt-0.5 text-2xl font-bold text-[var(--accent-brass)]">

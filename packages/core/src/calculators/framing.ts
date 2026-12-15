@@ -44,6 +44,8 @@ export interface FramingOpeningFrame {
 export interface FramingCalculatorResult {
   input: FramingCalculatorInput;
   studLengthMm: number;
+  studStockLenMm: number | null;
+  exceedsStockLength: boolean;
   platePieces: number;
   fullStudCount: number;
   kingStudCount: number;
@@ -55,6 +57,7 @@ export interface FramingCalculatorResult {
   studPositionsMm: number[];
   openingFrames: FramingOpeningFrame[];
   materials: MaterialLineItem[];
+  warnings: string[];
   mathProof: MathProofStep[];
 }
 
@@ -179,19 +182,17 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   const wallLengthMm = clamp(raw.wallLengthMm, 600, 30_000);
   const wallHeightMm = clamp(raw.wallHeightMm, 1200, 5_000);
   const studSpacingMm = clamp(raw.studSpacingMm, 300, 800);
-  const stockLenMm = isUs
-    ? wallHeightMm <= 2450
-      ? 8 * MM_PER_FOOT
-      : wallHeightMm <= 3060
-        ? 10 * MM_PER_FOOT
-        : 12 * MM_PER_FOOT
-    : wallHeightMm <= 2450
-      ? 2400
-      : 3000;
 
   const plateThicknessMm = 38.1; // 1.5"
   const numPlates = raw.doubleTopPlate ? 3 : 2;
   const studLengthMm = Math.max(600, wallHeightMm - numPlates * plateThicknessMm);
+
+  const stdStudStocksMm = isUs
+    ? [8, 10, 12, 14, 16].map((ft) => ft * MM_PER_FOOT)
+    : [2400, 3000, 3600, 4200, 4800];
+  const matchedStudStockMm = stdStudStocksMm.find((len) => len >= studLengthMm - 0.5) ?? null;
+  const stockLenMm = matchedStudStockMm ?? stdStudStocksMm[stdStudStocksMm.length - 1]!;
+  const exceedsStudStock = matchedStudStockMm === null;
 
   const openings = raw.openings.slice(0, 10).map((o) => {
     const offsetMm = clamp(o.offsetMm, 100, Math.max(100, wallLengthMm - 300));
@@ -257,66 +258,93 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
 
   // Header lumber (2 plies across opening widths + bearing)
   const totalHeaderMm = openingFrames.reduce((sum, f) => sum + (f.widthMm + 150) * 2, 0);
-  const headerBoards = totalHeaderMm > 0 ? Math.max(1, Math.ceil(totalHeaderMm / (isUs ? 8 * MM_PER_FOOT : 2400))) : 0;
+  const maxOpeningSpanMm = openingFrames.reduce((m, f) => Math.max(m, f.widthMm + 150), 0);
+  const matchedHeaderStockMm =
+    maxOpeningSpanMm > 0
+      ? (stdStudStocksMm.find((len) => len >= maxOpeningSpanMm) ?? null)
+      : stdStudStocksMm[0]!;
+  const exceedsHeaderStock = maxOpeningSpanMm > 0 && matchedHeaderStockMm === null;
+  const headerStockLenMm = matchedHeaderStockMm ?? stdStudStocksMm[stdStudStocksMm.length - 1]!;
+  const headerBoards =
+    totalHeaderMm > 0 && !exceedsHeaderStock
+      ? Math.max(1, Math.ceil(totalHeaderMm / headerStockLenMm))
+      : 0;
+  const exceedsStockLength = exceedsStudStock || exceedsHeaderStock;
 
   // Board Feet: 2x4 = (2*4)/12 = 0.6667 BF/ft, 2x6 = (2*6)/12 = 1.0 BF/ft
   const bfPerFoot = raw.studSize === "2x6" ? 1.0 : 2 / 3;
   const totalLinearFt =
     (totalStudSticks * (stockLenMm / 1000) + platePieces * (plateStockLenMm / 1000)) * LINEAR_FT_PER_M +
-    headerBoards * 8 * 1.66;
+    headerBoards * (headerStockLenMm / MM_PER_FOOT) * 1.66;
   const totalBoardFeet = Math.round(totalLinearFt * bfPerFoot);
 
   const wallAreaM2 = (wallLengthMm * wallHeightMm) / 1_000_000;
   const sheetAreaM2 = isUs ? 2.9729 : raw.marketStandard === "uk" ? 2.9768 : 3.125; // 4x8 ft vs 1220x2440 vs 1250x2500
   const sheathingSheets = raw.includeSheathing ? Math.max(1, Math.ceil((wallAreaM2 * wasteFactor) / sheetAreaM2)) : 0;
 
+  const warnings: string[] = [];
+  if (exceedsStudStock) {
+    warnings.push(
+      `Required stud cut length (${round(studLengthMm, 1)} mm) exceeds longest standard single-piece stock (${isUs ? "16 ft" : "4800 mm"}). Specify engineered LVL / steel studs or reduce unsupported wall height.`,
+    );
+  }
+  if (exceedsHeaderStock) {
+    warnings.push(
+      `Opening header span (${round(maxOpeningSpanMm, 0)} mm) exceeds longest standard sawn header stock (${isUs ? "16 ft" : "4800 mm"}). Specify an engineered LVL or steel beam.`,
+    );
+  }
+
   const studLabel = isUs
     ? `${raw.studSize} × ${Math.round(stockLenMm / MM_PER_FOOT)}' Framing Studs`
     : `${raw.studSize === "2x6" ? "45×145 mm" : "45×95 mm"} Timber Studs (${(stockLenMm / 1000).toFixed(1)} m)`;
 
-  const materials: MaterialLineItem[] = [
-    {
-      id: "frame-studs",
-      category: "framing",
-      name: studLabel,
-      subtitle: `${fullStudCount} layout + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples (${SCENARIOS[raw.scenario].label})`,
-      exactQtyLabel: `${baseStudSticks} pcs`,
-      purchaseCount: totalStudSticks,
-      purchaseUnitLabel: totalStudSticks === 1 ? "stud" : "studs",
-      packSizeLabel: formatMm(stockLenMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: raw.studSize === "2x6" ? 7.8 : 4.5,
-      affiliateQuery: `${raw.studSize} framing lumber stud`,
-    },
-    {
-      id: "frame-plates",
-      category: "framing",
-      name: `${raw.studSize} Top & Bottom Plates (${formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" })})`,
-      subtitle: raw.doubleTopPlate ? "Single bottom + double top plate" : "Single bottom + single top plate",
-      exactQtyLabel: formatLinear(plateLengthTotalMm / 1000, raw.unitSystem),
-      purchaseCount: platePieces,
-      purchaseUnitLabel: platePieces === 1 ? "board" : "boards",
-      packSizeLabel: formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: raw.studSize === "2x6" ? 11 : 6.8,
-      affiliateQuery: `${raw.studSize} framing lumber`,
-    },
-  ];
+  const materials: MaterialLineItem[] = exceedsStockLength
+    ? []
+    : [
+        {
+          id: "frame-studs",
+          category: "framing",
+          name: studLabel,
+          subtitle: `${fullStudCount} layout + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples (${SCENARIOS[raw.scenario].label})`,
+          exactQtyLabel: `${baseStudSticks} pcs`,
+          purchaseCount: totalStudSticks,
+          purchaseUnitLabel: totalStudSticks === 1 ? "stud" : "studs",
+          packSizeLabel: formatMm(stockLenMm, raw.unitSystem, { metricUnit: "m" }),
+          defaultUnitPrice: raw.studSize === "2x6" ? 7.8 : 4.5,
+          affiliateQuery: `${raw.studSize} framing lumber stud`,
+        },
+        {
+          id: "frame-plates",
+          category: "framing",
+          name: `${raw.studSize} Top & Bottom Plates (${formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" })})`,
+          subtitle: raw.doubleTopPlate ? "Single bottom + double top plate" : "Single bottom + single top plate",
+          exactQtyLabel: formatLinear(plateLengthTotalMm / 1000, raw.unitSystem),
+          purchaseCount: platePieces,
+          purchaseUnitLabel: platePieces === 1 ? "board" : "boards",
+          packSizeLabel: formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" }),
+          defaultUnitPrice: raw.studSize === "2x6" ? 11 : 6.8,
+          affiliateQuery: `${raw.studSize} framing lumber`,
+        },
+      ];
 
-  if (headerBoards > 0) {
+  if (!exceedsStockLength && headerBoards > 0) {
     materials.push({
       id: "frame-headers",
       category: "framing",
-      name: isUs ? "2×10 Structural Header Lumber (8')" : "47×225 mm C24 Lintel Beam (2.4 m)",
+      name: isUs
+        ? `2×10 Structural Header Lumber (${Math.round(headerStockLenMm / MM_PER_FOOT)}')`
+        : `47×225 mm C24 Lintel Beam (${(headerStockLenMm / 1000).toFixed(1)} m)`,
       subtitle: `Doubled headers for ${openingFrames.length} opening${openingFrames.length > 1 ? "s" : ""}`,
       exactQtyLabel: formatLinear(totalHeaderMm / 1000, raw.unitSystem),
       purchaseCount: headerBoards,
       purchaseUnitLabel: headerBoards === 1 ? "board" : "boards",
-      packSizeLabel: isUs ? "8 ft" : "2.4 m",
-      defaultUnitPrice: 22,
+      packSizeLabel: isUs ? `${Math.round(headerStockLenMm / MM_PER_FOOT)} ft` : `${(headerStockLenMm / 1000).toFixed(1)} m`,
+      defaultUnitPrice: Math.round(22 * (headerStockLenMm / (isUs ? 8 * MM_PER_FOOT : 2400))),
       affiliateQuery: "2x10 framing lumber",
     });
   }
 
-  if (raw.includeSheathing) {
+  if (!exceedsStockLength && raw.includeSheathing) {
     materials.push({
       id: "frame-sheathing",
       category: "sheets",
@@ -332,18 +360,20 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   }
 
   const nailsBox = Math.max(1, Math.ceil((totalStudSticks * 6 + sheathingSheets * 40) / 500));
-  materials.push({
-    id: "frame-nails",
-    category: "fasteners",
-    name: isUs ? '3-1/4" (16d) Framing Nails (5 lb Box)' : "90 mm Framing Ring Nails (500-pk)",
-    subtitle: "For plates, studs, headers & jack connections",
-    exactQtyLabel: `~${totalStudSticks * 6} nails`,
-    purchaseCount: nailsBox,
-    purchaseUnitLabel: nailsBox === 1 ? "box" : "boxes",
-    packSizeLabel: "500-ct box",
-    defaultUnitPrice: 24,
-    affiliateQuery: "16d framing nails",
-  });
+  if (!exceedsStockLength) {
+    materials.push({
+      id: "frame-nails",
+      category: "fasteners",
+      name: isUs ? '3-1/4" (16d) Framing Nails (5 lb Box)' : "90 mm Framing Ring Nails (500-pk)",
+      subtitle: "For plates, studs, headers & jack connections",
+      exactQtyLabel: `~${totalStudSticks * 6} nails`,
+      purchaseCount: nailsBox,
+      purchaseUnitLabel: nailsBox === 1 ? "box" : "boxes",
+      packSizeLabel: "500-ct box",
+      defaultUnitPrice: 24,
+      affiliateQuery: "16d framing nails",
+    });
+  }
 
   const mathProof: MathProofStep[] = [
     {
@@ -352,12 +382,17 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       result: `${totalStudSticks} studs (${SCENARIOS[raw.scenario].label})`,
     },
     {
-      step: "2. Top & bottom plates",
+      step: "2. Stock length match",
+      formula: `cut ${round(studLengthMm, 1)} mm <= stock`,
+      result: matchedStudStockMm ? formatMm(matchedStudStockMm, raw.unitSystem, { metricUnit: "m" }) : "Exceeds stock table",
+    },
+    {
+      step: "3. Top & bottom plates",
       formula: `${numPlates} × ${formatMm(wallLengthMm, raw.unitSystem)}`,
       result: `${platePieces} boards`,
     },
     {
-      step: "3. Total lumber volume",
+      step: "4. Total lumber volume",
       formula: `${totalLinearFt.toFixed(1)} linear ft (${raw.studSize})`,
       result: `${totalBoardFeet} Board Feet`,
     },
@@ -366,6 +401,8 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   return {
     input: { ...raw, wallLengthMm, wallHeightMm, studSpacingMm, openings },
     studLengthMm: round(studLengthMm, 1),
+    studStockLenMm: matchedStudStockMm,
+    exceedsStockLength,
     platePieces,
     fullStudCount,
     kingStudCount,
@@ -377,6 +414,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     studPositionsMm,
     openingFrames,
     materials,
+    warnings,
     mathProof,
   };
 }

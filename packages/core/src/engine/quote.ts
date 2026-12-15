@@ -46,6 +46,8 @@ export interface QuoteResult {
   grandTotal: number;
   grossProfit: number;
   grossMarginPercent: number;
+  marginBasis: "empty" | "materials_only" | "unverified_labor";
+  knownGrossMarginPercent: number | null;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -96,6 +98,14 @@ export function computeProjectQuote(raw: QuoteInput): QuoteResult {
   const grossProfit = round(preTaxSubtotal - rawMaterialCost, 2);
   const grossMarginPercent =
     preTaxSubtotal > 0 ? round((grossProfit / preTaxSubtotal) * 100, 1) : 0;
+  const marginBasis: QuoteResult["marginBasis"] =
+    preTaxSubtotal <= 0
+      ? "empty"
+      : laborTotal > 0
+        ? "unverified_labor"
+        : "materials_only";
+  const knownGrossMarginPercent =
+    marginBasis === "materials_only" ? grossMarginPercent : null;
 
   return {
     input: {
@@ -118,5 +128,7 @@ export function computeProjectQuote(raw: QuoteInput): QuoteResult {
     grandTotal,
     grossProfit,
     grossMarginPercent,
+    marginBasis,
+    knownGrossMarginPercent,
   };
 }

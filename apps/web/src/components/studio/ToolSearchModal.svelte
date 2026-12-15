@@ -9,6 +9,8 @@
   let query = $state("");
   let searchInput = $state<HTMLInputElement | null>(null);
   let activeIndex = $state(0);
+  let previousFocus = $state<HTMLElement | null>(null);
+  let isMac = $state(false);
 
   interface QuickAction {
     id: string;
@@ -49,10 +51,10 @@
     },
     {
       id: "action-rail",
-      label: "Toggle Studio Navigator Rail",
+      label: "Toggle studio navigation",
       hint: "[",
       keywords: ["sidebar", "rail", "navigation", "collapse"],
-      run: () => window.dispatchEvent(new CustomEvent("rookberry:toggle-rail")),
+      run: () => window.dispatchEvent(new CustomEvent("rookberry:toggle-drawer")),
     },
   ]);
 
@@ -78,10 +80,17 @@
   const totalItems = $derived(filteredTools.length + filteredActions.length);
 
   function openModal() {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     open = true;
     query = "";
     activeIndex = 0;
     setTimeout(() => searchInput?.focus(), 20);
+  }
+
+  function closeModal() {
+    if (!open) return;
+    open = false;
+    setTimeout(() => previousFocus?.focus(), 0);
   }
 
   function activateIndex(idx: number) {
@@ -96,7 +105,7 @@
     const action = filteredActions[idx - filteredTools.length];
     if (action) {
       action.run();
-      open = false;
+      closeModal();
     }
   }
 
@@ -115,13 +124,14 @@
   }
 
   onMount(() => {
+    isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (open) open = false;
+        if (open) closeModal();
         else openModal();
       } else if (e.key === "Escape" && open) {
-        open = false;
+        closeModal();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -142,18 +152,22 @@
   type="button"
   onclick={openModal}
   aria-label="Search calculators and commands"
+  title={`Search studios (${isMac ? "⌘K" : "Ctrl+K"})`}
   class="inline-flex h-8 items-center gap-2 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)]/80 px-3 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
 >
   <Search class="h-3.5 w-3.5 shrink-0" />
-  <span class="hidden text-[11px] font-medium xl:inline">Search</span>
-  <kbd class="font-mono-num hidden rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] sm:inline">
-    ⌘K
-  </kbd>
 </button>
 
 {#if open}
   <div
     use:portal
+    tabindex="-1"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) closeModal();
+    }}
+    onkeydown={(e) => {
+      if (e.key === "Escape") closeModal();
+    }}
     class="fixed inset-0 z-[100] flex items-start justify-center bg-black/55 p-4 pt-16 backdrop-blur-xs sm:pt-24"
     role="dialog"
     aria-modal="true"
@@ -173,7 +187,7 @@
         />
         <button
           type="button"
-          onclick={() => (open = false)}
+          onclick={closeModal}
           aria-label="Close command palette"
           class="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
         >
@@ -256,7 +270,7 @@
 
       <div class="font-mono-num flex items-center justify-between border-t border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 px-4 py-2 text-[10px] text-[var(--text-secondary)]">
         <span>↑↓ Navigate · ↵ Select · Esc Close</span>
-        <span>Press [ to toggle sidebar</span>
+        <span>{isMac ? "⌘K Search · [ Sidebar" : "Ctrl+K Search · [ Sidebar"}</span>
       </div>
     </div>
   </div>

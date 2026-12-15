@@ -12,12 +12,15 @@
   import {
     computeProjectQuote,
     DEFAULT_QUOTE_TAX,
+    REGION_PRESETS,
     type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import {
     ensureActiveProject,
     getDb,
+    getStoredActiveProjectId,
+    setActiveProjectId,
     type StoredBomItem,
     type StoredProject,
     type StoredQuoteSettings,
@@ -56,12 +59,13 @@
   let customUnit = $state("pcs");
   let customPrice = $state(0);
 
-  const market = $derived(regionStore.marketStandard);
-  const taxMeta = $derived(DEFAULT_QUOTE_TAX[market]);
   const activeProject = $derived(
     projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null,
   );
-  const currencySymbol = $derived(regionStore.config.currencySymbol);
+  const projectMarket = $derived(activeProject?.marketStandard ?? regionStore.marketStandard);
+  const taxMeta = $derived(DEFAULT_QUOTE_TAX[projectMarket]);
+  const currencySymbol = $derived(REGION_PRESETS[projectMarket].currencySymbol);
+  const paperFormat = $derived(REGION_PRESETS[projectMarket].paperFormat);
   const totalCost = $derived(
     items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice, 0),
   );
@@ -97,15 +101,18 @@
     projects = allProjects;
 
     if (!activeProjectId || !allProjects.some((p) => p.id === activeProjectId)) {
-      activeProjectId = allProjects[0]!.id;
+      const storedId = getStoredActiveProjectId();
+      const preferred = storedId ? allProjects.find((p) => p.id === storedId) : undefined;
+      activeProjectId = preferred?.id ?? allProjects[0]!.id;
     }
+    setActiveProjectId(activeProjectId);
 
     const current = allProjects.find((p) => p.id === activeProjectId);
     if (current && current.id !== lastQuoteProjectId) {
       lastQuoteProjectId = current.id;
       quoteSettings = current.quoteSettings
         ? { ...current.quoteSettings }
-        : defaultQuoteSettings(regionStore.marketStandard);
+        : defaultQuoteSettings(current.marketStandard);
     }
 
     items = await db.bomItems.where("projectId").equals(activeProjectId).sortBy("createdAt");
@@ -136,6 +143,7 @@
       updatedAt: Date.now(),
     };
     await db.projects.put(proj);
+    setActiveProjectId(proj.id);
     newProjectName = "";
     activeProjectId = proj.id;
     lastQuoteProjectId = "";
@@ -226,7 +234,7 @@
     await downloadProjectBomPdf({
       projectName: activeProject?.name ?? "Project BOM",
       items,
-      paperFormat: regionStore.config.paperFormat,
+      paperFormat,
       currencySymbol,
     });
   }
@@ -237,7 +245,7 @@
       quote,
       settings: quoteSettings,
       taxLabel: taxMeta.label,
-      paperFormat: regionStore.config.paperFormat,
+      paperFormat,
       currencySymbol,
     });
   }
@@ -676,12 +684,20 @@
             </div>
 
             <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--status-reusable-soft)] p-3">
-              <div class="text-xs font-medium text-[var(--text-secondary)]">Gross Profit</div>
+              <div class="text-xs font-medium text-[var(--text-secondary)]">
+                {quote.marginBasis === "unverified_labor"
+                  ? "Markup + Billed Labor"
+                  : quote.marginBasis === "materials_only"
+                    ? "Material Markup Profit"
+                    : "Gross Profit"}
+              </div>
               <div class="font-mono-num mt-1 text-xl font-bold text-[var(--status-reusable)]">
                 {currencySymbol}{quote.grossProfit.toFixed(2)}
               </div>
               <div class="font-mono-num text-[11px] text-[var(--text-secondary)]">
-                {quote.grossMarginPercent}% pre-tax margin
+                {quote.knownGrossMarginPercent !== null
+                  ? `${quote.knownGrossMarginPercent}% pre-tax margin`
+                  : "Labor cost not entered"}
               </div>
             </div>
           </div>

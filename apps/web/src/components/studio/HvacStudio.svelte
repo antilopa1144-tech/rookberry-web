@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -91,6 +92,7 @@
   }
 
   async function handleExportPdf() {
+    if (result.materials.length === 0 || result.exceedsTable) return;
     await downloadHvacPdf({
       result,
       paperFormat: regionStore.config.paperFormat,
@@ -99,7 +101,8 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    if (result.materials.length === 0 || result.exceedsTable) return;
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "hvac",
       result.materials.map((item) => ({
@@ -112,6 +115,11 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
+    if (!persisted) {
+      addedMessage = "Storage unavailable";
+      setTimeout(() => (addedMessage = null), 2400);
+      return;
+    }
     regionStore.setBomCount(totalCount);
     addedMessage = `Added ${result.materials.length} items`;
     setTimeout(() => (addedMessage = null), 2400);
@@ -150,9 +158,9 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="HVAC load inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="HVAC load inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Space, Climate &amp; Heat Gains</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -176,9 +184,9 @@
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <SmartDimensionInput label="Length" bind:valueMm={input.roomLengthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={40000} compact />
-      <SmartDimensionInput label="Width" bind:valueMm={input.roomWidthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={40000} compact />
-      <SmartDimensionInput label="Ceiling" bind:valueMm={input.ceilingHeightMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={2000} maxMm={6000} compact />
+      <SmartDimensionInput label="Length" bind:valueMm={input.roomLengthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={40000} />
+      <SmartDimensionInput label="Width" bind:valueMm={input.roomWidthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={40000} />
+      <SmartDimensionInput label="Ceiling" bind:valueMm={input.ceilingHeightMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={2000} maxMm={6000} />
     </div>
 
     <div class="grid grid-cols-2 gap-3">
@@ -258,13 +266,13 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="HVAC sizing result">
+  <section id="estimate" class="studio-output space-y-4" aria-label="HVAC sizing result">
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each result.scenarios as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -275,7 +283,7 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
             <Thermometer class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
@@ -285,12 +293,17 @@
             {result.activeScenario.equipmentLabel}
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
-            Peak Load: {result.adjustedBtuPerHr.toLocaleString("en-US")} BTU/h ({result.adjustedKw} kW · {result.adjustedTons} Tons) · Est. {result.recommendedBreakerAmps}A Breaker
+            Peak Load: {result.adjustedBtuPerHr.toLocaleString("en-US")} BTU/h ({result.adjustedKw} kW · {result.adjustedTons} Tons){result.exceedsTable ? " · Out of single-unit range" : ` · Est. ${result.recommendedBreakerAmps}A Breaker`}
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick={handleAddToProject} class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]">
+          <button
+            type="button"
+            onclick={handleAddToProject}
+            disabled={result.materials.length === 0 || result.exceedsTable}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             {#if addedMessage}
               <Check class="h-3.5 w-3.5" />
               {addedMessage}
@@ -299,7 +312,12 @@
               Add All to Project
             {/if}
           </button>
-          <button type="button" onclick={handleExportPdf} class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]">
+          <button
+            type="button"
+            onclick={handleExportPdf}
+            disabled={result.materials.length === 0 || result.exceedsTable}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-blueprint)]" />
             PDF
           </button>
@@ -376,6 +394,12 @@
       </div>
 
       <div class="divide-y divide-[var(--border-structural)]">
+        {#if result.materials.length === 0}
+          <div class="flex items-start gap-2 py-3 text-xs text-[var(--status-waste)]">
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Load exceeds standard single-unit table. Split into multiple zones or run an engineered commercial load calculation; no fictitious hardware added.</span>
+          </div>
+        {/if}
         {#each result.materials as item (item.id)}
           {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
           {@const links = getRetailerLinks(market, item.affiliateQuery)}

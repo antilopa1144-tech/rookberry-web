@@ -100,6 +100,26 @@ export function getDb(): RookberryDatabase | null {
   }
 }
 
+const ACTIVE_PROJECT_KEY = "rookberry_active_project_id_v1";
+
+export function getStoredActiveProjectId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveProjectId(projectId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export async function ensureActiveProject(marketStandard: MarketStandard): Promise<StoredProject> {
   const fallback: StoredProject = {
     id: "default-project",
@@ -113,11 +133,22 @@ export async function ensureActiveProject(marketStandard: MarketStandard): Promi
   if (!db) return fallback;
 
   try {
+    const storedId = getStoredActiveProjectId();
+    if (storedId) {
+      const selected = await db.projects.get(storedId);
+      if (selected) return selected;
+    }
+
     const existing = await db.projects.orderBy("updatedAt").reverse().first();
-    if (existing) return existing;
+    if (existing) {
+      setActiveProjectId(existing.id);
+      return existing;
+    }
     await db.projects.put(fallback);
+    setActiveProjectId(fallback.id);
     return fallback;
   } catch {
+    dbUnavailable = true;
     return fallback;
   }
 }
@@ -126,32 +157,40 @@ export async function addItemsToActiveProject(
   marketStandard: MarketStandard,
   sourceTool: BomSourceTool,
   items: Array<Omit<StoredBomItem, "id" | "projectId" | "sourceTool" | "checked" | "createdAt">>,
-): Promise<{ project: StoredProject; totalCount: number }> {
+): Promise<{ project: StoredProject; totalCount: number; persisted: boolean }> {
   const project = await ensureActiveProject(marketStandard);
   const db = getDb();
-  if (!db) return { project, totalCount: items.length };
+  if (!db) return { project, totalCount: 0, persisted: false };
 
-  const now = Date.now();
-  const rows: StoredBomItem[] = items.map((item, idx) => ({
-    ...item,
-    id: `${sourceTool}-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-    projectId: project.id,
-    sourceTool,
-    checked: false,
-    createdAt: now + idx,
-  }));
+  try {
+    const now = Date.now();
+    const rows: StoredBomItem[] = items.map((item, idx) => ({
+      ...item,
+      id: `${sourceTool}-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      projectId: project.id,
+      sourceTool,
+      checked: false,
+      createdAt: now + idx,
+    }));
 
-  await db.bomItems.bulkPut(rows);
-  await db.projects.update(project.id, { updatedAt: now });
-  const totalCount = await db.bomItems.where("projectId").equals(project.id).count();
-  return { project, totalCount };
+    await db.bomItems.bulkPut(rows);
+    await db.projects.update(project.id, { updatedAt: now });
+    const totalCount = await db.bomItems.where("projectId").equals(project.id).count();
+    return { project, totalCount, persisted: true };
+  } catch {
+    dbUnavailable = true;
+    return { project, totalCount: 0, persisted: false };
+  }
 }
 
 export async function getActiveBomCount(): Promise<number> {
   const db = getDb();
   if (!db) return 0;
   try {
-    const project = await db.projects.orderBy("updatedAt").reverse().first();
+    const storedId = getStoredActiveProjectId();
+    const project = storedId
+      ? ((await db.projects.get(storedId)) ?? (await db.projects.orderBy("updatedAt").reverse().first()))
+      : await db.projects.orderBy("updatedAt").reverse().first();
     if (!project) return 0;
     return await db.bomItems.where("projectId").equals(project.id).count();
   } catch {

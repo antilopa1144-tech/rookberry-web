@@ -14,6 +14,7 @@ export * from "./layouts/stairs";
 export * from "./layouts/lighting";
 export * from "./calculators/drywall";
 export * from "./calculators/concrete";
+export * from "./calculators/board-foot";
 export * from "./calculators/roofing";
 export * from "./calculators/landscape";
 export * from "./calculators/room3d";

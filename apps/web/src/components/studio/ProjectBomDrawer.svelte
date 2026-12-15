@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ArrowRight, Check, FileDown, FolderKanban, Trash2, X } from "@lucide/svelte";
+  import { REGION_PRESETS } from "@kerfkit/core";
   import {
     ensureActiveProject,
     getDb,
@@ -17,7 +18,9 @@
   let previewMode = $state<"shop" | "client">("shop");
   let loading = $state(false);
 
-  const currencySymbol = $derived(regionStore.config.currencySymbol);
+  const projectMarket = $derived(project?.marketStandard ?? regionStore.marketStandard);
+  const currencySymbol = $derived(REGION_PRESETS[projectMarket].currencySymbol);
+  const paperFormat = $derived(REGION_PRESETS[projectMarket].paperFormat);
   const markupMult = $derived(previewMode === "client" ? 1.15 : 1);
   const subtotal = $derived(
     items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice * markupMult, 0),
@@ -58,7 +61,7 @@
     await downloadProjectBomPdf({
       projectName: project?.name ?? "Project BOM",
       items,
-      paperFormat: regionStore.config.paperFormat,
+      paperFormat,
       currencySymbol,
     });
   }
@@ -108,7 +111,7 @@
         <div class="min-w-0">
           <div class="font-mono-num flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-brass)]">
             <FolderKanban class="h-3 w-3" />
-            <span>Active Project BOM</span>
+            <span>Active Project BOM · {projectMarket.toUpperCase()}</span>
           </div>
           <h2 class="mt-0.5 truncate text-base font-bold text-[var(--text-primary)]">
             {project?.name ?? "Main Remodel Project"}

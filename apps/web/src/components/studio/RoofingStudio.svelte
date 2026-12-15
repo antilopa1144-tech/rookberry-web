@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -156,9 +157,32 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Roofing inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Live Pitch Cross-Section Diagram -->
+  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+    <div class="flex items-center justify-between text-xs">
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Roof Pitch Profile</h3>
+      <span class="font-mono-num text-[var(--text-secondary)]">
+        Ridge rise: {formatMm(result.ridgeHeightMm, unitSystem)}
+      </span>
+    </div>
+    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <svg viewBox="0 0 600 230" class="h-44 w-full" role="img" aria-label="Roof pitch cross section">
+        <rect x="100" y={roofSvg.baselineY} width="400" height="16" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" />
+        <polygon
+          points={`80,${roofSvg.baselineY} ${roofSvg.apexX},${roofSvg.apexY} 520,${roofSvg.baselineY}`}
+          stroke-width="2"
+          class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+        />
+        <line x1={roofSvg.apexX} y1={roofSvg.apexY} x2={roofSvg.apexX} y2={roofSvg.baselineY} stroke="var(--accent-brass)" stroke-dasharray="6 4" stroke-width="1.5" />
+        <text x="300" y="226" text-anchor="middle" class="fill-[var(--text-secondary)] font-mono-num text-[11px]">
+          Pitch {input.pitchRisePer12}:12 ({result.pitchAngleDeg}°) · Slope Factor ×{result.slopeFactor.toFixed(3)}
+        </text>
+      </svg>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Roofing inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Roof Footprint &amp; Pitch</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -266,8 +290,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Roofing takeoff results">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Roofing takeoff results">
     {#if result.warnings.length > 0}
       <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
@@ -279,29 +302,6 @@
       </div>
     {/if}
 
-    <!-- Live Pitch Cross-Section Diagram -->
-    <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
-      <div class="flex items-center justify-between text-xs">
-        <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Roof Pitch Profile</h3>
-        <span class="font-mono-num text-[var(--text-secondary)]">
-          Ridge rise: {formatMm(result.ridgeHeightMm, unitSystem)}
-        </span>
-      </div>
-      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <svg viewBox="0 0 600 230" class="h-44 w-full" role="img" aria-label="Roof pitch cross section">
-          <rect x="100" y={roofSvg.baselineY} width="400" height="16" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" />
-          <polygon
-            points={`80,${roofSvg.baselineY} ${roofSvg.apexX},${roofSvg.apexY} 520,${roofSvg.baselineY}`}
-            stroke-width="2"
-            class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-          />
-          <line x1={roofSvg.apexX} y1={roofSvg.apexY} x2={roofSvg.apexX} y2={roofSvg.baselineY} stroke="var(--accent-brass)" stroke-dasharray="6 4" stroke-width="1.5" />
-          <text x="300" y="226" text-anchor="middle" class="fill-[var(--text-secondary)] font-mono-num text-[11px]">
-            Pitch {input.pitchRisePer12}:12 ({result.pitchAngleDeg}°) · Slope Factor ×{result.slopeFactor.toFixed(3)}
-          </text>
-        </svg>
-      </div>
-    </div>
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -367,11 +367,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1">
+      <div class="studio-options">
         {#each SCENARIO_LIST as sc (sc.id)}
           {@const sData = result.scenarios[sc.id]}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2.5 py-1.5 text-left transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] shadow-xs'

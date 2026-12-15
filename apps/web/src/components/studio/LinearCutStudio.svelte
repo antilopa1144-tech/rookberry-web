@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -234,9 +235,9 @@
   }
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH: Inputs (40%) -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Cut list inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Cut list inputs">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] pb-3">
       <div>
         <h2 class="text-base font-semibold text-[var(--text-primary)]">Stock & Cut Parts</h2>
@@ -384,8 +385,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Live Cut Map & Compact Telemetry -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Optimized cut plan">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Optimized cut plan">
     {#if result.errors.length > 0}
       <div class="flex items-start gap-2.5 rounded-xl border border-[var(--status-waste)] bg-[var(--status-waste-soft)] p-3.5 text-sm text-[var(--status-waste)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />

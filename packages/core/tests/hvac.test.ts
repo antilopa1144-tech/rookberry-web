@@ -57,4 +57,21 @@ describe("HVAC BTU & Mini-Split Sizing Engine", () => {
     expect(res.activeScenario.equipmentKw).toBeGreaterThanOrEqual(5.0);
     expect(res.recommendedBreakerAmps).toBeGreaterThanOrEqual(10);
   });
+
+  it("flags exceedsTable and returns no equipment hardware when EU room exceeds 14 kW max", () => {
+    const base = createDefaultHvacInput("eu");
+    const res = computeHvac({
+      ...base,
+      roomLengthMm: 20_000,
+      roomWidthMm: 20_000,
+      ceilingHeightMm: 2600,
+    });
+
+    expect(res.adjustedKw).toBeGreaterThan(25);
+    expect(res.exceedsTable).toBe(true);
+    expect(res.activeScenario.exceedsTable).toBe(true);
+    expect(res.recommendedBreakerAmps).toBe(0);
+    expect(res.materials).toEqual([]);
+    expect(res.warnings.some((w) => w.includes("exceeds the single-unit"))).toBe(true);
+  });
 });

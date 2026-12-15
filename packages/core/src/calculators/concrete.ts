@@ -2,7 +2,6 @@ import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/r
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import {
-  CUBIC_YD_PER_M3,
   formatArea,
   formatMm,
   formatVolume,
@@ -10,6 +9,8 @@ import {
   MM_PER_FOOT,
   MM_PER_INCH,
 } from "../units/dimension";
+
+const CUBIC_YARD_M3 = (3 * MM_PER_FOOT / 1000) ** 3;
 
 export type ConcreteShape = "slab" | "footing" | "column" | "steps";
 export type ConcreteSupplyMode = "ready-mix" | "bags";
@@ -51,9 +52,9 @@ export interface ConcreteMarketStandard {
 export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> = {
   us: {
     market: "us",
-    readyMixStepM3: 0.5 / CUBIC_YD_PER_M3, // 0.5 yd³
+    readyMixStepM3: 0.5 * CUBIC_YARD_M3, // 0.5 yd³
     readyMixStepLabel: "0.5 yd³",
-    shortLoadThresholdM3: 3 / CUBIC_YD_PER_M3, // 3 yd³
+    shortLoadThresholdM3: 3 * CUBIC_YARD_M3, // 3 yd³
     shortLoadLabel: "3 yd³",
     readyMixPricePerUnit: 165, // per cubic yard
     readyMixUnitLabel: "yd³",
@@ -176,6 +177,7 @@ export interface ConcreteScenarioSummary {
   label: string;
   wastePercent: number;
   volumeM3: number;
+  readyMixOrderM3: number;
   orderDisplay: string;
   bagsCount: number;
   totalDryWeightKg: number;
@@ -385,8 +387,10 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function roundUpToStep(value: number, step: number): number {
-  return Math.ceil((value - 1e-6) / step) * step;
+function unitsRequired(value: number, step: number): number {
+  const ratio = value / step;
+  // Absorb floating-point noise at an exact boundary, never a fixed volume.
+  return Math.max(1, Math.ceil(ratio - 8 * Number.EPSILON * ratio));
 }
 
 export function createDefaultConcreteInput(
@@ -457,13 +461,14 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     (acc, id) => {
       const meta = SCENARIOS[id];
       const volM3 = exactVolumeM3 * (1 + meta.wastePercent / 100);
-      const bagsCount = Math.max(1, Math.ceil(volM3 / bagOption.yieldM3));
-      const orderM3 = roundUpToStep(volM3, std.readyMixStepM3);
+      const bagsCount = unitsRequired(volM3, bagOption.yieldM3);
+      const orderM3 = unitsRequired(volM3, std.readyMixStepM3) * std.readyMixStepM3;
       acc[id] = {
         id,
         label: meta.label,
         wastePercent: meta.wastePercent,
-        volumeM3: Math.round(volM3 * 1000) / 1000,
+        volumeM3: volM3,
+        readyMixOrderM3: orderM3,
         orderDisplay:
           raw.supplyMode === "bags"
             ? `${bagsCount} bags`
@@ -485,10 +490,10 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   }
 
   const activeScenario = scenarios[raw.scenario];
-  const orderVolumeM3 = roundUpToStep(activeScenario.volumeM3, std.readyMixStepM3);
+  const orderVolumeM3 = activeScenario.readyMixOrderM3;
   const readyMixOrderUnits =
     raw.marketStandard === "us"
-      ? Math.round(orderVolumeM3 * CUBIC_YD_PER_M3 * 2) / 2
+      ? Math.round(orderVolumeM3 / CUBIC_YARD_M3 * 2) / 2
       : Math.round(orderVolumeM3 * 2) / 2;
 
   const materials: MaterialLineItem[] = [];
@@ -638,8 +643,8 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       quantity,
     },
     bagOption,
-    exactVolumeM3: Math.round(exactVolumeM3 * 1000) / 1000,
-    footprintAreaM2: Math.round(footprintAreaM2 * 100) / 100,
+    exactVolumeM3,
+    footprintAreaM2,
     scenarios,
     activeScenario,
     readyMixOrderUnits,

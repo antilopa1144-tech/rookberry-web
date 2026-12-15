@@ -56,3 +56,44 @@ describe("computeConcrete", () => {
     expect(steps.exactVolumeM3).toBeCloseTo(0.36, 3);
   });
 });
+
+describe("ready-mix purchase boundaries", () => {
+  it("uses the unrounded demand for the displayed and purchased order", () => {
+    const result = computeConcrete({
+      ...createDefaultConcreteInput("eu"), shape: "slab", supplyMode: "ready-mix",
+      scenario: "recommended", lengthMm: 4546, widthMm: 1000, thicknessMm: 100,
+    });
+    expect(result.exactVolumeM3).toBeCloseTo(0.4546, 12);
+    expect(result.activeScenario.volumeM3).toBeCloseTo(0.50006, 12);
+    expect(result.activeScenario.orderDisplay).toBe("1.00 m³");
+    expect(result.materials[0]!.purchaseCount).toBe(1);
+  });
+
+  it.each(["us", "uk", "eu"] as const)("checks just below, on and above one truck increment in %s", (market) => {
+    const step = market === "us" ? 0.5 * 0.9144 ** 3 : 0.5;
+    const boundary = step * 10000 / 1.1;
+    for (const delta of [-0.001, 0, 0.001]) {
+      const res = computeConcrete({
+        ...createDefaultConcreteInput(market), shape: "slab", supplyMode: "ready-mix",
+        scenario: "recommended", lengthMm: boundary + delta, widthMm: 1000, thicknessMm: 100,
+      });
+      expect(res.readyMixOrderUnits).toBe(delta > 0 ? 1 : 0.5);
+      expect(res.materials[0]!.purchaseCount).toBe(res.readyMixOrderUnits);
+    }
+  });
+
+  it("matches an integer reference across 9,001 slab lengths", () => {
+    const base = createDefaultConcreteInput("eu");
+    const mismatches: number[] = [];
+    for (let lengthMm = 1000; lengthMm <= 10000; lengthMm++) {
+      const res = computeConcrete({
+        ...base, shape: "slab", supplyMode: "ready-mix", scenario: "recommended",
+        lengthMm, widthMm: 2000, thicknessMm: 100,
+      });
+      const order = Math.ceil(lengthMm * 22 / 50000) / 2;
+      if (res.readyMixOrderUnits !== order || res.materials[0]!.purchaseCount !== order ||
+          res.activeScenario.orderDisplay !== order.toFixed(2) + " m³") mismatches.push(lengthMm);
+    }
+    expect(mismatches).toEqual([]);
+  });
+});

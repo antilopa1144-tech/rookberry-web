@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -79,7 +80,7 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "lighting",
       result.materials.map((item) => ({
@@ -92,6 +93,11 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
+    if (!persisted) {
+      addedMessage = "Storage unavailable";
+      setTimeout(() => (addedMessage = null), 2400);
+      return;
+    }
     regionStore.setBomCount(totalCount);
     addedMessage = `Added ${result.materials.length} items`;
     setTimeout(() => (addedMessage = null), 2400);
@@ -130,9 +136,54 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Lighting layout inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Reflected Ceiling Plan SVG -->
+  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Reflected Ceiling Plan (RCP)</h3>
+      <label class="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+        <input type="checkbox" bind:checked={showBeamCones} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
+        Show Floor Light Cones
+      </label>
+    </div>
+
+    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <svg viewBox={`0 0 ${result.input.roomLengthMm} ${result.input.roomWidthMm}`} class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]" role="img" aria-label="Ceiling downlight coordinates">
+        {#each result.points as pt (pt.id)}
+          {#if showBeamCones}
+            <circle
+              cx={pt.xMm}
+              cy={pt.yMm}
+              r={result.beamConeDiameterMm / 2}
+              fill="var(--accent-brass)"
+              fill-opacity="0.18"
+              stroke="var(--accent-brass)"
+              stroke-opacity="0.35"
+              stroke-width="10"
+            />
+          {/if}
+          <circle cx={pt.xMm} cy={pt.yMm} r={Math.max(45, Math.min(result.input.roomLengthMm, result.input.roomWidthMm) * 0.022)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]" stroke-width="18">
+            <title>
+              #{pt.row}-{pt.column}: X={formatMm(pt.xMm, unitSystem)} from left, Y={formatMm(pt.yMm, unitSystem)} from top
+            </title>
+          </circle>
+        {/each}
+      </svg>
+
+      <div class="mt-3 max-h-36 overflow-y-auto border-t border-[var(--border-structural)] pt-2">
+        <div class="font-mono-num grid grid-cols-2 gap-1.5 text-[11px] text-[var(--text-secondary)] sm:grid-cols-3">
+          {#each result.points as pt, i (pt.id)}
+            <div class="rounded bg-[var(--bg-subtle)] px-2 py-1">
+              <strong class="text-[var(--text-primary)]">L{i + 1}:</strong>
+              {formatMm(pt.xMm, unitSystem)} , {formatMm(pt.yMm, unitSystem)}
+            </div>
+          {/each}
+        </div>
+      </div>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Lighting layout inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Room &amp; Fixture Specs</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -226,8 +277,7 @@
     {/if}
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First Reflected Ceiling Plan -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Reflected ceiling lighting plan">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Reflected ceiling lighting plan">
     {#if result.warnings.length > 0}
       <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
@@ -239,51 +289,6 @@
       </div>
     {/if}
 
-    <!-- Reflected Ceiling Plan SVG -->
-    <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Reflected Ceiling Plan (RCP)</h3>
-        <label class="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-          <input type="checkbox" bind:checked={showBeamCones} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
-          Show Floor Light Cones
-        </label>
-      </div>
-
-      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <svg viewBox={`0 0 ${result.input.roomLengthMm} ${result.input.roomWidthMm}`} class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]" role="img" aria-label="Ceiling downlight coordinates">
-          {#each result.points as pt (pt.id)}
-            {#if showBeamCones}
-              <circle
-                cx={pt.xMm}
-                cy={pt.yMm}
-                r={result.beamConeDiameterMm / 2}
-                fill="var(--accent-brass)"
-                fill-opacity="0.18"
-                stroke="var(--accent-brass)"
-                stroke-opacity="0.35"
-                stroke-width="10"
-              />
-            {/if}
-            <circle cx={pt.xMm} cy={pt.yMm} r={Math.max(45, Math.min(result.input.roomLengthMm, result.input.roomWidthMm) * 0.022)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]" stroke-width="18">
-              <title>
-                #{pt.row}-{pt.column}: X={formatMm(pt.xMm, unitSystem)} from left, Y={formatMm(pt.yMm, unitSystem)} from top
-              </title>
-            </circle>
-          {/each}
-        </svg>
-
-        <div class="mt-3 max-h-36 overflow-y-auto border-t border-[var(--border-structural)] pt-2">
-          <div class="font-mono-num grid grid-cols-2 gap-1.5 text-[11px] text-[var(--text-secondary)] sm:grid-cols-3">
-            {#each result.points as pt, i (pt.id)}
-              <div class="rounded bg-[var(--bg-subtle)] px-2 py-1">
-                <strong class="text-[var(--text-primary)]">L{i + 1}:</strong>
-                {formatMm(pt.xMm, unitSystem)} , {formatMm(pt.yMm, unitSystem)}
-              </div>
-            {/each}
-          </div>
-        </div>
-      </div>
-    </div>
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4">

@@ -75,5 +75,23 @@ describe("computeProjectQuote", () => {
     expect(res.taxAmount).toBe(0);
     expect(res.grandTotal).toBe(0);
     expect(res.grossMarginPercent).toBe(0);
+    expect(res.marginBasis).toBe("empty");
+    expect(res.knownGrossMarginPercent).toBeNull();
+  });
+
+  it("marks marginBasis as unverified_labor when labor is billed without labor cost", () => {
+    const res = computeProjectQuote({
+      items: [],
+      markupPercent: 15,
+      laborHours: 10,
+      laborRate: 85,
+      laborFlatFee: 0,
+      taxPercent: 0,
+      taxLabor: false,
+    });
+
+    expect(res.laborTotal).toBe(850);
+    expect(res.marginBasis).toBe("unverified_labor");
+    expect(res.knownGrossMarginPercent).toBeNull();
   });
 });

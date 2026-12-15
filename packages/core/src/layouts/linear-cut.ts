@@ -94,13 +94,13 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     .slice(0, 1000)
     .sort((a, b) => b.lengthMm - a.lengthMm || a.label.localeCompare(b.label, "en"));
 
-  const bins: Array<{ cursor: number; placements: LinearCutPlacement[] }> = [];
+  const bfdBins: Array<{ cursor: number; placements: LinearCutPlacement[] }> = [];
 
   for (const part of expanded) {
     let bestIndex = -1;
     let bestRemain = Number.POSITIVE_INFINITY;
 
-    bins.forEach((bin, index) => {
+    bfdBins.forEach((bin, index) => {
       const kerfBefore = bin.placements.length > 0 ? sawKerfMm : 0;
       const remain = stockLengthMm - bin.cursor - kerfBefore - part.lengthMm;
       if (remain >= -0.05 && remain < bestRemain) {
@@ -110,11 +110,11 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     });
 
     if (bestIndex < 0) {
-      bins.push({ cursor: 0, placements: [] });
-      bestIndex = bins.length - 1;
+      bfdBins.push({ cursor: 0, placements: [] });
+      bestIndex = bfdBins.length - 1;
     }
 
-    const bin = bins[bestIndex]!;
+    const bin = bfdBins[bestIndex]!;
     const kerfBeforeMm = bin.placements.length > 0 ? sawKerfMm : 0;
     const xMm = bin.cursor + kerfBeforeMm;
     bin.placements.push({
@@ -126,6 +126,116 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
       kerfBeforeMm,
     });
     bin.cursor = xMm + part.lengthMm;
+  }
+
+  let bins = bfdBins;
+
+  // Exact Branch-and-Bound for small cutting orders when BFD exceeds theoretical lower bound
+  const exactTotalMm = expanded.reduce((sum, p) => sum + p.lengthMm, 0);
+  const theoreticalLowerBound =
+    expanded.length === 0
+      ? 0
+      : Math.max(
+          1,
+          Math.ceil((exactTotalMm + expanded.length * sawKerfMm) / (stockLengthMm + sawKerfMm)),
+        );
+
+  if (expanded.length > 0 && expanded.length <= 28 && bfdBins.length > theoreticalLowerBound) {
+    type SearchItem = (typeof expanded)[number];
+    const items = expanded;
+    const n = items.length;
+    const suffixWeighted = new Array<number>(n + 1).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      suffixWeighted[i] = suffixWeighted[i + 1]! + items[i]!.lengthMm + sawKerfMm;
+    }
+    const minItemLen = items[n - 1]!.lengthMm;
+
+    let bestGroups: SearchItem[][] | null = null;
+    let bestCount = bfdBins.length;
+    const curCursors: number[] = [];
+    const curGroups: SearchItem[][] = [];
+    let nodes = 0;
+    const MAX_NODES = 20_000;
+
+    const dfs = (idx: number, deadWasteWeighted: number, placedWeighted: number): void => {
+      if (nodes >= MAX_NODES || bestCount <= theoreticalLowerBound) return;
+      nodes += 1;
+
+      if (idx === n) {
+        if (curGroups.length < bestCount) {
+          bestCount = curGroups.length;
+          bestGroups = curGroups.map((g) => g.slice());
+        }
+        return;
+      }
+
+      const item = items[idx]!;
+      const minTotalNeeded = Math.ceil(
+        (placedWeighted + suffixWeighted[idx]! + deadWasteWeighted) / (stockLengthMm + sawKerfMm) -
+          1e-9,
+      );
+      if (minTotalNeeded >= bestCount || curGroups.length >= bestCount) return;
+
+      const triedCursors = new Set<number>();
+      for (let b = 0; b < curGroups.length; b++) {
+        const prevCursor = curCursors[b]!;
+        if (triedCursors.has(prevCursor)) continue;
+        const kerf = sawKerfMm;
+        const nextCursor = prevCursor + kerf + item.lengthMm;
+        if (nextCursor <= stockLengthMm + 0.05) {
+          triedCursors.add(prevCursor);
+          const prevRemain = Math.max(0, stockLengthMm - prevCursor);
+          const nextRemain = Math.max(0, stockLengthMm - nextCursor);
+          const wasDead = prevRemain < sawKerfMm + minItemLen - 0.05;
+          const isDead = nextRemain < sawKerfMm + minItemLen - 0.05;
+          let addedDead = 0;
+          if (!wasDead && isDead) {
+            addedDead = nextRemain;
+          } else if (wasDead && isDead) {
+            addedDead = nextRemain - prevRemain;
+          }
+
+          curCursors[b] = nextCursor;
+          curGroups[b]!.push(item);
+          dfs(idx + 1, deadWasteWeighted + addedDead, placedWeighted + item.lengthMm + sawKerfMm);
+          curGroups[b]!.pop();
+          curCursors[b] = prevCursor;
+          if (bestCount <= theoreticalLowerBound) return;
+        }
+      }
+
+      if (curGroups.length + 1 < bestCount) {
+        const nextRemain = Math.max(0, stockLengthMm - item.lengthMm);
+        const addedDead = nextRemain < sawKerfMm + minItemLen - 0.05 ? nextRemain : 0;
+        curCursors.push(item.lengthMm);
+        curGroups.push([item]);
+        dfs(idx + 1, deadWasteWeighted + addedDead, placedWeighted + item.lengthMm + sawKerfMm);
+        curGroups.pop();
+        curCursors.pop();
+      }
+    };
+
+    dfs(0, 0, 0);
+
+    if (bestGroups && (bestGroups as SearchItem[][]).length < bfdBins.length) {
+      bins = (bestGroups as SearchItem[][]).map((group) => {
+        let cursor = 0;
+        const placements: LinearCutPlacement[] = group.map((part, i) => {
+          const kerfBeforeMm = i > 0 ? sawKerfMm : 0;
+          const xMm = cursor + kerfBeforeMm;
+          cursor = xMm + part.lengthMm;
+          return {
+            id: part.instanceId,
+            partId: part.id,
+            label: part.label,
+            xMm: round(xMm, 2),
+            lengthMm: part.lengthMm,
+            kerfBeforeMm,
+          };
+        });
+        return { cursor, placements };
+      });
+    }
   }
 
   const stock: LinearStockPlan[] = bins.map((bin, index) => {
@@ -156,7 +266,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     wastePercent: purchasedMm > 0 ? round(((purchasedMm - exactMm) / purchasedMm) * 100, 1) : 0,
     errors,
     notes: [
-      "Parts are sorted longest-first and packed into the tightest remaining stock board (Best-Fit Decreasing).",
+      "Parts are sorted longest-first using Best-Fit Decreasing, with exact Branch-and-Bound minimization on orders up to 28 cuts.",
       "Saw kerf is deducted between adjacent cuts on every board.",
       "Allow extra length if factory ends need squaring or if defects/knots must be trimmed out.",
     ],

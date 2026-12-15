@@ -52,6 +52,7 @@ export interface LightingCalculatorResult {
   achievedLux: number;
   achievedFootCandles: number;
   targetLux: number;
+  layoutConflict: boolean;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
   warnings: string[];
@@ -127,15 +128,19 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
   for (let r = 0; r < rows; r += 1) {
     const shifted = raw.pattern === "staggered" && r % 2 === 1 && columns > 1;
     const rowShift = shifted ? spacingXmm * 0.25 : 0;
+    const minEdgeMargin = Math.min(250, spacingXmm * 0.2);
     for (let c = 0; c < columns; c += 1) {
-      const xMm = Math.min(roomLengthMm - 250, Math.max(250, wallOffsetXmm + c * spacingXmm - rowShift));
+      const xMm = Math.min(
+        roomLengthMm - minEdgeMargin,
+        Math.max(minEdgeMargin, wallOffsetXmm + c * spacingXmm - rowShift),
+      );
       const yMm = wallOffsetYmm + r * spacingYmm;
       points.push({
         id: `light-${r + 1}-${c + 1}`,
         row: r + 1,
         column: c + 1,
-        xMm: round(xMm, 0),
-        yMm: round(yMm, 0),
+        xMm: round(xMm, 1),
+        yMm: round(yMm, 1),
       });
     }
   }
@@ -197,6 +202,15 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
   ];
 
   const warnings: string[] = [];
+  const minClearanceMm = 250;
+  const maxSafeCols = Math.max(1, Math.floor(roomLengthMm / minClearanceMm));
+  const maxSafeRows = Math.max(1, Math.floor(roomWidthMm / minClearanceMm));
+  const layoutConflict = spacingXmm < minClearanceMm || spacingYmm < minClearanceMm;
+  if (layoutConflict) {
+    warnings.push(
+      `Grid spacing (${round(spacingXmm, 0)} × ${round(spacingYmm, 0)} mm) is below ${minClearanceMm} mm minimum fixture cutout spacing. Reduce grid to at most ${maxSafeCols} cols × ${maxSafeRows} rows or use higher-lumen fixtures.`,
+    );
+  }
   const maxRecommendedSpacing = workingPlaneDistMm * 1.6;
   if (Math.max(spacingXmm, spacingYmm) > maxRecommendedSpacing) {
     warnings.push(
@@ -238,6 +252,7 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
     achievedLux,
     achievedFootCandles,
     targetLux,
+    layoutConflict,
     materials,
     mathProof,
     warnings,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount, onDestroy } from "svelte";
   import {
     Check,
@@ -542,9 +543,10 @@
 </script>
 
 <!-- 3-Panel Spatial Configurator (Reference Image 3) -->
-<div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+<div class="room-planner">
+  <StudioLinks plan />
   <!-- LEFT GLASS INSPECTOR (3 cols) -->
-  <aside class="glass-panel space-y-4 p-4 lg:col-span-3" aria-label="3D room parameters">
+  <aside id="dimensions" class="studio-controls space-y-4" aria-label="3D room parameters">
     <div class="flex flex-wrap gap-1.5">
       {#each presets as p (p.id)}
         <button
@@ -590,7 +592,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1200}
         maxMm={15000}
-        compact
       />
       <SmartDimensionInput
         label="Width"
@@ -599,7 +600,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1200}
         maxMm={15000}
-        compact
       />
       <SmartDimensionInput
         label="Height"
@@ -608,7 +608,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1800}
         maxMm={5000}
-        compact
       />
     </div>
 
@@ -622,7 +621,6 @@
           defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
           minMm={300}
           maxMm={Math.max(400, input.roomLengthMm - 600)}
-          compact
         />
         <SmartDimensionInput
           label="Notch W"
@@ -632,7 +630,6 @@
           defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
           minMm={300}
           maxMm={Math.max(400, input.roomWidthMm - 600)}
-          compact
         />
       </div>
     {/if}
@@ -747,7 +744,7 @@
   </aside>
 
   <!-- CENTER EXPANSIVE 3D / 2D VIEWPORT (6 cols) -->
-  <section class="relative overflow-hidden rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/55 lg:col-span-6" aria-label="3D viewport">
+  <section id="plan" class="relative min-w-0 overflow-hidden" aria-label="3D viewport">
     {#if threeError}
       <p class="p-3 text-xs text-[var(--accent-brass)]">{threeError}</p>
     {/if}
@@ -898,7 +895,7 @@
   </section>
 
   <!-- RIGHT GLASS LIVE CALCULATOR & QUOTE PANEL (3 cols) -->
-  <aside class="glass-panel space-y-4 p-4 lg:col-span-3" aria-label="Live room takeoff & quote">
+  <aside id="estimate" class="room-estimate space-y-4" aria-label="Live room takeoff & quote">
     <div class="flex items-center justify-between gap-2">
       <span class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
         Live Calculator

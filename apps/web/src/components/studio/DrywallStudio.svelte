@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -200,9 +201,191 @@
   const primaryPlacements = $derived(result.primarySheetLayout.layers[0]?.placements ?? []);
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH: Geometry & Specs (40%) -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Drywall parameters">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- CANVAS-FIRST 2D BLUEPRINT STAGE -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          2D Sheet Elevation &amp; Cut Map
+        </h3>
+        <p class="text-xs text-[var(--text-secondary)]">
+          Primary wall ({formatMm(wallW, unitSystem)} × {formatMm(wallH, unitSystem)}) ·
+          Orientation: <strong class="capitalize">{result.primarySheetLayout.orientation}</strong>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "elevation")}
+            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'elevation'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            Wall Elevation
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "cut-plan")}
+            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            Sheet Cuts ({result.primarySheetLayout.stock.length})
+          </button>
+        </div>
+        {#if diagramTab === "elevation"}
+          <button
+            type="button"
+            onclick={downloadSvgBlueprint}
+            title="Download scaled SVG blueprint"
+            class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            <FileDown class="h-3 w-3 text-[var(--accent-brass)]" />
+            SVG
+          </button>
+        {/if}
+      </div>
+    </div>
+
+    {#if diagramTab === "elevation"}
+      {@const dimTick = Math.max(40, wallW * 0.015)}
+      {@const topDimY = -120}
+      {@const leftDimX = -150}
+      {@const dimFont = Math.max(95, Math.min(wallW, wallH) * 0.044)}
+      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-3">
+        <svg
+          bind:this={svgElevationEl}
+          viewBox={`-340 -230 ${wallW + 460} ${wallH + 340}`}
+          class="max-h-72 w-full"
+          role="img"
+          aria-label="2D wall drywall sheet elevation"
+        >
+          <!-- Top CAD Width Extension & Dimension Line -->
+          <line x1="0" y1="0" x2="0" y2={topDimY - dimTick} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
+          <line x1={wallW} y1="0" x2={wallW} y2={topDimY - dimTick} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
+          <line x1="0" y1={topDimY} x2={wallW} y2={topDimY} stroke="var(--accent-brass)" stroke-width={Math.max(6, wallW * 0.0025)} />
+          <text
+            x={wallW / 2}
+            y={topDimY - dimTick * 0.65}
+            text-anchor="middle"
+            font-size={dimFont}
+            class="fill-[var(--accent-brass)] font-mono-num font-semibold"
+          >
+            {formatMm(wallW, unitSystem)}
+          </text>
+
+          <!-- Left CAD Height Extension & Dimension Line -->
+          <line x1="0" y1="0" x2={leftDimX - dimTick} y2="0" stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
+          <line x1="0" y1={wallH} x2={leftDimX - dimTick} y2={wallH} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
+          <line x1={leftDimX} y1="0" x2={leftDimX} y2={wallH} stroke="var(--accent-brass)" stroke-width={Math.max(6, wallW * 0.0025)} />
+          <text
+            x={leftDimX - dimTick * 0.8}
+            y={wallH / 2}
+            text-anchor="middle"
+            transform={`rotate(-90 ${leftDimX - dimTick * 0.8} ${wallH / 2})`}
+            font-size={dimFont}
+            class="fill-[var(--accent-brass)] font-mono-num font-semibold"
+          >
+            {formatMm(wallH, unitSystem)}
+          </text>
+
+          {#each primaryPlacements as piece (piece.id)}
+            {@const pieceDims = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
+            <g
+              class="cad-piece cursor-pointer hover:opacity-85"
+              onmouseenter={() => (hoveredPiece = { label: piece.whole ? "Full Sheet" : "Cut Piece", dims: pieceDims })}
+              onmouseleave={() => (hoveredPiece = null)}
+            >
+              <title>
+                {piece.whole ? "Full Sheet" : "Cut Piece"}: {pieceDims}
+              </title>
+              <rect
+                x={piece.xMm}
+                y={piece.yMm}
+                width={piece.widthMm}
+                height={piece.heightMm}
+                stroke-width={Math.max(wallW, wallH) * 0.004}
+                class={piece.whole
+                  ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+                  : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
+              />
+              {#if piece.widthMm > wallW * 0.14 && piece.heightMm > wallH * 0.14}
+                <text
+                  x={piece.xMm + piece.widthMm / 2}
+                  y={piece.yMm + piece.heightMm / 2}
+                  text-anchor="middle"
+                  dominant-baseline="middle"
+                  font-size={Math.max(100, Math.min(wallW, wallH) * 0.052)}
+                  class="fill-[var(--text-primary)] font-mono-num font-semibold"
+                >
+                  {piece.whole ? "FULL" : `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
+                </text>
+              {/if}
+            </g>
+          {/each}
+        </svg>
+
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-structural)] pt-2 text-xs text-[var(--text-secondary)]">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1">
+              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
+              Full {terms.sheetUnit} ({result.primarySheetLayout.wholePlacements})
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
+              Cut piece ({result.primarySheetLayout.cutPieces})
+            </span>
+          </div>
+          <div class="font-mono-num flex items-center gap-3">
+            {#if hoveredPiece}
+              <span class="font-semibold text-[var(--accent-brass)]">
+                {hoveredPiece.label}: {hoveredPiece.dims}
+              </span>
+            {:else}
+              {#each result.primarySheetLayout.comparisons as cmp (cmp.orientation)}
+                <span>
+                  {cmp.orientation === "horizontal" ? "Horiz" : "Vert"}: {cmp.baseSheets} ({cmp.wastePercent}% waste)
+                </span>
+              {/each}
+            {/if}
+          </div>
+        </div>
+      </div>
+    {:else}
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {#each result.primarySheetLayout.stock as st (st.index)}
+          <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
+            <div class="mb-1.5 flex items-center justify-between text-xs">
+              <strong class="font-mono-num text-[var(--text-primary)]">Sheet #{st.index}</strong>
+              <span class="font-mono-num text-[var(--text-secondary)]">
+                {st.cuts.length} cut{st.cuts.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <svg
+              viewBox={`0 0 ${result.primarySheetLayout.orientedSheetWidthMm} ${result.primarySheetLayout.orientedSheetHeightMm}`}
+              class="max-h-36 w-full rounded border border-[var(--border-structural)] bg-[var(--bg-subtle)]"
+            >
+              {#each st.cuts as cut, i (cut.pieceId + i)}
+                <rect
+                  x={cut.xMm}
+                  y={cut.yMm}
+                  width={cut.widthMm}
+                  height={cut.heightMm}
+                  stroke-width="10"
+                  class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+                />
+              {/each}
+            </svg>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Drywall parameters">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">
         Room & {terms.drywall} Specs
@@ -444,8 +627,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D Blueprint, Scenarios & Shopping List -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Drywall results">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Drywall results">
     {#if result.warnings.length > 0}
       <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
@@ -457,188 +639,6 @@
       </div>
     {/if}
 
-    <!-- CANVAS-FIRST 2D BLUEPRINT STAGE -->
-    <div class="studio-canvas space-y-3 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-            2D Sheet Elevation &amp; Cut Map
-          </h3>
-          <p class="text-xs text-[var(--text-secondary)]">
-            Primary wall ({formatMm(wallW, unitSystem)} × {formatMm(wallH, unitSystem)}) ·
-            Orientation: <strong class="capitalize">{result.primarySheetLayout.orientation}</strong>
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
-            <button
-              type="button"
-              onclick={() => (diagramTab = "elevation")}
-              class="rounded-full px-3 py-1 transition-colors {diagramTab === 'elevation'
-                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-            >
-              Wall Elevation
-            </button>
-            <button
-              type="button"
-              onclick={() => (diagramTab = "cut-plan")}
-              class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
-                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-            >
-              Sheet Cuts ({result.primarySheetLayout.stock.length})
-            </button>
-          </div>
-          {#if diagramTab === "elevation"}
-            <button
-              type="button"
-              onclick={downloadSvgBlueprint}
-              title="Download scaled SVG blueprint"
-              class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-            >
-              <FileDown class="h-3 w-3 text-[var(--accent-brass)]" />
-              SVG
-            </button>
-          {/if}
-        </div>
-      </div>
-
-      {#if diagramTab === "elevation"}
-        {@const dimTick = Math.max(40, wallW * 0.015)}
-        {@const topDimY = -120}
-        {@const leftDimX = -150}
-        {@const dimFont = Math.max(95, Math.min(wallW, wallH) * 0.044)}
-        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-3">
-          <svg
-            bind:this={svgElevationEl}
-            viewBox={`-340 -230 ${wallW + 460} ${wallH + 340}`}
-            class="max-h-72 w-full"
-            role="img"
-            aria-label="2D wall drywall sheet elevation"
-          >
-            <!-- Top CAD Width Extension & Dimension Line -->
-            <line x1="0" y1="0" x2="0" y2={topDimY - dimTick} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
-            <line x1={wallW} y1="0" x2={wallW} y2={topDimY - dimTick} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
-            <line x1="0" y1={topDimY} x2={wallW} y2={topDimY} stroke="var(--accent-brass)" stroke-width={Math.max(6, wallW * 0.0025)} />
-            <text
-              x={wallW / 2}
-              y={topDimY - dimTick * 0.65}
-              text-anchor="middle"
-              font-size={dimFont}
-              class="fill-[var(--accent-brass)] font-mono-num font-semibold"
-            >
-              {formatMm(wallW, unitSystem)}
-            </text>
-
-            <!-- Left CAD Height Extension & Dimension Line -->
-            <line x1="0" y1="0" x2={leftDimX - dimTick} y2="0" stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
-            <line x1="0" y1={wallH} x2={leftDimX - dimTick} y2={wallH} stroke="var(--border-strong)" stroke-width={Math.max(5, wallW * 0.002)} />
-            <line x1={leftDimX} y1="0" x2={leftDimX} y2={wallH} stroke="var(--accent-brass)" stroke-width={Math.max(6, wallW * 0.0025)} />
-            <text
-              x={leftDimX - dimTick * 0.8}
-              y={wallH / 2}
-              text-anchor="middle"
-              transform={`rotate(-90 ${leftDimX - dimTick * 0.8} ${wallH / 2})`}
-              font-size={dimFont}
-              class="fill-[var(--accent-brass)] font-mono-num font-semibold"
-            >
-              {formatMm(wallH, unitSystem)}
-            </text>
-
-            {#each primaryPlacements as piece (piece.id)}
-              {@const pieceDims = `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(piece.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
-              <g
-                class="cad-piece cursor-pointer hover:opacity-85"
-                onmouseenter={() => (hoveredPiece = { label: piece.whole ? "Full Sheet" : "Cut Piece", dims: pieceDims })}
-                onmouseleave={() => (hoveredPiece = null)}
-              >
-                <title>
-                  {piece.whole ? "Full Sheet" : "Cut Piece"}: {pieceDims}
-                </title>
-                <rect
-                  x={piece.xMm}
-                  y={piece.yMm}
-                  width={piece.widthMm}
-                  height={piece.heightMm}
-                  stroke-width={Math.max(wallW, wallH) * 0.004}
-                  class={piece.whole
-                    ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                    : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
-                />
-                {#if piece.widthMm > wallW * 0.14 && piece.heightMm > wallH * 0.14}
-                  <text
-                    x={piece.xMm + piece.widthMm / 2}
-                    y={piece.yMm + piece.heightMm / 2}
-                    text-anchor="middle"
-                    dominant-baseline="middle"
-                    font-size={Math.max(100, Math.min(wallW, wallH) * 0.052)}
-                    class="fill-[var(--text-primary)] font-mono-num font-semibold"
-                  >
-                    {piece.whole ? "FULL" : `${formatMm(piece.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`}
-                  </text>
-                {/if}
-              </g>
-            {/each}
-          </svg>
-
-          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-structural)] pt-2 text-xs text-[var(--text-secondary)]">
-            <div class="flex items-center gap-3">
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
-                Full {terms.sheetUnit} ({result.primarySheetLayout.wholePlacements})
-              </span>
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
-                Cut piece ({result.primarySheetLayout.cutPieces})
-              </span>
-            </div>
-            <div class="font-mono-num flex items-center gap-3">
-              {#if hoveredPiece}
-                <span class="font-semibold text-[var(--accent-brass)]">
-                  {hoveredPiece.label}: {hoveredPiece.dims}
-                </span>
-              {:else}
-                {#each result.primarySheetLayout.comparisons as cmp (cmp.orientation)}
-                  <span>
-                    {cmp.orientation === "horizontal" ? "Horiz" : "Vert"}: {cmp.baseSheets} ({cmp.wastePercent}% waste)
-                  </span>
-                {/each}
-              {/if}
-            </div>
-          </div>
-        </div>
-      {:else}
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {#each result.primarySheetLayout.stock as st (st.index)}
-            <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
-              <div class="mb-1.5 flex items-center justify-between text-xs">
-                <strong class="font-mono-num text-[var(--text-primary)]">Sheet #{st.index}</strong>
-                <span class="font-mono-num text-[var(--text-secondary)]">
-                  {st.cuts.length} cut{st.cuts.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <svg
-                viewBox={`0 0 ${result.primarySheetLayout.orientedSheetWidthMm} ${result.primarySheetLayout.orientedSheetHeightMm}`}
-                class="max-h-36 w-full rounded border border-[var(--border-structural)] bg-[var(--bg-subtle)]"
-              >
-                {#each st.cuts as cut, i (cut.pieceId + i)}
-                  <rect
-                    x={cut.xMm}
-                    y={cut.yMm}
-                    width={cut.widthMm}
-                    height={cut.heightMm}
-                    stroke-width="10"
-                    class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                  />
-                {/each}
-              </svg>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
 
     <!-- Lightweight Inspector Telemetry + Actions -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
@@ -703,11 +703,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1" role="group" aria-label="Waste allowance scenario">
+      <div class="studio-options" role="group" aria-label="Waste allowance scenario">
         {#each SCENARIO_LIST as sc (sc.id)}
           {@const sData = result.scenarios[sc.id]}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2.5 py-1.5 text-left transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] shadow-xs'

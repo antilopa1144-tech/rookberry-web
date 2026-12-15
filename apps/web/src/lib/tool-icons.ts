@@ -28,6 +28,7 @@ const ICON_MAP: Record<string, LucideIconComponent> = {
   "ai-takeoff": Sparkles,
   "room-3d": Box,
   "cut-list": Ruler,
+  "board-foot": Layers,
   "sheet-cut": LayoutGrid,
   drywall: SquareStack,
   framing: Columns3,

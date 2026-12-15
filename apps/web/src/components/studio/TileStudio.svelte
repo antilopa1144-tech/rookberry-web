@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -162,9 +163,118 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Tile calculator inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Interactive 2D / 2.5D Tile Preview -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">Tile Cut &amp; Pattern Blueprint</h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          {result.wholeTiles} whole · {result.cutTiles} cut ·
+          Edge cuts L/R: {formatMm(result.cutEdges.leftMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} / {formatMm(result.cutEdges.rightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+        </p>
+      </div>
+
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (viewMode = "2d")}
+          class="rounded-full px-3 py-1 transition-colors {viewMode === '2d'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)]'}"
+        >
+          2D Plan
+        </button>
+        <button
+          type="button"
+          onclick={() => (viewMode = "iso")}
+          class="rounded-full px-3 py-1 transition-colors {viewMode === 'iso'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)]'}"
+        >
+          3D Tilt View
+        </button>
+      </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <div
+        class="transition-transform duration-300"
+        style={viewMode === "iso"
+          ? "transform: perspective(900px) rotateX(48deg) rotateZ(-18deg) scale(0.84);"
+          : ""}
+      >
+        {#if result.diagonalPreview}
+          <svg
+            viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
+            class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
+            role="img"
+            aria-label="45-degree diagonal tile layout"
+          >
+            <defs>
+              <clipPath id="room-clip">
+                <rect x="0" y="0" width={input.roomLengthMm} height={input.roomWidthMm} />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#room-clip)">
+              {#each result.diagonalPreview.cells as d (d.id)}
+                {@const hd = result.diagonalPreview.halfDiagMm}
+                <polygon
+                  points={`${d.cx},${d.cy - hd} ${d.cx + hd},${d.cy} ${d.cx},${d.cy + hd} ${d.cx - hd},${d.cy}`}
+                  stroke-width={Math.max(4, input.groutWidthMm * 1.4)}
+                  class={d.whole
+                    ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+                    : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
+                />
+              {/each}
+            </g>
+          </svg>
+        {:else}
+          <svg
+            viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
+            class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
+            role="img"
+            aria-label="2D tile grid layout"
+          >
+            {#each result.previewCells as cell (cell.id)}
+              <rect
+                x={cell.xMm}
+                y={cell.yMm}
+                width={cell.widthMm}
+                height={cell.heightMm}
+                stroke-width={Math.max(4, input.roomLengthMm * 0.002)}
+                class={cell.whole
+                  ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+                  : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
+              >
+                <title>
+                  {cell.whole ? "Whole Tile" : "Cut Tile"}: {formatMm(cell.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(cell.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+                </title>
+              </rect>
+            {/each}
+          </svg>
+        {/if}
+      </div>
+
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
+            Whole tile
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
+            Cut border
+          </span>
+        </div>
+        {#if result.previewTruncated}
+          <span>Preview capped for performance; counts reflect full room.</span>
+        {/if}
+      </div>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Tile calculator inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Room &amp; Tile Pattern</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -314,8 +424,7 @@
     </label>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D/3D Tile Blueprint + Telemetry -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Tile layout results">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Tile layout results">
     {#if result.warnings.length > 0}
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
         <div class="flex items-start gap-2">
@@ -338,115 +447,6 @@
       </div>
     {/if}
 
-    <!-- Interactive 2D / 2.5D Tile Preview -->
-    <div class="studio-canvas space-y-3 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">Tile Cut &amp; Pattern Blueprint</h3>
-          <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {result.wholeTiles} whole · {result.cutTiles} cut ·
-            Edge cuts L/R: {formatMm(result.cutEdges.leftMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} / {formatMm(result.cutEdges.rightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-          </p>
-        </div>
-
-        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
-          <button
-            type="button"
-            onclick={() => (viewMode = "2d")}
-            class="rounded-full px-3 py-1 transition-colors {viewMode === '2d'
-              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-              : 'text-[var(--text-secondary)]'}"
-          >
-            2D Plan
-          </button>
-          <button
-            type="button"
-            onclick={() => (viewMode = "iso")}
-            class="rounded-full px-3 py-1 transition-colors {viewMode === 'iso'
-              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-              : 'text-[var(--text-secondary)]'}"
-          >
-            3D Tilt View
-          </button>
-        </div>
-      </div>
-
-      <div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <div
-          class="transition-transform duration-300"
-          style={viewMode === "iso"
-            ? "transform: perspective(900px) rotateX(48deg) rotateZ(-18deg) scale(0.84);"
-            : ""}
-        >
-          {#if result.diagonalPreview}
-            <svg
-              viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
-              class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
-              role="img"
-              aria-label="45-degree diagonal tile layout"
-            >
-              <defs>
-                <clipPath id="room-clip">
-                  <rect x="0" y="0" width={input.roomLengthMm} height={input.roomWidthMm} />
-                </clipPath>
-              </defs>
-              <g clip-path="url(#room-clip)">
-                {#each result.diagonalPreview.cells as d (d.id)}
-                  {@const hd = result.diagonalPreview.halfDiagMm}
-                  <polygon
-                    points={`${d.cx},${d.cy - hd} ${d.cx + hd},${d.cy} ${d.cx},${d.cy + hd} ${d.cx - hd},${d.cy}`}
-                    stroke-width={Math.max(4, input.groutWidthMm * 1.4)}
-                    class={d.whole
-                      ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                      : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
-                  />
-                {/each}
-              </g>
-            </svg>
-          {:else}
-            <svg
-              viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
-              class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
-              role="img"
-              aria-label="2D tile grid layout"
-            >
-              {#each result.previewCells as cell (cell.id)}
-                <rect
-                  x={cell.xMm}
-                  y={cell.yMm}
-                  width={cell.widthMm}
-                  height={cell.heightMm}
-                  stroke-width={Math.max(4, input.roomLengthMm * 0.002)}
-                  class={cell.whole
-                    ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                    : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
-                >
-                  <title>
-                    {cell.whole ? "Whole Tile" : "Cut Tile"}: {formatMm(cell.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(cell.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-                  </title>
-                </rect>
-              {/each}
-            </svg>
-          {/if}
-        </div>
-
-        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-          <div class="flex items-center gap-3">
-            <span class="inline-flex items-center gap-1">
-              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
-              Whole tile
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
-              Cut border
-            </span>
-          </div>
-          {#if result.previewTruncated}
-            <span>Preview capped for performance; counts reflect full room.</span>
-          {/if}
-        </div>
-      </div>
-    </div>
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -511,11 +511,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1" role="group" aria-label="Tile waste scenario">
+      <div class="studio-options" role="group" aria-label="Tile waste scenario">
         {#each SCENARIO_LIST as sc (sc.id)}
           {@const sData = result.scenarios[sc.id]}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2.5 py-1.5 text-left transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] shadow-xs'

@@ -48,103 +48,6 @@ const jsonLd = [
   <!-- Instant Command Bar Quick-Start -->
   <QuickStartBar client:load />
 
-  <!-- Asymmetric Bento Showcase of 3 Flagship Studios -->
-  <section class="mx-auto max-w-7xl px-4 pt-8 pb-4 sm:px-6">
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-12">
-      <!-- Flagship 1: 3D Room & L-Shape Studio -->
-      <a
-        href="/planners/room-3d"
-        class="surface-card group flex flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-blueprint)] md:col-span-5"
-      >
-        <div>
-          <span class="font-mono-num inline-block rounded-full bg-[var(--accent-blueprint-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-blueprint)]">
-            WebGL 3D · L-Shape
-          </span>
-          <h2 class="mt-3 text-xl font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-blueprint)]">
-            3D Room &amp; Bathroom Configurator
-          </h2>
-          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            Subtract doors, windows, and L-shaped alcoves in 3D with tactile flooring/wall swatches and live Client Quotes.
-          </p>
-        </div>
-
-        <div class="blueprint-grid mt-5 rounded-xl border border-[var(--border-structural)] p-3">
-          <svg viewBox="0 0 260 96" class="h-24 w-full" aria-hidden="true">
-            <polygon points="30,14 210,14 210,50 142,50 142,84 30,84" fill="var(--accent-blueprint-soft)" stroke="var(--accent-blueprint)" stroke-width="2" />
-            <rect x="142" y="50" width="68" height="34" fill="none" stroke="var(--accent-brass)" stroke-width="1.5" stroke-dasharray="4 3" />
-            <text x="84" y="52" text-anchor="middle" font-size="11" class="font-mono-num font-semibold" fill="var(--text-primary)">17.0 m² Net</text>
-            <text x="176" y="71" text-anchor="middle" font-size="10" class="font-mono-num" fill="var(--accent-brass)">L-Notch</text>
-          </svg>
-        </div>
-      </a>
-
-      <!-- Flagship 2: 2D Plywood & Sheet Cut Optimizer -->
-      <a
-        href="/tools/sheet-cut-optimizer"
-        class="surface-card group flex flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-blueprint)] md:col-span-4"
-      >
-        <div>
-          <span class="font-mono-num inline-block rounded-full bg-[var(--accent-brass-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-brass)]">
-            2D Guillotine Nest
-          </span>
-          <h2 class="mt-3 text-xl font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-blueprint)]">
-            2D Plywood &amp; Sheet Cut Lists
-          </h2>
-          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            Nest cabinet panels on 4×8 ft plywood or 2500×1250 DIN sheets with blade kerf &amp; grain locking.
-          </p>
-        </div>
-
-        <div class="blueprint-grid mt-5 rounded-xl border border-[var(--border-structural)] p-3">
-          <svg viewBox="0 0 220 96" class="h-24 w-full" aria-hidden="true">
-            <rect x="6" y="6" width="208" height="84" rx="4" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="1.5" />
-            <rect x="10" y="10" width="102" height="40" rx="2" fill="var(--accent-blueprint-soft)" stroke="var(--accent-blueprint)" stroke-width="1.5" />
-            <text x="61" y="34" text-anchor="middle" font-size="10" class="font-mono-num font-semibold" fill="var(--text-primary)">Side 24×34"</text>
-            <rect x="116" y="10" width="94" height="40" rx="2" fill="var(--accent-brass-soft)" stroke="var(--accent-brass)" stroke-width="1.5" />
-            <text x="163" y="34" text-anchor="middle" font-size="10" class="font-mono-num font-semibold" fill="var(--text-primary)">Door</text>
-            <rect x="10" y="54" width="142" height="32" rx="2" fill="var(--accent-blueprint-soft)" stroke="var(--accent-blueprint)" stroke-width="1.5" />
-            <text x="81" y="74" text-anchor="middle" font-size="10" class="font-mono-num font-semibold" fill="var(--text-primary)">Shelf 22×34"</text>
-            <rect x="156" y="54" width="54" height="32" rx="2" fill="var(--status-reusable-soft)" stroke="var(--status-reusable)" stroke-width="1.2" stroke-dasharray="4 3" />
-          </svg>
-        </div>
-      </a>
-
-      <!-- Flagship 3: Contractor Quote & Project BOM -->
-      <a
-        href="/projects"
-        class="surface-card group flex flex-col justify-between p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-blueprint)] md:col-span-3"
-      >
-        <div>
-          <span class="font-mono-num inline-block rounded-full bg-[var(--status-reusable-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-reusable)]">
-            Contractor Mode
-          </span>
-          <h2 class="mt-3 text-xl font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-blueprint)]">
-            Client Quote PDF
-          </h2>
-          <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            Toggle supplier cost vs. marked-up client bids with labor &amp; Sales Tax / VAT.
-          </p>
-        </div>
-
-        <div class="mt-5 space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/70 p-3.5 text-xs">
-          <div class="flex justify-between">
-            <span class="text-[var(--text-secondary)]">Materials (+15%)</span>
-            <span class="font-mono-num font-semibold text-[var(--text-primary)]">$977.50</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-[var(--text-secondary)]">Labor (10h)</span>
-            <span class="font-mono-num font-semibold text-[var(--text-primary)]">$850.00</span>
-          </div>
-          <div class="flex justify-between border-t border-[var(--border-structural)] pt-1.5 font-bold">
-            <span class="text-[var(--text-primary)]">Client Bid</span>
-            <span class="font-mono-num text-[var(--accent-blueprint)]">$1,908.14</span>
-          </div>
-        </div>
-      </a>
-    </div>
-  </section>
-
-  <!-- Filterable 21-Studio Directory -->
   <ToolDirectory client:load />
 
   <!-- Technical Field Guides -->
@@ -208,6 +111,45 @@ const jsonLd = [
             DIN 1250×2000 &amp; 2500×1250 mm boards, 625 mm CW/UW studs, DIN 18065 stairs, 25 kg cement bags, IEC cable sizing (230V/400V), and A4 metric outputs.
           </p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Closing Brand Moment -->
+  <section class="mx-auto max-w-7xl px-4 pb-6 pt-4 sm:px-6">
+    <div class="studio-canvas relative overflow-hidden rounded-3xl border border-[var(--border-structural)] px-6 py-12 text-center sm:px-10 sm:py-16">
+      <img
+        src="/brand/rookberry-mark-256.png"
+        srcset="/brand/rookberry-mark-128.png 1x, /brand/rookberry-mark-256.png 2x"
+        width="88"
+        height="88"
+        alt="Rookberry"
+        loading="lazy"
+        decoding="async"
+        class="mx-auto h-[88px] w-[88px] rounded-[22px] shadow-2xl ring-1 ring-black/10 dark:ring-white/15"
+      />
+      <p class="font-mono-num mt-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-brass)]">
+        {SITE_CONFIG.name} // Precision Takeoff
+      </p>
+      <h2 class="mx-auto mt-2 max-w-2xl text-3xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-4xl">
+        Measure once. Cut once.
+      </h2>
+      <p class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+        Exact sheets, boards, bags, and boxes rounded up to real store packaging — with a printable cut plan and client-ready quote.
+      </p>
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/planners/room-3d"
+          class="inline-flex items-center gap-2 rounded-full bg-[var(--accent-blueprint)] px-6 py-3 text-sm font-semibold text-[var(--accent-blueprint-fg)] shadow-md transition-all hover:bg-[var(--accent-blueprint-hover)] hover:shadow-lg"
+        >
+          Open 3D Studio
+        </a>
+        <a
+          href="/tools/sheet-cut-optimizer"
+          class="inline-flex items-center gap-2 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+        >
+          Plan a Sheet Cut
+        </a>
       </div>
     </div>
   </section>

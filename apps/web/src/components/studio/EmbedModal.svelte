@@ -7,7 +7,7 @@
     embedPath,
     title,
     marketStandard = "us",
-    theme = "light",
+    theme = "dark",
   }: {
     open: boolean;
     embedPath: string;

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
+    AlertTriangle,
     Check,
     ChevronDown,
     Code2,
@@ -114,6 +116,7 @@
   }
 
   async function handleExportPdf() {
+    if (result.materials.length === 0 || result.exceedsStockLength) return;
     await downloadFramingPdf({
       result,
       paperFormat: regionStore.config.paperFormat,
@@ -122,7 +125,8 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    if (result.materials.length === 0 || result.exceedsStockLength) return;
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "framing",
       result.materials.map((item) => ({
@@ -135,6 +139,11 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
+    if (!persisted) {
+      addedMessage = "Storage unavailable";
+      setTimeout(() => (addedMessage = null), 2400);
+      return;
+    }
     regionStore.setBomCount(totalCount);
     addedMessage = `Added ${result.materials.length} items`;
     setTimeout(() => (addedMessage = null), 2400);
@@ -176,9 +185,61 @@
   const wallH = $derived(result.input.wallHeightMm);
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Wall framing inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- 2D Framing Elevation SVG -->
+  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+    <div class="flex items-center justify-between text-xs">
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Stud &amp; Header Framing Elevation</h3>
+      <span class="font-mono-num text-[var(--text-secondary)]">
+        Stud Cut Length: {formatMm(result.studLengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+      </span>
+    </div>
+    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <svg viewBox={`0 0 ${wallW} ${wallH}`} class="max-h-64 w-full" role="img" aria-label="Wall framing elevation">
+        <!-- Bottom plate -->
+        <rect x="0" y={wallH - 38} width={wallW} height="38" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="4" />
+        <!-- Top plate(s) -->
+        <rect x="0" y="0" width={wallW} height={input.doubleTopPlate ? 76 : 38} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="4" />
+        <!-- Common studs -->
+        {#each result.studPositionsMm as sx (sx)}
+          <rect
+            x={sx}
+            y={input.doubleTopPlate ? 76 : 38}
+            width="38"
+            height={wallH - (input.doubleTopPlate ? 114 : 76)}
+            class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+            stroke-width="3"
+          />
+        {/each}
+        <!-- Openings: King, Jack, Header, Sill, Cripples -->
+        {#each result.openingFrames as op (op.id)}
+          {@const topPlateH = input.doubleTopPlate ? 76 : 38}
+          {@const openTopY = wallH - 38 - op.sillHeightMm - op.heightMm}
+          <!-- King studs -->
+          <rect x={op.kingStudsX[0]} y={topPlateH} width="38" height={wallH - topPlateH - 38} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
+          <rect x={op.kingStudsX[1]} y={topPlateH} width="38" height={wallH - topPlateH - 38} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
+          <!-- Jack studs -->
+          <rect x={op.jackStudsX[0]} y={openTopY} width="38" height={wallH - 38 - openTopY} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
+          <rect x={op.jackStudsX[1] - 38} y={openTopY} width="38" height={wallH - 38 - openTopY} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
+          <!-- Header -->
+          <rect x={op.offsetMm} y={Math.max(topPlateH, openTopY - op.headerHeightMm)} width={op.widthMm} height={op.headerHeightMm} class="fill-[var(--status-waste-soft)] stroke-[var(--status-waste)]" stroke-width="4" />
+          <!-- Window sill & bottom cripples -->
+          {#if op.kind === "window"}
+            <rect x={op.offsetMm} y={wallH - 38 - op.sillHeightMm} width={op.widthMm} height="38" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
+            {#each op.cripplesBelowX as cx (cx)}
+              <rect x={cx} y={wallH - op.sillHeightMm} width="38" height={Math.max(0, op.sillHeightMm - 38)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
+            {/each}
+          {/if}
+          <!-- Top cripples -->
+          {#each op.cripplesAboveX as cx (cx)}
+            <rect x={cx} y={topPlateH} width="38" height={Math.max(0, openTopY - op.headerHeightMm - topPlateH)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
+          {/each}
+        {/each}
+      </svg>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Wall framing inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Wall Dimensions &amp; Lumber</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -321,60 +382,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D Framing Elevation -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Wall framing elevation">
-    <!-- 2D Framing Elevation SVG -->
-    <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
-      <div class="flex items-center justify-between text-xs">
-        <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Stud &amp; Header Framing Elevation</h3>
-        <span class="font-mono-num text-[var(--text-secondary)]">
-          Stud Cut Length: {formatMm(result.studLengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-        </span>
-      </div>
-      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <svg viewBox={`0 0 ${wallW} ${wallH}`} class="max-h-64 w-full" role="img" aria-label="Wall framing elevation">
-          <!-- Bottom plate -->
-          <rect x="0" y={wallH - 38} width={wallW} height="38" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="4" />
-          <!-- Top plate(s) -->
-          <rect x="0" y="0" width={wallW} height={input.doubleTopPlate ? 76 : 38} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="4" />
-          <!-- Common studs -->
-          {#each result.studPositionsMm as sx (sx)}
-            <rect
-              x={sx}
-              y={input.doubleTopPlate ? 76 : 38}
-              width="38"
-              height={wallH - (input.doubleTopPlate ? 114 : 76)}
-              class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
-              stroke-width="3"
-            />
-          {/each}
-          <!-- Openings: King, Jack, Header, Sill, Cripples -->
-          {#each result.openingFrames as op (op.id)}
-            {@const topPlateH = input.doubleTopPlate ? 76 : 38}
-            {@const openTopY = wallH - 38 - op.sillHeightMm - op.heightMm}
-            <!-- King studs -->
-            <rect x={op.kingStudsX[0]} y={topPlateH} width="38" height={wallH - topPlateH - 38} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
-            <rect x={op.kingStudsX[1]} y={topPlateH} width="38" height={wallH - topPlateH - 38} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
-            <!-- Jack studs -->
-            <rect x={op.jackStudsX[0]} y={openTopY} width="38" height={wallH - 38 - openTopY} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
-            <rect x={op.jackStudsX[1] - 38} y={openTopY} width="38" height={wallH - 38 - openTopY} class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="3" />
-            <!-- Header -->
-            <rect x={op.offsetMm} y={Math.max(topPlateH, openTopY - op.headerHeightMm)} width={op.widthMm} height={op.headerHeightMm} class="fill-[var(--status-waste-soft)] stroke-[var(--status-waste)]" stroke-width="4" />
-            <!-- Window sill & bottom cripples -->
-            {#if op.kind === "window"}
-              <rect x={op.offsetMm} y={wallH - 38 - op.sillHeightMm} width={op.widthMm} height="38" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
-              {#each op.cripplesBelowX as cx (cx)}
-                <rect x={cx} y={wallH - op.sillHeightMm} width="38" height={Math.max(0, op.sillHeightMm - 38)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
-              {/each}
-            {/if}
-            <!-- Top cripples -->
-            {#each op.cripplesAboveX as cx (cx)}
-              <rect x={cx} y={topPlateH} width="38" height={Math.max(0, openTopY - op.headerHeightMm - topPlateH)} class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="3" />
-            {/each}
-          {/each}
-        </svg>
-      </div>
-    </div>
+  <section id="estimate" class="studio-output space-y-4" aria-label="Wall framing elevation">
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -394,7 +402,8 @@
           <button
             type="button"
             onclick={handleAddToProject}
-            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
+            disabled={result.materials.length === 0 || result.exceedsStockLength}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {#if addedMessage}
               <Check class="h-3.5 w-3.5" />
@@ -404,7 +413,12 @@
               Add All to Project
             {/if}
           </button>
-          <button type="button" onclick={handleExportPdf} class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)]">
+          <button
+            type="button"
+            onclick={handleExportPdf}
+            disabled={result.materials.length === 0 || result.exceedsStockLength}
+            class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
             PDF
           </button>
@@ -426,10 +440,11 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1">
+      <div class="studio-options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2 py-1.5 text-center text-xs transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-xs'
@@ -451,6 +466,16 @@
       </div>
 
       <div class="divide-y divide-[var(--border-structural)]">
+        {#if result.warnings.length > 0}
+          <div class="space-y-1.5 pb-3 text-xs text-[var(--status-waste)]">
+            {#each result.warnings as warning (warning)}
+              <div class="flex items-start gap-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-2.5">
+                <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{warning}</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
         {#each result.materials as item (item.id)}
           {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
           {@const links = getRetailerLinks(market, item.affiliateQuery)}

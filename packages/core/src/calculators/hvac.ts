@@ -51,6 +51,7 @@ export interface HvacScenarioSummary {
   requiredWatts: number;
   requiredBtuPerHr: number;
   requiredKw: number;
+  exceedsTable: boolean;
   equipmentLabel: string;
   equipmentBtuPerHr: number;
   equipmentKw: number;
@@ -64,6 +65,7 @@ export interface HvacCalculatorResult {
   adjustedBtuPerHr: number;
   adjustedKw: number;
   adjustedTons: number;
+  exceedsTable: boolean;
   estimatedCircuitAmps: number;
   recommendedBreakerAmps: number;
   oversizingRatio: number;
@@ -194,25 +196,42 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 function pickEquipmentSize(wattsNeeded: number, isUs: boolean): {
+  exceedsTable: boolean;
   label: string;
   btuPerHr: number;
   kw: number;
 } {
   if (isUs) {
     const btuNeeded = wattsNeeded * BTU_PER_WATT;
-    const pickedBtu =
-      US_STD_BTU.find((b) => b >= btuNeeded * 0.94) ?? US_STD_BTU[US_STD_BTU.length - 1]!;
+    const pickedBtu = US_STD_BTU.find((b) => b >= btuNeeded * 0.94);
+    if (pickedBtu === undefined) {
+      return {
+        exceedsTable: true,
+        label: "Exceeds single-unit table (>60k BTU)",
+        btuPerHr: 0,
+        kw: 0,
+      };
+    }
     const tons = round(pickedBtu / 12_000, 1);
     return {
+      exceedsTable: false,
       label: `${(pickedBtu / 1000).toFixed(0)}k BTU (${tons} Ton)`,
       btuPerHr: pickedBtu,
       kw: round(pickedBtu / BTU_PER_WATT / 1000, 2),
     };
   }
   const kwNeeded = wattsNeeded / 1000;
-  const pickedKw =
-    EU_STD_KW.find((k) => k >= kwNeeded * 0.94) ?? EU_STD_KW[EU_STD_KW.length - 1]!;
+  const pickedKw = EU_STD_KW.find((k) => k >= kwNeeded * 0.94);
+  if (pickedKw === undefined) {
+    return {
+      exceedsTable: true,
+      label: "Exceeds single-unit table (>14.0 kW)",
+      btuPerHr: 0,
+      kw: 0,
+    };
+  }
   return {
+    exceedsTable: false,
     label: `${pickedKw.toFixed(1)} kW (~${Math.round((pickedKw * 1000 * BTU_PER_WATT) / 1000)}k BTU)`,
     btuPerHr: Math.round(pickedKw * 1000 * BTU_PER_WATT),
     kw: pickedKw,
@@ -301,6 +320,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       requiredWatts,
       requiredBtuPerHr: Math.round(requiredWatts * BTU_PER_WATT),
       requiredKw: round(requiredWatts / 1000, 2),
+      exceedsTable: picked.exceedsTable,
       equipmentLabel: picked.label,
       equipmentBtuPerHr: picked.btuPerHr,
       equipmentKw: picked.kw,
@@ -310,41 +330,44 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const activeScenario =
     scenarios.find((s) => s.id === raw.scenario) ?? scenarios[1]!;
 
+  const exceedsTable = activeScenario.exceedsTable;
   // Rough electrical draw assuming ~3.2 COP/EER (~11 EER) on 230V/240V inverter compressor
-  const electricalWatts = (activeScenario.equipmentKw * 1000) / 3.2;
+  const electricalWatts = exceedsTable ? 0 : (activeScenario.equipmentKw * 1000) / 3.2;
   const supplyVolts = isUs && activeScenario.equipmentBtuPerHr <= 12_000 ? 120 : isUs ? 240 : 230;
-  const estimatedCircuitAmps = round((electricalWatts / supplyVolts) * 1.25, 1);
+  const estimatedCircuitAmps = exceedsTable ? 0 : round((electricalWatts / supplyVolts) * 1.25, 1);
   const breakerTable = isUs ? [15, 20, 25, 30, 40, 50, 60] : [10, 16, 20, 25, 32, 40];
-  const recommendedBreakerAmps =
-    breakerTable.find((b) => b >= Math.ceil(estimatedCircuitAmps)) ??
-    breakerTable[breakerTable.length - 1]!;
+  const recommendedBreakerAmps = exceedsTable
+    ? 0
+    : breakerTable.find((b) => b >= Math.ceil(estimatedCircuitAmps)) ??
+      breakerTable[breakerTable.length - 1]!;
 
-  const oversizingRatio = round(
-    (activeScenario.equipmentKw * 1000) / Math.max(1, adjustedLoadWatts),
-    2,
-  );
+  const oversizingRatio = exceedsTable
+    ? 0
+    : round((activeScenario.equipmentKw * 1000) / Math.max(1, adjustedLoadWatts), 2);
 
-  const materials: MaterialLineItem[] = [
-    {
-      id: "hvac-unit",
-      category: "sheets",
-      name:
-        raw.systemType === "mini_split"
-          ? `Inverter Mini-Split System (${activeScenario.equipmentLabel})`
-          : raw.systemType === "heat_pump"
-            ? `Air-to-Air Heat Pump (${activeScenario.equipmentLabel})`
-            : `Central Split Condenser & Coil (${activeScenario.equipmentLabel})`,
-      subtitle: `${activeScenario.label} · ${supplyVolts}V / ${recommendedBreakerAmps}A circuit`,
-      exactQtyLabel: isUs ? `${adjustedBtuPerHr.toLocaleString("en-US")} BTU/h` : `${adjustedKw} kW`,
-      purchaseCount: 1,
-      purchaseUnitLabel: "system",
-      packSizeLabel: activeScenario.equipmentLabel,
-      defaultUnitPrice: Math.round(750 + activeScenario.equipmentKw * 240),
-      affiliateQuery: `${activeScenario.equipmentLabel} ${raw.systemType.replace("_", " ")}`,
-    },
-  ];
+  const materials: MaterialLineItem[] = exceedsTable
+    ? []
+    : [
+        {
+          id: "hvac-unit",
+          category: "sheets",
+          name:
+            raw.systemType === "mini_split"
+              ? `Inverter Mini-Split System (${activeScenario.equipmentLabel})`
+              : raw.systemType === "heat_pump"
+                ? `Air-to-Air Heat Pump (${activeScenario.equipmentLabel})`
+                : `Central Split Condenser & Coil (${activeScenario.equipmentLabel})`,
+          subtitle: `${activeScenario.label} · ${supplyVolts}V / ${recommendedBreakerAmps}A circuit`,
+          exactQtyLabel: isUs ? `${adjustedBtuPerHr.toLocaleString("en-US")} BTU/h` : `${adjustedKw} kW`,
+          purchaseCount: 1,
+          purchaseUnitLabel: "system",
+          packSizeLabel: activeScenario.equipmentLabel,
+          defaultUnitPrice: Math.round(750 + activeScenario.equipmentKw * 240),
+          affiliateQuery: `${activeScenario.equipmentLabel} ${raw.systemType.replace("_", " ")}`,
+        },
+      ];
 
-  if (raw.includeInstallKit) {
+  if (!exceedsTable && raw.includeInstallKit) {
     materials.push({
       id: "hvac-lineset",
       category: "framing",
@@ -378,7 +401,11 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       : "Preliminary Thermal Estimate — confirm multi-zone piping & heat recovery against EN 12831 / CIBSE rules.",
   ];
 
-  if (oversizingRatio > 1.25) {
+  if (exceedsTable) {
+    warnings.push(
+      `Buffered load (${activeScenario.requiredKw} kW / ${activeScenario.requiredBtuPerHr.toLocaleString("en-US")} BTU/h) exceeds the single-unit catalog limit (${isUs ? "60k BTU" : "14.0 kW"}). Split into multiple zones or run an engineered commercial load calculation before ordering.`,
+    );
+  } else if (oversizingRatio > 1.25) {
     warnings.push(
       `Selected equipment is ${Math.round((oversizingRatio - 1) * 100)}% larger than unbuffered peak load. Fixed-speed units may short-cycle; choose variable-speed inverter modulation.`,
     );
@@ -422,6 +449,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
     adjustedBtuPerHr,
     adjustedKw,
     adjustedTons,
+    exceedsTable,
     estimatedCircuitAmps,
     recommendedBreakerAmps,
     oversizingRatio,

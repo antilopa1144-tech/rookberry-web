@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -167,9 +168,9 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Insulation inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Insulation inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Assembly, R-Value &amp; Cavity</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -247,7 +248,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={600}
         maxMm={60000}
-        compact
       />
       <SmartDimensionInput
         label={input.application === "wall" ? "Wall Height" : "Surface Width"}
@@ -256,7 +256,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={600}
         maxMm={60000}
-        compact
       />
       <SmartDimensionInput
         label="Stud / Joist Spacing"
@@ -267,7 +266,6 @@
         metricUnit="mm"
         minMm={300}
         maxMm={1200}
-        compact
       />
       <SmartDimensionInput
         label="Cavity Depth"
@@ -278,7 +276,6 @@
         metricUnit="mm"
         minMm={45}
         maxMm={450}
-        compact
       />
     </div>
 
@@ -308,13 +305,13 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="Insulation estimate">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Insulation estimate">
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -325,7 +322,7 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
             <Layers class="h-3.5 w-3.5 text-[var(--accent-brass)]" />

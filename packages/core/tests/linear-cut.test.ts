@@ -33,4 +33,25 @@ describe("calculateLinearCutLayout", () => {
     expect(result.errors[0]).toContain("Ridge Beam");
     expect(result.stockCount).toBe(0);
   });
+
+  it("uses exact search to pack 600, 500, 300, 200x3 on 1006 mm stock with 3 mm kerf into 2 boards", () => {
+    const result = calculateLinearCutLayout({
+      stockLengthMm: 1006,
+      sawKerfMm: 3,
+      reusableOffcutMm: 150,
+      parts: [
+        { id: "p1", label: "A", lengthMm: 600, quantity: 1 },
+        { id: "p2", label: "B", lengthMm: 500, quantity: 1 },
+        { id: "p3", label: "C", lengthMm: 300, quantity: 1 },
+        { id: "p4", label: "D", lengthMm: 200, quantity: 3 },
+      ],
+    });
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.stockCount).toBe(2);
+    expect(result.partCount).toBe(6);
+    for (const board of result.stock) {
+      expect(board.usedMm).toBeLessThanOrEqual(1006.01);
+    }
+  });
 });

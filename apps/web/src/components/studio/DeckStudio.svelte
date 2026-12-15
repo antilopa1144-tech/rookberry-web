@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -167,9 +168,145 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Deck builder inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Interactive 2D Deck Blueprint -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          2D Decking &amp; Framing Blueprint
+        </h3>
+        <p class="text-xs text-[var(--text-secondary)]">
+          {result.joistCount} joists · Offcut reuse saves boards across staggered courses
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        {#if diagramTab === "deck-plan"}
+          <label class="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <input type="checkbox" bind:checked={showJoistsOverlay} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
+            Show Joists
+          </label>
+        {/if}
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "deck-plan")}
+            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'deck-plan'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            Deck Plan
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "cut-plan")}
+            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            Board Cuts ({result.stock.length})
+          </button>
+        </div>
+      </div>
+    </div>
+
+    {#if diagramTab === "deck-plan"}
+      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-3">
+        <svg
+          viewBox={`0 0 ${result.runLengthMm} ${result.crossWidthMm}`}
+          class="max-h-72 w-full"
+          role="img"
+          aria-label="2D deck board layout and joist plan"
+        >
+          {#if showJoistsOverlay}
+            {#each result.joistPositionsMm as jx (jx)}
+              <line
+                x1={jx}
+                y1={0}
+                x2={jx}
+                y2={result.crossWidthMm}
+                stroke="#dc2626"
+                stroke-opacity="0.4"
+                stroke-width={Math.max(12, result.runLengthMm * 0.006)}
+                stroke-dasharray="40 30"
+              />
+            {/each}
+          {/if}
+
+          {#each result.placements.slice(0, 700) as piece (piece.id)}
+            <rect
+              x={piece.xMm}
+              y={piece.yMm}
+              width={piece.lengthMm}
+              height={piece.widthMm}
+              stroke-width={Math.max(4, result.runLengthMm * 0.002)}
+              class={piece.cut
+                ? "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+                : "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"}
+            >
+              <title>
+                Row {piece.row}: {formatMm(piece.lengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} (from Board #{piece.sourceBoard})
+              </title>
+            </rect>
+          {/each}
+        </svg>
+
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1">
+              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
+              Full board
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
+              Cut board
+            </span>
+            {#if showJoistsOverlay}
+              <span class="inline-flex items-center gap-1">
+                <span class="inline-block h-0.5 w-3 bg-[#dc2626]"></span>
+                Joists ({result.joistCount})
+              </span>
+            {/if}
+          </div>
+          <span class="font-mono-num">
+            Total offcuts: {formatLinear(result.offcutLinearM, unitSystem)}
+          </span>
+        </div>
+      </div>
+    {:else}
+      <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
+        {#each result.stock as board (board.index)}
+          <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
+            <div class="mb-1 flex justify-between text-xs font-mono-num">
+              <strong class="text-[var(--text-primary)]">Board #{board.index}</strong>
+              <span class="text-[var(--text-secondary)]">
+                Offcut: {formatMm(board.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+              </span>
+            </div>
+            <svg viewBox="0 0 1000 32" class="h-8 w-full">
+              <rect x="0" y="2" width="1000" height="28" rx="3" class="fill-[#fee2e2]/60 stroke-[#b91c1c]" stroke-width="1" />
+              {#each board.pieces as p, idx (p.pieceId + idx)}
+                {@const xPct = (p.xMm / input.boardLengthMm) * 1000}
+                {@const wPct = Math.max(4, (p.lengthMm / input.boardLengthMm) * 1000)}
+                <rect
+                  x={xPct}
+                  y="3"
+                  width={wPct}
+                  height="26"
+                  rx="2"
+                  class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+                  stroke-width="1.2"
+                />
+              {/each}
+            </svg>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Deck builder inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Deck Footprint &amp; Framing</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -283,8 +420,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D Deck & Joist Blueprint -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Deck layout results">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Deck layout results">
     {#if result.warnings.length > 0}
       <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
@@ -296,142 +432,6 @@
       </div>
     {/if}
 
-    <!-- Interactive 2D Deck Blueprint -->
-    <div class="studio-canvas space-y-3 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-            2D Decking &amp; Framing Blueprint
-          </h3>
-          <p class="text-xs text-[var(--text-secondary)]">
-            {result.joistCount} joists · Offcut reuse saves boards across staggered courses
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          {#if diagramTab === "deck-plan"}
-            <label class="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-              <input type="checkbox" bind:checked={showJoistsOverlay} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
-              Show Joists
-            </label>
-          {/if}
-          <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
-            <button
-              type="button"
-              onclick={() => (diagramTab = "deck-plan")}
-              class="rounded-full px-3 py-1 transition-colors {diagramTab === 'deck-plan'
-                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-                : 'text-[var(--text-secondary)]'}"
-            >
-              Deck Plan
-            </button>
-            <button
-              type="button"
-              onclick={() => (diagramTab = "cut-plan")}
-              class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
-                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-                : 'text-[var(--text-secondary)]'}"
-            >
-              Board Cuts ({result.stock.length})
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {#if diagramTab === "deck-plan"}
-        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-3">
-          <svg
-            viewBox={`0 0 ${result.runLengthMm} ${result.crossWidthMm}`}
-            class="max-h-72 w-full"
-            role="img"
-            aria-label="2D deck board layout and joist plan"
-          >
-            {#if showJoistsOverlay}
-              {#each result.joistPositionsMm as jx (jx)}
-                <line
-                  x1={jx}
-                  y1={0}
-                  x2={jx}
-                  y2={result.crossWidthMm}
-                  stroke="#dc2626"
-                  stroke-opacity="0.4"
-                  stroke-width={Math.max(12, result.runLengthMm * 0.006)}
-                  stroke-dasharray="40 30"
-                />
-              {/each}
-            {/if}
-
-            {#each result.placements.slice(0, 700) as piece (piece.id)}
-              <rect
-                x={piece.xMm}
-                y={piece.yMm}
-                width={piece.lengthMm}
-                height={piece.widthMm}
-                stroke-width={Math.max(4, result.runLengthMm * 0.002)}
-                class={piece.cut
-                  ? "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
-                  : "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"}
-              >
-                <title>
-                  Row {piece.row}: {formatMm(piece.lengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} (from Board #{piece.sourceBoard})
-                </title>
-              </rect>
-            {/each}
-          </svg>
-
-          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-            <div class="flex items-center gap-3">
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
-                Full board
-              </span>
-              <span class="inline-flex items-center gap-1">
-                <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
-                Cut board
-              </span>
-              {#if showJoistsOverlay}
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-block h-0.5 w-3 bg-[#dc2626]"></span>
-                  Joists ({result.joistCount})
-                </span>
-              {/if}
-            </div>
-            <span class="font-mono-num">
-              Total offcuts: {formatLinear(result.offcutLinearM, unitSystem)}
-            </span>
-          </div>
-        </div>
-      {:else}
-        <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
-          {#each result.stock as board (board.index)}
-            <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
-              <div class="mb-1 flex justify-between text-xs font-mono-num">
-                <strong class="text-[var(--text-primary)]">Board #{board.index}</strong>
-                <span class="text-[var(--text-secondary)]">
-                  Offcut: {formatMm(board.offcutMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-                </span>
-              </div>
-              <svg viewBox="0 0 1000 32" class="h-8 w-full">
-                <rect x="0" y="2" width="1000" height="28" rx="3" class="fill-[#fee2e2]/60 stroke-[#b91c1c]" stroke-width="1" />
-                {#each board.pieces as p, idx (p.pieceId + idx)}
-                  {@const xPct = (p.xMm / input.boardLengthMm) * 1000}
-                  {@const wPct = Math.max(4, (p.lengthMm / input.boardLengthMm) * 1000)}
-                  <rect
-                    x={xPct}
-                    y="3"
-                    width={wPct}
-                    height="26"
-                    rx="2"
-                    class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                    stroke-width="1.2"
-                  />
-                {/each}
-              </svg>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -495,11 +495,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1" role="group" aria-label="Deck waste scenario">
+      <div class="studio-options" role="group" aria-label="Deck waste scenario">
         {#each SCENARIO_LIST as sc (sc.id)}
           {@const sData = result.scenarios[sc.id]}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2.5 py-1.5 text-left transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] shadow-xs'

@@ -9,6 +9,7 @@ export const GET: APIRoute = async () => {
   const staticRoutes = [
     "/",
     ...TOOL_CATALOG.map((t) => t.href),
+    "/widgets",
     "/guides",
     ...guides.map((g) => `/guides/${g.id}`),
     "/de",

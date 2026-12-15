@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     Check,
@@ -160,9 +161,45 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Fence builder inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- 2D Fence Bay Elevation Preview -->
+  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+    <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Typical Bay Elevation (Post + Footing + Rails)</h3>
+    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <svg viewBox="0 0 600 185" class="h-40 w-full" role="img" aria-label="2D fence bay elevation">
+        <!-- Ground line -->
+        <line x1="20" y1="128" x2="580" y2="128" stroke="#166534" stroke-width="2" stroke-dasharray="6 4" />
+        <!-- Concrete post footings -->
+        <rect x="65" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
+        <rect x="495" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
+        <!-- Pickets -->
+        {#if input.style !== "post-and-rail"}
+          {#each Array.from({ length: input.style === "spaced" ? 13 : 20 }) as _, idx}
+            {@const px = 98 + idx * (input.style === "spaced" ? 31 : 20)}
+            <rect
+              x={px}
+              y="26"
+              width={input.style === "spaced" ? 20 : 19}
+              height="98"
+              class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+              stroke-width="1"
+            />
+          {/each}
+        {/if}
+        <!-- Horizontal rails -->
+        <rect x="88" y="38" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+        {#if input.railsPerBay === 3}
+          <rect x="88" y="74" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+        {/if}
+        <rect x="88" y="110" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+        <!-- Posts -->
+        <rect x="76" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
+        <rect x="506" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
+      </svg>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Fence builder inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Fence Runs &amp; Style</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -242,44 +279,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D Fence Elevation -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Fence estimate">
-    <!-- 2D Fence Bay Elevation Preview -->
-    <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
-      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Typical Bay Elevation (Post + Footing + Rails)</h3>
-      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <svg viewBox="0 0 600 185" class="h-40 w-full" role="img" aria-label="2D fence bay elevation">
-          <!-- Ground line -->
-          <line x1="20" y1="128" x2="580" y2="128" stroke="#166534" stroke-width="2" stroke-dasharray="6 4" />
-          <!-- Concrete post footings -->
-          <rect x="65" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
-          <rect x="495" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
-          <!-- Pickets -->
-          {#if input.style !== "post-and-rail"}
-            {#each Array.from({ length: input.style === "spaced" ? 13 : 20 }) as _, idx}
-              {@const px = 98 + idx * (input.style === "spaced" ? 31 : 20)}
-              <rect
-                x={px}
-                y="26"
-                width={input.style === "spaced" ? 20 : 19}
-                height="98"
-                class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
-                stroke-width="1"
-              />
-            {/each}
-          {/if}
-          <!-- Horizontal rails -->
-          <rect x="88" y="38" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-          {#if input.railsPerBay === 3}
-            <rect x="88" y="74" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-          {/if}
-          <rect x="88" y="110" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-          <!-- Posts -->
-          <rect x="76" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
-          <rect x="506" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
-        </svg>
-      </div>
-    </div>
+  <section id="estimate" class="studio-output space-y-4" aria-label="Fence estimate">
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -327,10 +327,11 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1">
+      <div class="studio-options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2 py-1.5 text-center text-xs transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-xs'

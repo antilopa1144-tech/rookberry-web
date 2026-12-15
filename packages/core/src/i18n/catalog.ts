@@ -37,6 +37,15 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     keywords: ["cut", "list", "lumber", "kerf", "2x4", "baseboard", "skirting", "molding", "linear"],
   },
   {
+    id: "board-foot",
+    href: "/calculators/board-foot-calculator",
+    category: "planners",
+    title: "Board Foot Calculator",
+    shortDesc: "Tally mixed lumber sizes, compare waste allowances and price a whole-board order.",
+    badge: "Lumber Cost",
+    keywords: ["board feet", "board foot", "bf", "lumber", "timber", "wood", "hardwood", "volume"],
+  },
+  {
     id: "sheet-cut",
     href: "/tools/sheet-cut-optimizer",
     category: "planners",

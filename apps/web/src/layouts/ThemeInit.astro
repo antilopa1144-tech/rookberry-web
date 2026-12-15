@@ -1,0 +1,20 @@
+<script is:inline>
+  (() => {
+    const apply = () => {
+      const root = document.documentElement;
+      const override = root.hasAttribute("data-embed")
+        ? new URLSearchParams(location.search).get("theme")
+        : null;
+      let light = override === "light";
+      if (override !== "light" && override !== "dark") {
+        try { light = localStorage.getItem("rookberry_theme_v1") === "light"; } catch {}
+      }
+      root.classList.toggle("dark", !light);
+    };
+    apply();
+    if (!window.__rookberryThemeHook) {
+      window.__rookberryThemeHook = true;
+      document.addEventListener("astro:after-swap", apply);
+    }
+  })();
+</script>

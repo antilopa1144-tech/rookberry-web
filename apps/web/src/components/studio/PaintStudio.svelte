@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     Check,
@@ -144,9 +145,9 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Paint inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Paint inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Room Surfaces &amp; Coats</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -170,9 +171,9 @@
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <SmartDimensionInput label="Length" bind:valueMm={input.roomLengthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={800} maxMm={30000} compact />
-      <SmartDimensionInput label="Width" bind:valueMm={input.roomWidthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={800} maxMm={30000} compact />
-      <SmartDimensionInput label="Height" bind:valueMm={input.wallHeightMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={6000} compact />
+      <SmartDimensionInput label="Length" bind:valueMm={input.roomLengthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={800} maxMm={30000} />
+      <SmartDimensionInput label="Width" bind:valueMm={input.roomWidthMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={800} maxMm={30000} />
+      <SmartDimensionInput label="Height" bind:valueMm={input.wallHeightMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1500} maxMm={6000} />
     </div>
 
     <div class="grid grid-cols-2 gap-3">
@@ -222,13 +223,13 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="Paint estimate">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Paint estimate">
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -239,7 +240,7 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="text-xs font-medium text-[var(--text-secondary)]">
             Main Wall Paint ({input.coats} coats)

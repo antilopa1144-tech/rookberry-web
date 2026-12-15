@@ -2,6 +2,8 @@
 
 Visual construction calculators, 2D cut diagrams, 3D room planning, and store-ready material takeoffs targeting US, UK, and European markets (`en-US`, `en-GB`, `/de`, `/es`, `/pl`).
 
+[Product and engineering roadmap (RU)](docs/ROADMAP.md) — audit findings, implementation stages and acceptance criteria.
+
 ## Stack
 
 - **Monorepo**: `pnpm` workspaces (`packages/core`, `apps/web`)

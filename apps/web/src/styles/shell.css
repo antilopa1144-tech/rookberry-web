@@ -1,0 +1,66 @@
+body {
+  --top: clamp(58px, 7.5svh, 80px);
+  --pour-bg: var(--bg-canvas);
+  --pour-stage: #f4ede4;
+  --ink: var(--text-primary);
+  --muted: #544b44;
+  --hair: #c6bdb5;
+  --control: #ebe6e1;
+  --field: #fffdfa;
+  --hot: var(--accent-brass);
+  --amber: #ffb05e;
+  --type: clamp(16px, min(1.75vw, 2.45svh), 27px);
+  --gap: clamp(18px, min(2.4vw, 3.6svh), 42px);
+  --tap: clamp(42px, min(4.12vw, 6svh), 62px);
+  font-family: var(--font-sans);
+}
+.dark body {
+  --pour-stage: #272321;
+  --muted: #e6deda;
+  --hair: #6b6058;
+  --control: #534b46;
+  --field: #272320;
+}
+body :is(button, a, input, select):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.pour-header {
+  height:var(--top); padding:0 2.75vw; background:#2a2522; color:white;
+  display:flex; align-items:center; gap:1.35vw; border-bottom:1px solid #574d45;
+  position:relative; z-index:36;
+}
+.pour-brand, .pour-title, .pour-header button, .pour button, .pour a, .pour-links > * {
+  display:inline-flex; align-items:center; justify-content:center; gap:.5em;
+}
+.pour-brand { font-weight:750; font-size:1.57em; line-height:1; letter-spacing:-.04em; }
+.pour-header { font-size:var(--type); }
+.pour-brand img { width:1.32em; height:1.32em; object-fit:cover; border-radius:22%; box-shadow:0 0 0 1px rgba(255,255,255,0.16); }
+.pour-title { font-size:1.13em; padding-left:2vw; border-left:1px solid #b6a99f; margin-left:1vw; line-height:1.15; }
+.pour-header > div { gap:0; }
+.pour-header button:not(.glass-panel *) { color:white; background:none; border:0; font:inherit; font-size:.82em; height:2.2em; border-radius:10px; }
+.pour-header .pour-region:not(.glass-panel *) { background:var(--amber); color:#171211; font-weight:650; }
+.pour-header .pour-unit:not(.glass-panel *) { padding:0 .95em; border:1px solid #74675c; margin-left:.12em; }
+.pour-header .pour-unit[aria-pressed=true]:not(.glass-panel *) { background:white; color:#2e2823; }
+.pour-header .pour-region svg { width:.85em; height:.85em; color:inherit; }
+.pour-header .pour-project:not(.glass-panel *) { margin-left:1.75vw; padding:0 1.35vw; border-left:1px solid #958c86; border-radius:0; }
+.pour-header :is(.pour-project,.pour-theme,.pour-menu) svg { width:1.24em; height:1.24em; }
+.pour-header .glass-panel { color:var(--text-primary); right:0; font-size:16px; }
+.pour-header .glass-panel button {display:flex; width:100%; min-height:36px}
+.pour-header .glass-panel button:has(span) {justify-content:space-between}
+.pour-header .pour-menu {width:1.5em}
+.pour-header :is(button,a):hover, .pour button:hover, .pour-links > *:hover { filter:brightness(1.13); text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:819px) {
+  body { --top:48px;--tap:40px;--type:clamp(16px,4.15vw,19px);}
+  .pour-header { padding:0 4vw; gap:2.4vw; }
+  .pour-header .pour-brand {font-size:1.28em;gap:.45em;}
+  .pour-title,.pour-header .pour-unit:not(.glass-panel *),.pour-project span {display:none;}
+  .pour-header > div {gap:2vw;}
+  .pour-header .pour-project:not(.glass-panel *) {margin:0; padding:0; border:0; width:30px;}
+  .pour-header button:not(.glass-panel *) {height:36px;font-size:1em;}
+  .pour-header .pour-region:not(.glass-panel *) {font-size:.86em; height:30px;padding:0 9px;gap:.25em;border-radius:8px;}
+  .pour-header .glass-panel {position:fixed;top:var(--top);right:8px;}
+}
+@media(max-width:368px) {
+  body {--tap:34px;--type:15px;}
+  .pour-header {padding:0 9px;gap:6px;}
+  .pour-header .pour-brand {font-size:1.19em;}
+}
+.pour-header .pour-project span:not(:first-of-type) { font-size:14px; color:#241910; background:var(--amber); }

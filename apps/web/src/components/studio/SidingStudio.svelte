@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     Check,
@@ -163,9 +164,107 @@
   const svgTotalH = $derived(svgWallH + svgGableH);
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Siding calculator inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- 2D Facade Elevation -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          2D Facade &amp; Gable Elevation Diagram
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Gross {formatArea(result.grossAreaM2, unitSystem)} − Openings {formatArea(result.openingsAreaM2, unitSystem)} = Net {formatArea(result.netAreaM2, unitSystem)}
+        </p>
+      </div>
+      <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
+        {result.squaresUs} US Squares
+      </span>
+    </div>
+
+    <svg
+      viewBox={`-500 -400 ${svgW + 1000} ${svgTotalH + 850}`}
+      class="h-64 w-full"
+      role="img"
+      aria-label="House facade and gable siding diagram"
+    >
+      <!-- Gable Triangle -->
+      {#if result.input.gableCount > 0 && svgGableH > 0}
+        <polygon
+          points={`0,${svgGableH} ${svgW / 2},0 ${svgW},${svgGableH}`}
+          class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]"
+          stroke-width={Math.max(35, svgW * 0.005)}
+        />
+      {/if}
+
+      <!-- Main Wall Facade -->
+      <rect
+        x="0"
+        y={svgGableH}
+        width={svgW}
+        height={svgWallH}
+        class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+        stroke-width={Math.max(40, svgW * 0.006)}
+      />
+
+      <!-- Horizontal Siding Course Lines -->
+      {#each Array.from({ length: 12 }, (_, i) => i + 1) as course}
+        {@const cy = svgGableH + (svgWallH / 13) * course}
+        <line
+          x1="0"
+          y1={cy}
+          x2={svgW}
+          y2={cy}
+          stroke="currentColor"
+          stroke-opacity="0.18"
+          stroke-width={Math.max(12, svgW * 0.002)}
+        />
+      {/each}
+
+      <!-- Starter Strip (bottom amber edge) -->
+      <line
+        x1="0"
+        y1={svgTotalH}
+        x2={svgW}
+        y2={svgTotalH}
+        stroke="#f59e0b"
+        stroke-width={Math.max(55, svgW * 0.008)}
+      />
+
+      <!-- Sample Window & Door Openings on Front Elevation -->
+      {#if result.input.doorCount > 0}
+        <rect
+          x={svgW * 0.18}
+          y={svgTotalH - Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
+          width={Math.min(svgW * 0.16, result.input.doorWidthMm)}
+          height={Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
+          class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
+          stroke-width={Math.max(25, svgW * 0.004)}
+        />
+      {/if}
+      {#if result.input.windowCount > 0}
+        <rect
+          x={svgW * 0.56}
+          y={svgGableH + svgWallH * 0.28}
+          width={Math.min(svgW * 0.18, result.input.windowWidthMm)}
+          height={Math.min(svgWallH * 0.45, result.input.windowHeightMm)}
+          class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
+          stroke-width={Math.max(25, svgW * 0.004)}
+        />
+      {/if}
+
+      <text
+        x={svgW / 2}
+        y={svgTotalH + 340}
+        text-anchor="middle"
+        font-size={Math.max(220, svgW * 0.032)}
+        class="fill-[var(--text-secondary)] font-mono-num"
+      >
+        Wall {formatMm(result.input.wallLengthMm, unitSystem)} × {formatMm(result.input.wallHeightMm, unitSystem)} ({result.input.wallCount} walls)
+      </text>
+    </svg>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Siding calculator inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Facade Geometry &amp; Cladding</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -210,7 +309,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1000}
         maxMm={50000}
-        compact
       />
       <SmartDimensionInput
         label="Wall Height"
@@ -219,7 +317,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={1000}
         maxMm={15000}
-        compact
       />
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
         Wall Count
@@ -241,7 +338,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={0}
         maxMm={40000}
-        compact
       />
       <SmartDimensionInput
         label="Gable Peak Height"
@@ -250,7 +346,6 @@
         defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
         minMm={0}
         maxMm={12000}
-        compact
       />
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
         Gable Peaks
@@ -284,113 +379,15 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:col-span-7" aria-label="Siding facade elevation and takeoff">
-    <!-- 2D Facade Elevation -->
-    <div class="studio-canvas space-y-3 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-            2D Facade &amp; Gable Elevation Diagram
-          </h3>
-          <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-            Gross {formatArea(result.grossAreaM2, unitSystem)} − Openings {formatArea(result.openingsAreaM2, unitSystem)} = Net {formatArea(result.netAreaM2, unitSystem)}
-          </p>
-        </div>
-        <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
-          {result.squaresUs} US Squares
-        </span>
-      </div>
-
-      <svg
-        viewBox={`-500 -400 ${svgW + 1000} ${svgTotalH + 850}`}
-        class="h-64 w-full"
-        role="img"
-        aria-label="House facade and gable siding diagram"
-      >
-        <!-- Gable Triangle -->
-        {#if result.input.gableCount > 0 && svgGableH > 0}
-          <polygon
-            points={`0,${svgGableH} ${svgW / 2},0 ${svgW},${svgGableH}`}
-            class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]"
-            stroke-width={Math.max(35, svgW * 0.005)}
-          />
-        {/if}
-
-        <!-- Main Wall Facade -->
-        <rect
-          x="0"
-          y={svgGableH}
-          width={svgW}
-          height={svgWallH}
-          class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-          stroke-width={Math.max(40, svgW * 0.006)}
-        />
-
-        <!-- Horizontal Siding Course Lines -->
-        {#each Array.from({ length: 12 }, (_, i) => i + 1) as course}
-          {@const cy = svgGableH + (svgWallH / 13) * course}
-          <line
-            x1="0"
-            y1={cy}
-            x2={svgW}
-            y2={cy}
-            stroke="currentColor"
-            stroke-opacity="0.18"
-            stroke-width={Math.max(12, svgW * 0.002)}
-          />
-        {/each}
-
-        <!-- Starter Strip (bottom amber edge) -->
-        <line
-          x1="0"
-          y1={svgTotalH}
-          x2={svgW}
-          y2={svgTotalH}
-          stroke="#f59e0b"
-          stroke-width={Math.max(55, svgW * 0.008)}
-        />
-
-        <!-- Sample Window & Door Openings on Front Elevation -->
-        {#if result.input.doorCount > 0}
-          <rect
-            x={svgW * 0.18}
-            y={svgTotalH - Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
-            width={Math.min(svgW * 0.16, result.input.doorWidthMm)}
-            height={Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
-            class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
-            stroke-width={Math.max(25, svgW * 0.004)}
-          />
-        {/if}
-        {#if result.input.windowCount > 0}
-          <rect
-            x={svgW * 0.56}
-            y={svgGableH + svgWallH * 0.28}
-            width={Math.min(svgW * 0.18, result.input.windowWidthMm)}
-            height={Math.min(svgWallH * 0.45, result.input.windowHeightMm)}
-            class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
-            stroke-width={Math.max(25, svgW * 0.004)}
-          />
-        {/if}
-
-        <text
-          x={svgW / 2}
-          y={svgTotalH + 340}
-          text-anchor="middle"
-          font-size={Math.max(220, svgW * 0.032)}
-          class="fill-[var(--text-secondary)] font-mono-num"
-        >
-          Wall {formatMm(result.input.wallLengthMm, unitSystem)} × {formatMm(result.input.wallHeightMm, unitSystem)} ({result.input.wallCount} walls)
-        </text>
-      </svg>
-    </div>
+  <section id="estimate" class="studio-output space-y-4" aria-label="Siding facade elevation and takeoff">
 
     <!-- Scenarios & Material BOM -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -401,7 +398,7 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="text-xs font-medium text-[var(--text-secondary)]">Net Cladding Takeoff</div>
           <div class="font-mono-num mt-0.5 text-2xl font-bold text-[var(--accent-brass)]">

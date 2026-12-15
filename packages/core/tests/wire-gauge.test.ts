@@ -100,4 +100,24 @@ describe("Wire Gauge & Voltage Drop Engine", () => {
     expect(tight!.purchaseRunM).toBeLessThanOrEqual(rec!.purchaseRunM);
     expect(rec!.purchaseRunM).toBeLessThanOrEqual(safe!.purchaseRunM);
   });
+
+  it("returns recommendedSize null and empty materials when EU load exceeds max single-run table", () => {
+    const base = createDefaultWireGaugeInput("eu");
+    const res = computeWireGauge({
+      ...base,
+      voltage: 400,
+      phase: "three",
+      loadAmps: 250,
+      oneWayLengthMm: 500_000,
+      continuousLoad: true,
+      material: "copper",
+    });
+
+    expect(res.recommendedSize).toBeNull();
+    expect(res.governingFactor).toBe("exceeds_table");
+    expect(res.recommendedAmpacity).toBe(0);
+    expect(res.maxRecommendedLengthMm).toBe(0);
+    expect(res.materials).toEqual([]);
+    expect(res.warnings.some((w) => w.includes("exceeds single-run table"))).toBe(true);
+  });
 });

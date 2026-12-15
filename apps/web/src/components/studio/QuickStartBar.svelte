@@ -22,13 +22,13 @@
 </script>
 
 <section class="mx-auto max-w-7xl px-4 pt-8 sm:px-6" aria-label="Quick start project takeoff">
-  <div class="glass-panel flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+  <div class="quick-start flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
     <form onsubmit={handleSubmit} class="flex flex-1 items-center gap-2 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] p-1.5 pl-4 shadow-xs focus-within:border-[var(--accent-brass)]">
       <Sparkles class="h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
       <input
         type="text"
         bind:value={query}
-        placeholder='Describe any job (e.g. "12x14 bedroom drywall + paint" or "16x12 patio pavers")...'
+        placeholder="Describe a project"
         aria-label="Describe project for instant multi-trade takeoff"
         class="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)] sm:text-sm"
       />

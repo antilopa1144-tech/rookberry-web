@@ -1,4 +1,8 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
+  import { Box, Cuboid, Cylinder, Layers, Pencil, RotateCcw, SlidersHorizontal } from "@lucide/svelte";
+  import ConcreteView from "./ConcreteView.svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -37,7 +41,54 @@
 
   let { embed = false }: { embed?: boolean } = $props();
 
-  let input = $state<ConcreteCalculatorInput>(createDefaultConcreteInput("us"));
+  function defaults(market: MarketStandard, units = regionStore.unitSystem) {
+    const model = createDefaultConcreteInput(market, units);
+    // Start the full-page estimate with concrete only. Keep legacy embeds intact.
+    if (!embed) model.includeRebar = model.includeSubBase = model.includeFormwork = false;
+    return model;
+  }
+  let input = $state<ConcreteCalculatorInput>(defaults("us", "imperial_frac"));
+  let section = $state(false);
+  let active = $state("Thickness");
+  let viewKey = $state(0);
+  let editingRate = $state(false);
+  let saving = $state(false);
+  let previousRate = 0;
+  const shapes = [
+    { id: "slab", label: "Slab", icon: Cuboid },
+    { id: "footing", label: "Footing", icon: Layers },
+    { id: "column", label: "Column", icon: Cylinder },
+    { id: "steps", label: "Steps", icon: Box },
+  ] as const;
+  let sizes: Partial<Record<ConcreteShape, Pick<ConcreteCalculatorInput, "widthMm" | "thicknessMm" | "lengthMm" | "quantity">>> = {};
+  function reset() {
+    sizes = {};
+    input = defaults(market, unitSystem);
+    customPrices = {};
+    section = false;
+    active = "Thickness";
+    editingRate = false;
+    viewKey++;
+  }
+  function changeShape(shape: ConcreteShape) {
+    if (shape === input.shape) return;
+    const {widthMm, thicknessMm, lengthMm, quantity} = input;
+    sizes[input.shape] = {widthMm, thicknessMm, lengthMm, quantity};
+    const base = defaults(market, unitSystem);
+    const first = shape === "footing"
+      ? { lengthMm, widthMm: market === "us" ? 457.2 : 450, thicknessMm: market === "us" ? 203.2 : 200, quantity: 1 }
+      : { lengthMm: base.lengthMm, widthMm: shape === "steps" ? (market === "us" ? 1219.2 : 1200) : base.widthMm,
+          thicknessMm: base.thicknessMm, quantity: 1 };
+    Object.assign(input, sizes[shape] ?? first, {shape});
+    section = false;
+    active = "Thickness";
+    viewKey++;
+  }
+  const invalidFields = new SvelteSet<string>();
+  function reportInvalid(key: string, invalid: boolean) {
+    if (invalid) invalidFields.add(key);
+    else invalidFields.delete(key);
+  }
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -60,6 +111,32 @@
 
   const result = $derived(computeConcrete(effectiveInput));
 
+  const main = $derived(result.materials[0]!);
+  const price = $derived(customPrices[main.id] ?? main.defaultUnitPrice);
+  const orderText = $derived(input.supplyMode === "ready-mix" && unitSystem !== "metric" && market === "us"
+    ? main.purchaseCount.toFixed(2) + " yd³" : result.activeScenario.orderDisplay);
+  function money(value: number) {
+    return currencySymbol + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+  }
+  function setPrice(id: string, field: HTMLInputElement) {
+    if (!Number.isFinite(field.valueAsNumber) || field.valueAsNumber < 0 || field.valueAsNumber > 1_000_000) {
+      field.setCustomValidity("Enter a price between 0 and 1,000,000.");
+      field.reportValidity();
+      return;
+    }
+    field.setCustomValidity("");
+    customPrices[id] = Math.round(field.valueAsNumber * 100) / 100;
+  }
+  function restorePrice(field: HTMLInputElement, value: number) {
+    field.setCustomValidity("");
+    field.value = String(value);
+    editingRate = false;
+  }
+  function focusRate(field: HTMLInputElement) {
+    previousRate = price;
+    field.focus();
+    field.select();
+  }
   const estimatedTotalCost = $derived(
     result.materials.reduce((sum, item) => {
       const price = customPrices[item.id] ?? item.defaultUnitPrice;
@@ -70,6 +147,9 @@
   function applyPreset(presetId: string) {
     const p = presets.find((item) => item.id === presetId);
     if (!p) return;
+    sizes = {};
+    viewKey++;
+    section = false;
     input = {
       ...input,
       shape: p.shape,
@@ -99,28 +179,42 @@
 
   async function handleExportPdf() {
     await downloadConcretePdf({
-      result,
+      result: {
+        ...result,
+        materials: result.materials.map((item) => ({
+          ...item,
+          defaultUnitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+        })),
+      },
       paperFormat: regionStore.config.paperFormat,
       currencySymbol,
     });
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
-      market,
-      "concrete",
-      result.materials.map((item) => ({
-        name: item.name,
-        category: item.category,
-        purchaseCount: item.purchaseCount,
-        purchaseUnitLabel: item.purchaseUnitLabel,
-        packSizeLabel: item.packSizeLabel,
-        exactLabel: item.exactQtyLabel,
-        unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
-      })),
-    );
-    regionStore.setBomCount(totalCount);
-    addedMessage = `Added ${result.materials.length} items`;
+    if (saving || invalidFields.size) return;
+    saving = true;
+    try {
+      const { totalCount } = await addItemsToActiveProject(
+        market,
+        "concrete",
+        result.materials.map((item) => ({
+          name: item.name,
+          category: item.category,
+          purchaseCount: item.purchaseCount,
+          purchaseUnitLabel: item.purchaseUnitLabel,
+          packSizeLabel: item.packSizeLabel,
+          exactLabel: item.exactQtyLabel,
+          unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+        })),
+      );
+      regionStore.setBomCount(totalCount);
+      addedMessage = "Saved to project";
+    } catch {
+      addedMessage = "Could not save. Try again.";
+    } finally {
+      saving = false;
+    }
     setTimeout(() => (addedMessage = null), 2400);
   }
 
@@ -145,7 +239,7 @@
 
     if (!hydratedFromShare) {
       lastMarketSynced = regionStore.marketStandard;
-      input = createDefaultConcreteInput(regionStore.marketStandard, regionStore.unitSystem);
+      input = defaults(regionStore.marketStandard, regionStore.unitSystem);
     }
   });
 
@@ -153,8 +247,7 @@
     const currentMarket = regionStore.marketStandard;
     if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
       lastMarketSynced = currentMarket;
-      input = createDefaultConcreteInput(currentMarket, regionStore.unitSystem);
-      customPrices = {};
+      reset();
     }
   });
 
@@ -181,80 +274,12 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Concrete calculator inputs">
-    <div class="border-b border-[var(--border-structural)] pb-3">
-      <h2 class="text-base font-semibold text-[var(--text-primary)]">Structure &amp; Mix Specs</h2>
-      <p class="text-xs text-[var(--text-secondary)]">
-        Calculate ready-mix truck volume or premix concrete bags, gravel sub-base, and rebar.
-      </p>
-    </div>
-
-    <!-- Quick Presets -->
-    <div class="space-y-1.5">
-      <span class="block text-xs font-medium text-[var(--text-secondary)]">Quick Presets</span>
-      <div class="flex flex-wrap gap-1.5">
-        {#each presets as p (p.id)}
-          <button
-            type="button"
-            onclick={() => applyPreset(p.id)}
-            class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
-          >
-            {p.label}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <!-- Shape Selector -->
-    <div class="space-y-1.5">
-      <span class="block text-xs font-medium text-[var(--text-secondary)]">Concrete Element</span>
-      <div class="grid grid-cols-2 gap-1.5">
-        {#each [
-          { id: "slab", label: "Slab / Patio" },
-          { id: "footing", label: "Strip Footing" },
-          { id: "column", label: "Column / Sonotube" },
-          { id: "steps", label: "Concrete Steps" },
-        ] as opt (opt.id)}
-          <button
-            type="button"
-            onclick={() => (input.shape = opt.id as ConcreteShape)}
-            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.shape === opt.id
-              ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] text-[var(--accent-blueprint)] font-semibold'
-              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <!-- Supply Mode -->
-    <div class="space-y-1.5">
-      <span class="block text-xs font-medium text-[var(--text-secondary)]">Delivery / Supply Method</span>
-      <div class="grid grid-cols-2 gap-1.5">
-        {#each [
-          { id: "ready-mix", label: market === "us" ? "Ready-Mix (yd³)" : "Ready-Mix (m³)" },
-          { id: "bags", label: "Premix Bags" },
-        ] as opt (opt.id)}
-          <button
-            type="button"
-            onclick={() => (input.supplyMode = opt.id as ConcreteSupplyMode)}
-            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.supplyMode === opt.id
-              ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] font-semibold'
-              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    <!-- Geometry Inputs -->
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+{#snippet dimensions()}
       {#if input.shape === "slab" || input.shape === "footing"}
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Length"}
           label="Length"
           bind:valueMm={input.lengthMm}
           {unitSystem}
@@ -263,6 +288,9 @@
           maxMm={50000}
         />
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Width"}
           label="Width"
           bind:valueMm={input.widthMm}
           {unitSystem}
@@ -271,7 +299,10 @@
           maxMm={50000}
         />
         <SmartDimensionInput
-          label="Thickness / Depth"
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Thickness"}
+          label="Thickness"
           bind:valueMm={input.thicknessMm}
           {unitSystem}
           defaultBareUnit={unitSystem === "metric" ? "mm" : "in"}
@@ -282,6 +313,9 @@
         />
       {:else if input.shape === "column"}
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Tube Diameter"}
           label="Tube Diameter"
           bind:valueMm={input.diameterMm}
           {unitSystem}
@@ -292,6 +326,9 @@
           maxMm={2000}
         />
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Depth / Height"}
           label="Depth / Height"
           bind:valueMm={input.depthMm}
           {unitSystem}
@@ -303,6 +340,9 @@
         />
       {:else}
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Stair Width"}
           label="Stair Width"
           bind:valueMm={input.widthMm}
           {unitSystem}
@@ -316,11 +356,16 @@
             type="number"
             min={1}
             max={20}
-            bind:value={input.stepCount}
+            value={input.stepCount}
+          oninput={(event) => { if (event.currentTarget.value) input.stepCount = Math.min(20,Math.max(1,Math.round(event.currentTarget.valueAsNumber))); }}
+          onblur={(event) => event.currentTarget.value = String(input.stepCount)}
             class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
           />
         </label>
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Tread Run (Depth)"}
           label="Tread Run (Depth)"
           bind:valueMm={input.stepRunMm}
           {unitSystem}
@@ -331,6 +376,9 @@
           maxMm={600}
         />
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Riser Height"}
           label="Riser Height"
           bind:valueMm={input.stepRiseMm}
           {unitSystem}
@@ -341,6 +389,9 @@
           maxMm={300}
         />
         <SmartDimensionInput
+          {reportInvalid}
+          stepper={!embed}
+          activate={() => active = "Top Landing Depth"}
           label="Top Landing Depth"
           bind:valueMm={input.landingDepthMm}
           {unitSystem}
@@ -352,75 +403,9 @@
         />
       {/if}
 
-      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-        Quantity (Pour Count)
-        <input
-          type="number"
-          min={1}
-          max={100}
-          bind:value={input.quantity}
-          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
-        />
-      </label>
-    </div>
+{/snippet}
 
-    <!-- Grade or Bag Option -->
-    <div class="grid grid-cols-1 gap-3">
-      {#if input.supplyMode === "ready-mix"}
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-          Strength Grade
-          <select bind:value={input.grade} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
-            {#each std.grades as g (g)}
-              <option value={g}>{g}</option>
-            {/each}
-          </select>
-        </label>
-      {:else}
-        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-          Bag Size
-          <select bind:value={input.bagId} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
-            {#each std.bags as b (b.id)}
-              <option value={b.id}>{b.label}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
-    </div>
-
-    <!-- Companion Options -->
-    {#if input.shape !== "column"}
-      <div class="flex flex-wrap gap-4 pt-1 text-xs font-medium text-[var(--text-primary)]">
-        <label class="inline-flex items-center gap-2">
-          <input type="checkbox" bind:checked={input.includeSubBase} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-          Gravel Sub-Base
-        </label>
-        {#if input.shape === "slab" || input.shape === "footing"}
-          <label class="inline-flex items-center gap-2">
-            <input type="checkbox" bind:checked={input.includeRebar} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-            Rebar Grid
-          </label>
-          <label class="inline-flex items-center gap-2">
-            <input type="checkbox" bind:checked={input.includeFormwork} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-            Edge Form Boards
-          </label>
-        {/if}
-      </div>
-    {/if}
-  </section>
-
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="Concrete takeoff results">
-    {#if result.warnings.length > 0}
-      <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
-        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
-        <div class="space-y-0.5">
-          {#each result.warnings as w}
-            <p>{w}</p>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
+{#snippet diagram()}
     <!-- Canvas-First 2D Blueprint Section Diagram -->
     <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
       <div class="flex items-center justify-between text-xs">
@@ -488,6 +473,238 @@
       </div>
     </div>
 
+{/snippet}
+
+{#if !embed}
+  <div class="pour" id="concrete-editor">
+    <section class="pour-stage" aria-label="Concrete model">
+      <nav class="pour-shapes" aria-label="Concrete element">
+        {#each shapes as shape (shape.id)}
+          <button type="button" aria-pressed={input.shape === shape.id} onclick={() => changeShape(shape.id)}>
+            <shape.icon aria-hidden="true" />{shape.label}
+          </button>
+        {/each}
+      </nav>
+      {#if section || input.shape === "steps" || input.shape === "column"}
+        <div class="pour-drawing">{@render diagram()}</div>
+      {:else}
+        {#key viewKey}
+          <ConcreteView model={result.input} {active} {unitSystem} dark={regionStore.theme === "dark"} />
+        {/key}
+      {/if}
+      {#if input.shape === "slab" || input.shape === "footing"}
+        <div class="pour-mode">
+          <button aria-pressed={!section} onclick={() => section = false}>3D</button>
+          <button aria-pressed={section} onclick={() => section = true}>Section</button>
+        </div>
+      {/if}
+    </section>
+
+    <section class="pour-panel" aria-label="Concrete dimensions and order">
+      <div class="pour-head">
+        <h2>{shapes.find(shape => shape.id === input.shape)?.label} dimensions</h2>
+        <a href="#mix-options" title="Mix, quantity and extras" aria-label="Mix, quantity and extras"><SlidersHorizontal /></a>
+        <button type="button" onclick={reset}><RotateCcw />Reset</button>
+      </div>
+      <div class="pour-fields" data-active={active}>
+        {#key viewKey}
+          {@render dimensions()}
+        {/key}
+      </div>
+      <div class="pour-pricing">
+        <div>
+          <h3>Extra concrete</h3>
+          <div class="pour-choices" role="group" aria-label="Extra concrete">
+            {#each SCENARIO_LIST as sc (sc.id)}
+              {@const option = result.scenarios[sc.id]}
+              <button type="button" aria-pressed={input.scenario === sc.id} title={option.label + " · " + option.orderDisplay}
+                onclick={() => input.scenario = sc.id}>{option.wastePercent}%</button>
+            {/each}
+          </div>
+        </div>
+        <div>
+          <h3>{input.supplyMode === "bags" ? "Price per bag" : "Ready-mix rate"}</h3>
+          {#if editingRate}
+            <input use:focusRate type="number" min="0" step="0.01" aria-label="Concrete unit price" value={price}
+              oninput={(e) => setPrice(main.id, e.currentTarget)}
+              onkeydown={(e) => { if (e.key === "Escape") { customPrices[main.id] = previousRate; editingRate = false; } else if (e.key === "Enter") e.currentTarget.blur(); }}
+              onblur={(e) => restorePrice(e.currentTarget, price)} />
+          {:else}
+            <button class="pour-rate" aria-label="Edit concrete unit price" onclick={() => editingRate = true}>
+              {money(price)} / {input.supplyMode === "bags" ? "bag" : std.readyMixUnitLabel}<Pencil />
+            </button>
+          {/if}
+        </div>
+      </div>
+      <div class="pour-total" aria-live="polite">
+        <div>
+          <span>{input.supplyMode === "bags" ? "Order quantity" : "Order volume"}</span>
+          <strong class:small={orderText.length > 9}>{orderText}</strong>
+        </div>
+        <div><span>Est. cost</span><strong class:small={money(estimatedTotalCost).length > 7}>{money(estimatedTotalCost)}</strong></div>
+        <p>{input.supplyMode === "bags" ? result.bagOption.label : "Rounded up to " + std.readyMixStepLabel + " increments"}{input.quantity > 1 ? " · " + input.quantity + " pours" : ""}{result.materials.length > 1 ? " · Includes extras" : ""}</p>
+      </div>
+      <button class="pour-save" type="button" disabled={invalidFields.size > 0 || saving} onclick={handleAddToProject}>
+        {#if addedMessage}{addedMessage}{:else}<FolderPlus />{saving ? "Saving…" : "Save to project"}{/if}
+      </button>
+    </section>
+  </div>
+  <nav class="pour-links" aria-label="More calculator tools">
+    <a href="#mix-options"><SlidersHorizontal /> Mix, bags &amp; extras</a>
+    <button disabled={invalidFields.size > 0} onclick={handleExportPdf}><FileDown /> PDF</button>
+    <button disabled={invalidFields.size > 0} onclick={copyShareUrl}><Share2 />{shareCopied ? "Copied" : "Share"}</button>
+  </nav>
+{/if}
+
+<div id="mix-options" class:pour-details={!embed}>
+  {#if !embed}
+    <a class="pour-back" href="#concrete-editor">Back to dimensions</a>
+  {/if}
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Concrete calculator inputs">
+    <div class="border-b border-[var(--border-structural)] pb-3">
+      <h2 class="text-base font-semibold text-[var(--text-primary)]">Structure &amp; Mix Specs</h2>
+      <p class="text-xs text-[var(--text-secondary)]">
+        Calculate ready-mix truck volume or premix concrete bags, gravel sub-base, and rebar.
+      </p>
+    </div>
+
+    <!-- Quick Presets -->
+    <div class="space-y-1.5">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Quick Presets</span>
+      <div class="flex flex-wrap gap-1.5">
+        {#each presets as p (p.id)}
+          <button
+            type="button"
+            onclick={() => applyPreset(p.id)}
+            class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+          >
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    {#if embed}
+    <!-- Shape Selector -->
+    <div class="space-y-1.5">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Concrete Element</span>
+      <div class="grid grid-cols-2 gap-1.5">
+        {#each [
+          { id: "slab", label: "Slab / Patio" },
+          { id: "footing", label: "Strip Footing" },
+          { id: "column", label: "Column / Sonotube" },
+          { id: "steps", label: "Concrete Steps" },
+        ] as opt (opt.id)}
+          <button
+            type="button"
+            onclick={() => (input.shape = opt.id as ConcreteShape)}
+            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.shape === opt.id
+              ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] text-[var(--accent-blueprint)] font-semibold'
+              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            {opt.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    {/if}
+    <!-- Supply Mode -->
+    <div class="space-y-1.5">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Delivery / Supply Method</span>
+      <div class="grid grid-cols-2 gap-1.5">
+        {#each [
+          { id: "ready-mix", label: market === "us" ? "Ready-Mix (yd³)" : "Ready-Mix (m³)" },
+          { id: "bags", label: "Premix Bags" },
+        ] as opt (opt.id)}
+          <button
+            type="button"
+            onclick={() => (input.supplyMode = opt.id as ConcreteSupplyMode)}
+            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.supplyMode === opt.id
+              ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] font-semibold'
+              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            {opt.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {#if embed}{@render dimensions()}{/if}
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Quantity (Pour Count)
+        <input
+          type="number"
+          min={1}
+          max={100}
+          value={input.quantity}
+          oninput={(event) => { if (event.currentTarget.value) input.quantity = Math.min(100,Math.max(1,Math.round(event.currentTarget.valueAsNumber))); }}
+          onblur={(event) => event.currentTarget.value = String(input.quantity)}
+          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      </label>
+    </div>
+
+    <!-- Grade or Bag Option -->
+    <div class="grid grid-cols-1 gap-3">
+      {#if input.supplyMode === "ready-mix"}
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Strength Grade
+          <select bind:value={input.grade} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
+            {#each std.grades as g (g)}
+              <option value={g}>{g}</option>
+            {/each}
+          </select>
+        </label>
+      {:else}
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Bag Size
+          <select bind:value={input.bagId} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
+            {#each std.bags as b (b.id)}
+              <option value={b.id}>{b.label}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+    </div>
+
+    <!-- Companion Options -->
+    {#if input.shape !== "column"}
+      <div class="flex flex-wrap gap-4 pt-1 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeSubBase} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Gravel Sub-Base
+        </label>
+        {#if input.shape === "slab" || input.shape === "footing"}
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" bind:checked={input.includeRebar} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+            Rebar Grid
+          </label>
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" bind:checked={input.includeFormwork} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+            Edge Form Boards
+          </label>
+        {/if}
+      </div>
+    {/if}
+  </section>
+
+  <section id="estimate" class="studio-output space-y-4" aria-label="Concrete takeoff results">
+    {#if result.warnings.length > 0}
+      <div class="flex items-start gap-2 rounded-xl border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] p-3 text-xs text-[var(--text-primary)]">
+        <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-brass)]" />
+        <div class="space-y-0.5">
+          {#each result.warnings as w}
+            <p>{w}</p>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if embed}{@render diagram()}{/if}
     <!-- Scenarios & Hero Card -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">
@@ -496,7 +713,7 @@
             Order Total ({result.activeScenario.label})
           </div>
           <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
-            {result.activeScenario.orderDisplay}
+            {orderText}
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
             Exact net: {formatVolume(result.exactVolumeM3, unitSystem)} ·
@@ -505,13 +722,18 @@
             {:else}
               Or {result.activeScenario.bagsCount} × {result.bagOption.label.split(" ")[0]} bags ·
             {/if}
-            Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
+            Est. {money(estimatedTotalCost)}
           </div>
         </div>
 
+        {#if invalidFields.size}
+          <p role="alert" class="text-sm text-[var(--status-waste)]">Fix the highlighted sizes or press Escape to restore the last valid value before saving.</p>
+        {/if}
         <div class="flex flex-wrap gap-2">
+          {#if embed}
           <button
             type="button"
+            disabled={invalidFields.size > 0}
             onclick={handleAddToProject}
             class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
           >
@@ -523,8 +745,10 @@
               Add All to Project
             {/if}
           </button>
+          {/if}
           <button
             type="button"
+            disabled={invalidFields.size > 0}
             onclick={handleExportPdf}
             class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           >
@@ -533,6 +757,7 @@
           </button>
           <button
             type="button"
+            disabled={invalidFields.size > 0}
             onclick={copyShareUrl}
             class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           >
@@ -557,11 +782,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1" role="group" aria-label="Concrete waste scenario">
+      <div class="studio-options" role="group" aria-label="Concrete waste scenario">
         {#each SCENARIO_LIST as sc (sc.id)}
           {@const sData = result.scenarios[sc.id]}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2.5 py-1.5 text-left transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] shadow-xs'
@@ -581,7 +807,7 @@
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">Store &amp; Supplier Shopping List</h3>
         <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
-          Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
+          Est. {money(estimatedTotalCost)}
         </span>
       </div>
 
@@ -621,18 +847,16 @@
                 <input
                   type="number"
                   min={0}
-                  step="0.5"
+                  step="0.01"
                   aria-label={`Unit price for ${item.name}`}
                   value={unitPrice}
-                  oninput={(e) => {
-                    const val = Number((e.currentTarget as HTMLInputElement).value);
-                    customPrices = { ...customPrices, [item.id]: Number.isFinite(val) ? val : 0 };
-                  }}
-                  class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                  oninput={(e) => setPrice(item.id, e.currentTarget)}
+                  onblur={(e) => restorePrice(e.currentTarget, unitPrice)}
+                  class="field-input font-mono-num w-24 px-2 py-1 text-right text-xs"
                 />
               </label>
               <span class="font-mono-num w-16 text-right text-xs font-semibold text-[var(--text-primary)]">
-                {currencySymbol}{(item.purchaseCount * unitPrice).toFixed(0)}
+                {money(item.purchaseCount * unitPrice)}
               </span>
             </div>
           </div>
@@ -663,6 +887,8 @@
       </div>
     </div>
   </section>
+</div>
+
 </div>
 
 <EmbedModal

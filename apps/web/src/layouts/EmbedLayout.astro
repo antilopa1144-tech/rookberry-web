@@ -1,6 +1,7 @@
 ---
 import { SITE_CONFIG } from "@kerfkit/core";
 import "../styles/global.css";
+import ThemeInit from "./ThemeInit.astro";
 
 interface Props {
   title: string;
@@ -12,7 +13,7 @@ const fullToolUrl = new URL(sourcePath, SITE_CONFIG.url).toString();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-embed>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -25,19 +26,23 @@ const fullToolUrl = new URL(sourcePath, SITE_CONFIG.url).toString();
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script is:inline>
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const theme = params.get("theme");
-        if (theme === "dark") document.documentElement.classList.add("dark");
-      } catch {}
-    </script>
+    <ThemeInit />
   </head>
-  <body class="bg-[var(--bg-canvas)] p-3 sm:p-4">
+  <body class="studio-embed">
+    <div class="embed-tools">
+      <button type="button" id="embed-theme">Switch theme</button>
+    </div>
+    <script>
+      import { regionStore } from "../lib/region.svelte";
+      const button = document.getElementById("embed-theme");
+      button?.addEventListener("click", () => {
+        regionStore.setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark", false);
+      });
+    </script>
     <main>
       <slot />
     </main>
-    <footer class="mt-3 flex items-center justify-between border-t border-[var(--border-structural)] pt-2 text-[11px] text-[var(--text-secondary)]">
+    <footer class="p-3 flex items-center justify-between border-t border-[var(--border-structural)] pt-2 text-[11px] text-[var(--text-secondary)]">
       <span>{SITE_CONFIG.embedAttributionLabel}</span>
       <a
         href={fullToolUrl}

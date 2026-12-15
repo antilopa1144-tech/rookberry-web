@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -276,9 +277,9 @@
   }
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="2D sheet cut inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="2D sheet cut inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Stock Sheet &amp; Panel Cuts</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -317,7 +318,7 @@
         </select>
       </label>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SmartDimensionInput
           label="Sheet Width"
           bind:valueMm={stockWidthMm}
@@ -340,7 +341,7 @@
         />
       </div>
 
-      <div class="grid grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <SmartDimensionInput
           label="Saw Kerf"
           bind:valueMm={kerfMm}
@@ -485,8 +486,7 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO: Canvas-First 2D Cut Map + Compact Telemetry -->
-  <section class="space-y-4 lg:col-span-7" aria-label="2D sheet nesting layout">
+  <section id="estimate" class="studio-output space-y-4" aria-label="2D sheet nesting layout">
     {#if result.unplacedParts.length > 0 || result.warnings.length > 0}
       <div class="flex items-start gap-2.5 rounded-xl border border-[var(--status-waste)] bg-[var(--status-waste-soft)] p-3.5 text-xs text-[var(--status-waste)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />

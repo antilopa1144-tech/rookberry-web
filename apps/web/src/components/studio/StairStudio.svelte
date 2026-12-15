@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -176,9 +177,56 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Stair stringer inputs">
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Canvas-First 2D Notched Stringer Blueprint -->
+  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Notched Stringer Layout</h3>
+      <span class="font-mono-num text-[var(--text-secondary)]">
+        Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })}
+      </span>
+    </div>
+
+    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+      <svg
+        viewBox={`-40 -40 ${stringerSvg.totalW + 80} ${stringerSvg.totalH + 80}`}
+        class="max-h-64 w-full"
+        role="img"
+        aria-label="Notched stair stringer blueprint"
+      >
+        <polygon
+          points={stringerSvg.poly}
+          stroke-width={Math.max(6, stringerSvg.totalW * 0.005)}
+          class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+        />
+        <!-- Framing square notch labels on first step -->
+        {#if result.steps[0]}
+          <line
+            x1={0}
+            y1={stringerSvg.totalH}
+            x2={stringerSvg.totalW}
+            y2={stringerSvg.totalH}
+            stroke="var(--accent-blueprint)"
+            stroke-dasharray="16 12"
+            stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
+          />
+        {/if}
+      </svg>
+      <p class="mt-2 text-xs text-[var(--text-secondary)]">
+        Framing square settings:
+        <strong class="font-mono-num text-[var(--text-primary)]">
+          {formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+        </strong>
+        tongue ×
+        <strong class="font-mono-num text-[var(--text-primary)]">
+          {formatMm(input.treadRunMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+        </strong>
+        blade. Trim bottom riser by tread thickness ({formatMm(input.treadThicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}) so the first step matches all others.
+      </p>
+    </div>
+  </div>
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Stair stringer inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Stair Geometry &amp; Framing</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -300,8 +348,7 @@
     </label>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="Stair stringer blueprint">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Stair stringer blueprint">
     {#if result.warnings.length > 0}
       <div class="flex items-start gap-2 rounded-xl border border-[var(--status-waste)] bg-[var(--status-waste-soft)] p-3 text-xs text-[var(--status-waste)]">
         <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
@@ -313,53 +360,6 @@
       </div>
     {/if}
 
-    <!-- Canvas-First 2D Notched Stringer Blueprint -->
-    <div class="studio-canvas space-y-2.5 p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Notched Stringer Layout</h3>
-        <span class="font-mono-num text-[var(--text-secondary)]">
-          Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })}
-        </span>
-      </div>
-
-      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-        <svg
-          viewBox={`-40 -40 ${stringerSvg.totalW + 80} ${stringerSvg.totalH + 80}`}
-          class="max-h-64 w-full"
-          role="img"
-          aria-label="Notched stair stringer blueprint"
-        >
-          <polygon
-            points={stringerSvg.poly}
-            stroke-width={Math.max(6, stringerSvg.totalW * 0.005)}
-            class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
-          />
-          <!-- Framing square notch labels on first step -->
-          {#if result.steps[0]}
-            <line
-              x1={0}
-              y1={stringerSvg.totalH}
-              x2={stringerSvg.totalW}
-              y2={stringerSvg.totalH}
-              stroke="var(--accent-blueprint)"
-              stroke-dasharray="16 12"
-              stroke-width={Math.max(4, stringerSvg.totalW * 0.003)}
-            />
-          {/if}
-        </svg>
-        <p class="mt-2 text-xs text-[var(--text-secondary)]">
-          Framing square settings:
-          <strong class="font-mono-num text-[var(--text-primary)]">
-            {formatMm(result.actualRiserMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-          </strong>
-          tongue ×
-          <strong class="font-mono-num text-[var(--text-primary)]">
-            {formatMm(input.treadRunMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-          </strong>
-          blade. Trim bottom riser by tread thickness ({formatMm(input.treadThicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}) so the first step matches all others.
-        </p>
-      </div>
-    </div>
 
     <!-- Code Compliance & Hero Summary -->
     <div class="surface-card space-y-4 p-4 sm:p-5">
@@ -456,10 +456,11 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-1">
+      <div class="studio-options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg px-2 py-1.5 text-center text-xs transition-colors {input.scenario === sc.id
               ? 'bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-xs'

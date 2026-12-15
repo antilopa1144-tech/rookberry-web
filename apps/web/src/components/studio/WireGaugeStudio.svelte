@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -106,6 +107,7 @@
   }
 
   async function handleExportPdf() {
+    if (result.materials.length === 0 || !result.recommendedSize) return;
     await downloadWireGaugePdf({
       result,
       paperFormat: regionStore.config.paperFormat,
@@ -114,7 +116,8 @@
   }
 
   async function handleAddToProject() {
-    const { totalCount } = await addItemsToActiveProject(
+    if (result.materials.length === 0 || !result.recommendedSize) return;
+    const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "wire-gauge",
       result.materials.map((item) => ({
@@ -127,6 +130,11 @@
         unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
       })),
     );
+    if (!persisted) {
+      addedMessage = "Storage unavailable";
+      setTimeout(() => (addedMessage = null), 2400);
+      return;
+    }
     regionStore.setBomCount(totalCount);
     addedMessage = `Added ${result.materials.length} items`;
     setTimeout(() => (addedMessage = null), 2400);
@@ -165,9 +173,9 @@
   });
 </script>
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-  <!-- LEFT WORKBENCH -->
-  <section class="surface-card space-y-5 p-4 sm:p-5 lg:col-span-5" aria-label="Electrical circuit inputs">
+<div class="studio-workbench">
+  <StudioLinks />
+  <section id="dimensions" class="studio-controls space-y-5" aria-label="Electrical circuit inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Circuit Load &amp; Distance</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -281,13 +289,13 @@
     </div>
   </section>
 
-  <!-- RIGHT STUDIO -->
-  <section class="space-y-4 lg:sticky lg:top-20 lg:col-span-7" aria-label="Wire gauge estimate">
+  <section id="estimate" class="studio-output space-y-4" aria-label="Wire gauge estimate">
     <div class="surface-card space-y-4 p-4 sm:p-5">
-      <div class="grid grid-cols-3 gap-2">
+      <div class="studio-modes" role="group" aria-label="Estimate options">
         {#each SCENARIO_LIST as sc (sc.id)}
           <button
             type="button"
+            aria-pressed={input.scenario === sc.id}
             onclick={() => (input.scenario = sc.id as ScenarioId)}
             class="rounded-lg border p-2 text-left text-xs {input.scenario === sc.id
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
@@ -298,11 +306,11 @@
         {/each}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-4">
+      <div class="studio-total">
         <div>
           <div class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
             <Zap class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            Minimum Conductor Size ({result.governingFactor === "voltage_drop" ? "Voltage-Drop Governed" : "Ampacity Rated"})
+            Minimum Conductor Size ({result.governingFactor === "exceeds_table" ? "Exceeds Single-Run Table" : result.governingFactor === "voltage_drop" ? "Voltage-Drop Governed" : "Ampacity Rated"})
           </div>
           <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
             {result.recommendedSize ? result.recommendedSize.shortLabel : "Exceeds Table"}
@@ -316,7 +324,12 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick={handleAddToProject} class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]">
+          <button
+            type="button"
+            onclick={handleAddToProject}
+            disabled={result.materials.length === 0 || !result.recommendedSize}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             {#if addedMessage}
               <Check class="h-3.5 w-3.5" />
               {addedMessage}
@@ -325,7 +338,12 @@
               Add All to Project
             {/if}
           </button>
-          <button type="button" onclick={handleExportPdf} class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)]">
+          <button
+            type="button"
+            onclick={handleExportPdf}
+            disabled={result.materials.length === 0 || !result.recommendedSize}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-blueprint)]" />
             PDF
           </button>
@@ -352,7 +370,7 @@
         <div class="mb-2 flex items-center justify-between text-xs">
           <span class="font-semibold text-[var(--text-primary)]">Circuit Run &amp; Voltage-Drop Meter</span>
           <span class="font-mono-num text-[var(--text-secondary)]">
-            Max run @ {input.maxDropPercent}%: {formatLinear(result.maxRecommendedLengthMm / 1000, unitSystem)}
+            Max run @ {input.maxDropPercent}%: {result.maxRecommendedLengthMm > 0 ? formatLinear(result.maxRecommendedLengthMm / 1000, unitSystem) : "Out of table"}
           </span>
         </div>
 
@@ -449,6 +467,12 @@
       </div>
 
       <div class="divide-y divide-[var(--border-structural)]">
+        {#if result.materials.length === 0}
+          <div class="flex items-start gap-2 py-3 text-xs text-[var(--status-waste)]">
+            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+            <span>No standard conductor in table satisfies ampacity and voltage drop. Increase voltage, split load, or engineer parallel conductors; no hardware added.</span>
+          </div>
+        {/if}
         {#each result.materials as item (item.id)}
           {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
           {@const links = getRetailerLinks(market, item.affiliateQuery)}
