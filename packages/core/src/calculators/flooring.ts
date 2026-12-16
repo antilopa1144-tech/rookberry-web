@@ -238,6 +238,9 @@ export interface FlooringInput {
   includeQuarterRound: boolean;
   doorwayCount: number;
   wasteMode: ScenarioId;
+  includeSelfLeveler?: boolean;
+  includeVaporBarrier?: boolean;
+  stairNosingCount?: number;
 }
 
 export interface FlooringPiece {
@@ -509,6 +512,9 @@ export function createDefaultFlooringInput(
     includeQuarterRound: true,
     doorwayCount: 2,
     wasteMode: "recommended",
+    includeSelfLeveler: false,
+    includeVaporBarrier: false,
+    stairNosingCount: 0,
   };
 }
 
@@ -529,6 +535,9 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
   const boxCoverageM2 = clamp(raw.boxCoverageM2, 0.5, 10);
   const expansionGapMm = clamp(raw.expansionGapMm, 0, 20);
   const doorwayCount = Math.round(clamp(raw.doorwayCount, 0, 12));
+  const includeSelfLeveler = raw.includeSelfLeveler ?? false;
+  const includeVaporBarrier = raw.includeVaporBarrier ?? false;
+  const stairNosingCount = Math.max(0, Math.min(40, Math.round(raw.stairNosingCount ?? 0)));
 
   const input: FlooringInput = {
     ...raw,
@@ -542,6 +551,9 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     boxCoverageM2,
     expansionGapMm,
     doorwayCount,
+    includeSelfLeveler,
+    includeVaporBarrier,
+    stairNosingCount,
   };
 
   // Net floor area & perimeter (L-shape perimeter equals bounding rectangle perimeter)
@@ -678,6 +690,49 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseUnitLabel: "sticks",
       packSizeLabel: isUs ? "8 ft length" : "2.4 m length",
       defaultUnitPrice: isUs ? 12 : 7,
+    });
+  }
+
+  if (includeVaporBarrier) {
+    const polyRollM2 = isUs ? 9.29 : 15; // 100 sq ft vs 15 m2 6-mil poly
+    const polyRolls = Math.max(1, Math.ceil((netAreaM2 * 1.1) / polyRollM2));
+    materials.push({
+      id: "flooring-vapor-barrier",
+      name: isUs ? "6-mil Poly Concrete Moisture Vapor Barrier (100 sq ft)" : "0.2 mm PE Subfloor Damp-Proof Membrane (15 m²)",
+      category: "Subfloor Prep",
+      exactQtyLabel: formatArea(netAreaM2 * 1.1, input.unitSystem),
+      purchaseCount: polyRolls,
+      purchaseUnitLabel: polyRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: isUs ? "100 sq ft roll" : "15 m² roll",
+      defaultUnitPrice: isUs ? 26 : 22,
+    });
+  }
+
+  if (includeSelfLeveler) {
+    // 50 lb / 20 kg self-leveler pours ~1.5 m² at 6 mm average skim depth + primer
+    const bagsNeeded = Math.max(1, Math.ceil(netAreaM2 / 1.5));
+    materials.push({
+      id: "flooring-self-leveler",
+      name: isUs ? "Self-Leveling Underlayment Compound (50 lb Bag) + Primer" : "Self-Leveling Floor Screed Compound (20 kg Bag) + Primer",
+      subtitle: "",
+      exactQtyLabel: `${formatArea(netAreaM2, input.unitSystem)} @ ~6 mm fill`,
+      purchaseCount: bagsNeeded,
+      purchaseUnitLabel: bagsNeeded === 1 ? "bag" : "bags",
+      packSizeLabel: isUs ? "50 lb bag (~16 sq ft @ 1/4\")" : "20 kg bag (~1.5 m²)",
+      defaultUnitPrice: isUs ? 38 : 32,
+    } as unknown as FlooringMaterialItem);
+  }
+
+  if (stairNosingCount > 0) {
+    materials.push({
+      id: "flooring-stair-nosings",
+      name: isUs ? 'Flush Overlapping Stair Nosing Strip (94")' : "Coordinating Aluminum / Laminate Stair Nosing (900 mm)",
+      category: "Trim & Transitions",
+      exactQtyLabel: `${stairNosingCount} step${stairNosingCount === 1 ? "" : "s"}`,
+      purchaseCount: stairNosingCount,
+      purchaseUnitLabel: stairNosingCount === 1 ? "strip" : "strips",
+      packSizeLabel: isUs ? '94" length' : "900 mm",
+      defaultUnitPrice: isUs ? 44 : 26,
     });
   }
 

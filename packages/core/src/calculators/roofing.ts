@@ -122,6 +122,10 @@ export interface RoofingCalculatorInput {
   scenario: ScenarioId;
   includeUnderlayment: boolean;
   includeFlashing: boolean;
+  includeDecking?: boolean;
+  includeStarterStrip?: boolean;
+  includeRidgeVent?: boolean;
+  includePipeBoots?: number;
 }
 
 export interface RoofingScenarioSummary {
@@ -258,6 +262,10 @@ export function createDefaultRoofingInput(
     scenario: "recommended",
     includeUnderlayment: true,
     includeFlashing: true,
+    includeDecking: false,
+    includeStarterStrip: true,
+    includeRidgeVent: marketStandard !== "uk" && preset.roofType !== "shed",
+    includePipeBoots: 2,
   };
 }
 
@@ -267,6 +275,10 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
   const buildingWidthMm = clamp(raw.buildingWidthMm, 1000, 40_000);
   const overhangMm = clamp(raw.overhangMm, 0, 1_500);
   const pitchRisePer12 = clamp(raw.pitchRisePer12, 1, 18);
+  const includeDecking = raw.includeDecking ?? false;
+  const includeStarterStrip = raw.includeStarterStrip ?? (raw.includeFlashing && raw.materialType === "shingles");
+  const includeRidgeVent = raw.includeRidgeVent ?? (raw.roofType !== "shed");
+  const includePipeBoots = Math.max(0, Math.min(20, Math.round(raw.includePipeBoots ?? 2)));
 
   const footprintW = buildingWidthMm + 2 * overhangMm;
   const footprintL = buildingLengthMm + 2 * overhangMm;
@@ -441,6 +453,80 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       defaultUnitPrice: std.defaultPrices.nailsBox,
       affiliateQuery: "coil roofing nails",
     });
+
+    if (includeStarterStrip && raw.materialType === "shingles") {
+      const eaveRakeM =
+        raw.roofType === "hip"
+          ? (2 * (footprintL + footprintW)) / 1000
+          : (2 * footprintL + 4 * rafterLengthMm) / 1000;
+      const starterCoverageM = raw.marketStandard === "us" ? 32.0 : 25.0; // ~105 lf bundle
+      const starterBundles = Math.max(1, Math.ceil((eaveRakeM * 1.05) / starterCoverageM));
+      materials.push({
+        id: "roof-starter-strip",
+        category: "sheets",
+        name: raw.marketStandard === "us" ? "Starter Strip Shingle Bundle (105 lf)" : "Eaves Starter Course Roll / Strip (25 m)",
+        subtitle: `Seals wind uplift along eaves & rakes (${formatLinear(eaveRakeM, raw.unitSystem)})`,
+        exactQtyLabel: formatLinear(eaveRakeM, raw.unitSystem),
+        purchaseCount: starterBundles,
+        purchaseUnitLabel: starterBundles === 1 ? "bundle" : "bundles",
+        packSizeLabel: raw.marketStandard === "us" ? "105 lf/bundle" : "25 m",
+        defaultUnitPrice: 44,
+        affiliateQuery: "starter strip shingles bundle",
+      });
+    }
+
+    if (includeRidgeVent && raw.roofType !== "shed") {
+      const ventRunM =
+        raw.roofType === "gable"
+          ? Math.max(1.2, (footprintL - 600) / 1000)
+          : Math.max(1.2, Math.max(0, footprintL - footprintW) / 1000);
+      const stickM = raw.marketStandard === "us" ? 1.219 : 1.0; // 4' rigid / 1 m metric vent
+      const ventSticks = Math.max(1, Math.ceil(ventRunM / stickM));
+      materials.push({
+        id: "roof-ridge-vent",
+        category: "finishing",
+        name: raw.marketStandard === "us" ? 'Continuous Shingle-Over Ridge Vent (4\' Stick)' : "Continuous Ridge Ventilation Roll / Kit (1 m)",
+        subtitle: `Balanced attic exhaust along ${formatLinear(ventRunM, raw.unitSystem)} ridge`,
+        exactQtyLabel: formatLinear(ventRunM, raw.unitSystem),
+        purchaseCount: ventSticks,
+        purchaseUnitLabel: ventSticks === 1 ? "stick" : "sticks",
+        packSizeLabel: raw.marketStandard === "us" ? "4 ft / pc" : "1 m / pc",
+        defaultUnitPrice: 14,
+        affiliateQuery: "ridge vent 4ft shingle over",
+      });
+    }
+
+    if (includePipeBoots > 0) {
+      materials.push({
+        id: "roof-pipe-boots",
+        category: "fasteners",
+        name: "Neoprene Plumbing Vent Pipe Flashing Boots",
+        subtitle: `${includePipeBoots} roof penetration${includePipeBoots === 1 ? "" : "s"} + step flashing`,
+        exactQtyLabel: `${includePipeBoots} boots`,
+        purchaseCount: includePipeBoots,
+        purchaseUnitLabel: includePipeBoots === 1 ? "boot" : "boots",
+        packSizeLabel: "1 each",
+        defaultUnitPrice: 18,
+        affiliateQuery: "roof vent pipe boot flashing",
+      });
+    }
+  }
+
+  if (includeDecking) {
+    const sheetAreaM2 = raw.marketStandard === "us" ? 2.9729 : 2.9768; // 4x8 ft vs 1220x2440
+    const deckSheets = Math.max(1, Math.ceil((roofAreaM2 * 1.1) / sheetAreaM2));
+    materials.push({
+      id: "roof-decking",
+      category: "framing",
+      name: raw.marketStandard === "us" ? '1/2" CDX / OSB Structural Roof Decking (4×8\')' : "15 mm Structural OSB3 Roof Sheathing",
+      subtitle: `Covers ${formatArea(roofAreaM2, raw.unitSystem)} sloped deck (+10% rake cuts)`,
+      exactQtyLabel: formatArea(roofAreaM2, raw.unitSystem),
+      purchaseCount: deckSheets,
+      purchaseUnitLabel: deckSheets === 1 ? "sheet" : "sheets",
+      packSizeLabel: raw.marketStandard === "us" ? "4×8 ft" : "1220×2440 mm",
+      defaultUnitPrice: 22,
+      affiliateQuery: "osb plywood roof sheathing panel",
+    });
   }
 
   const mathProof: MathProofStep[] = [
@@ -480,6 +566,10 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       buildingWidthMm,
       overhangMm,
       pitchRisePer12,
+      includeDecking,
+      includeStarterStrip,
+      includeRidgeVent,
+      includePipeBoots,
     },
     footprintAreaM2: round(footprintAreaM2, 2),
     roofAreaM2: round(roofAreaM2, 2),

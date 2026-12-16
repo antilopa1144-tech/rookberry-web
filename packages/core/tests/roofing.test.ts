@@ -24,4 +24,20 @@ describe("computeRoofing", () => {
     expect(hipLow.activeScenario.wastePercent).toBe(15); // 10% + 5%
     expect(hipLow.warnings.some((w) => w.includes("too flat"))).toBe(true);
   });
+
+  it("adds OSB roof decking, starter strip, ridge vent, and pipe boots when enabled", () => {
+    const res = computeRoofing({
+      ...createDefaultRoofingInput("us"),
+      includeDecking: true,
+      includeStarterStrip: true,
+      includeRidgeVent: true,
+      includePipeBoots: 3,
+    });
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("roof-decking")).toBe(true);
+    expect(ids.has("roof-starter-strip")).toBe(true);
+    expect(ids.has("roof-ridge-vent")).toBe(true);
+    expect(ids.has("roof-pipe-boots")).toBe(true);
+    expect(res.materials.find((m) => m.id === "roof-pipe-boots")?.purchaseCount).toBe(3);
+  });
 });

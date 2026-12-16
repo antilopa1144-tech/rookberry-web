@@ -31,4 +31,21 @@ describe("Paver Patio & Sub-Base Engine", () => {
     expect(tight!.purchasePavers).toBeLessThanOrEqual(rec!.purchasePavers);
     expect(rec!.purchasePavers).toBeLessThanOrEqual(safe!.purchasePavers);
   });
+
+  it("warns on thin driveway base and includes drainage fall, soldier border, and sealer", () => {
+    const base = createDefaultPaverPatioInput("eu");
+    const res = computePaverPatio({
+      ...base,
+      patioWidthMm: 4000,
+      baseDepthMm: 100,
+      loadClass: "driveway",
+      includeBorderCourse: true,
+      includeSealer: true,
+    });
+    expect(res.drainageDropMm).toBe(80);
+    expect(res.borderPaverCount).toBeGreaterThan(20);
+    expect(res.materials.some((m) => m.id === "paver-border")).toBe(true);
+    expect(res.materials.some((m) => m.id === "paver-sealer")).toBe(true);
+    expect(res.warnings.some((w) => w.includes("Driveway loads"))).toBe(true);
+  });
 });

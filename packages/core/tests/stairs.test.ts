@@ -22,4 +22,17 @@ describe("computeStairs", () => {
     expect(bad.allCodesPassed).toBe(false);
     expect(bad.warnings.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("includes graspable handrails and poured concrete landing pad when enabled", () => {
+    const res = computeStairs({
+      ...createDefaultStairInput("us"),
+      includeHandrail: true,
+      handrailSides: 2,
+      includeLandingPad: true,
+    });
+    expect(res.handrailLengthMm).toBeGreaterThan(2000);
+    expect(res.landingPadBags).toBeGreaterThanOrEqual(4);
+    expect(res.materials.some((m) => m.id === "stair-handrail")).toBe(true);
+    expect(res.materials.some((m) => m.id === "stair-landing-pad")).toBe(true);
+  });
 });

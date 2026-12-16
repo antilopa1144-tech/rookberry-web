@@ -33,10 +33,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import RoofingCutaway3D from "./RoofingCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<RoofingCalculatorInput>(createDefaultRoofingInput("us"));
+  let diagramTab = $state<"2d-profile" | "3d-cutaway">("2d-profile");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -162,14 +164,54 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- Live Pitch Cross-Section Diagram -->
-  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
-    <div class="flex items-center justify-between text-xs">
-      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Roof Pitch Profile</h3>
-      <span class="font-mono-num text-[var(--text-secondary)]">
-        Ridge rise: {formatMm(result.ridgeHeightMm, unitSystem)}
-      </span>
+  <!-- Live Pitch Cross-Section or 3D Roof Cutaway -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          {diagramTab === "3d-cutaway" ? "3D Roof Assembly & Pitch Cutaway" : "2D Roof Pitch Profile"}
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Ridge rise: {formatMm(result.ridgeHeightMm, unitSystem)} · Pitch {input.pitchRisePer12}:12 ({result.pitchAngleDeg}°)
+        </p>
+      </div>
+
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-profile")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-profile'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Profile
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-cutaway")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Cutaway
+        </button>
+      </div>
     </div>
+
+    {#if diagramTab === "3d-cutaway"}
+      <RoofingCutaway3D
+        roofType={result.input.roofType}
+        buildingLengthMm={result.input.buildingLengthMm}
+        buildingWidthMm={result.input.buildingWidthMm}
+        overhangMm={result.input.overhangMm}
+        pitchRisePer12={result.input.pitchRisePer12}
+        materialType={result.input.materialType}
+        includeUnderlayment={result.input.includeUnderlayment}
+        includeFlashing={result.input.includeFlashing}
+        includeDecking={result.input.includeDecking ?? false}
+        includeRidgeVent={result.input.includeRidgeVent ?? true}
+      />
+    {:else}
     <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
       <svg viewBox="0 0 600 230" class="h-44 w-full" role="img" aria-label="Roof pitch cross section">
         <rect x="100" y={roofSvg.baselineY} width="400" height="16" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" />
@@ -184,6 +226,7 @@
         </text>
       </svg>
     </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Roofing inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -281,15 +324,49 @@
       />
     </div>
 
-    <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.includeUnderlayment} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Underlayment &amp; Ice Shield
-      </label>
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.includeFlashing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Drip Edge, Ridge Cap &amp; Nails
-      </label>
+    <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Decking, Barrier &amp; Ventilation</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeUnderlayment} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Underlayment &amp; Ice Shield
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeFlashing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Drip Edge, Ridge Cap &amp; Nails
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeDecking} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          OSB / CDX Roof Decking
+        </label>
+        {#if input.materialType === "shingles"}
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" bind:checked={input.includeStarterStrip} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+            Starter Strip Shingles
+          </label>
+        {/if}
+        {#if input.roofType !== "shed"}
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" bind:checked={input.includeRidgeVent} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+            Continuous Ridge Vent
+          </label>
+        {/if}
+        <label class="flex items-center justify-between gap-2 text-xs font-medium text-[var(--text-secondary)]">
+          <span>Vent Pipe Boots</span>
+          <input
+            type="number"
+            min={0}
+            max={20}
+            value={input.includePipeBoots ?? 2}
+            oninput={(e) => {
+              if (e.currentTarget.value !== "") {
+                input.includePipeBoots = Math.max(0, Math.min(20, Math.round(e.currentTarget.valueAsNumber || 0)));
+              }
+            }}
+            class="field-input font-mono-num !min-h-[34px] w-16 px-2 py-1 text-center text-xs text-[var(--text-primary)]"
+          />
+        </label>
+      </div>
     </div>
   </section>
 

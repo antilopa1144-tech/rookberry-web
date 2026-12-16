@@ -607,6 +607,32 @@
           <input type="checkbox" bind:checked={input.includeQuarterRound} class="h-4 w-4 rounded" />
           <span>Include perimeter quarter-round / scotia beading trim</span>
         </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includeVaporBarrier} class="h-4 w-4 rounded" />
+          <span>Include 6-mil poly vapor barrier (required over concrete slabs)</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includeSelfLeveler} class="h-4 w-4 rounded" />
+          <span>Include self-leveling floor compound + primer (~6 mm fill)</span>
+        </label>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <label for="floor-nosings" class="font-medium text-[var(--text-secondary)]">
+            Flush Stair Nosings (Steps)
+          </label>
+          <input
+            id="floor-nosings"
+            type="number"
+            min="0"
+            max="40"
+            value={input.stairNosingCount ?? 0}
+            oninput={(e) => {
+              if (e.currentTarget.value !== "") {
+                input.stairNosingCount = Math.max(0, Math.min(40, Math.round(e.currentTarget.valueAsNumber || 0)));
+              }
+            }}
+            class="field-input font-mono-num !min-h-[34px] w-20 px-2 py-1 text-center text-xs"
+          />
+        </div>
       </div>
 
       <!-- Primary Actions -->

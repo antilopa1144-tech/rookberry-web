@@ -34,10 +34,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import StairStringer3D from "./StairStringer3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<StairCalculatorInput>(createDefaultStairInput("us"));
+  let diagramTab = $state<"2d-stringer" | "3d-staircase">("2d-stringer");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -186,15 +188,59 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- Canvas-First 2D Notched Stringer Blueprint -->
-  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
+  <!-- Canvas-First 2D Notched Stringer or 3D Interactive Staircase -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Notched Stringer Layout</h3>
-      <span class="font-mono-num text-[var(--text-secondary)]">
-        Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })}
-      </span>
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          {diagramTab === "3d-staircase" ? "3D Notched Stringer & Stair Assembly" : "2D Notched Stringer Layout"}
+        </h3>
+        <span class="font-mono-num text-[var(--text-secondary)]">
+          Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })} · {result.riserCount} risers / {result.treadCount} treads
+        </span>
+      </div>
+
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-stringer")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-stringer'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Stringer
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-staircase")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-staircase'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Staircase
+        </button>
+      </div>
     </div>
 
+    {#if diagramTab === "3d-staircase"}
+      <StairStringer3D
+        totalRiseMm={result.input.totalRiseMm}
+        totalRunMm={result.totalRunMm}
+        stairWidthMm={result.input.stairWidthMm}
+        riserCount={result.riserCount}
+        treadCount={result.treadCount}
+        actualRiserMm={result.actualRiserMm}
+        treadRunMm={result.input.treadRunMm}
+        treadThicknessMm={result.input.treadThicknessMm}
+        stringerStockWidthMm={result.input.stringerStockWidthMm}
+        stringerCount={result.stringerCount}
+        mountType={result.input.mountType}
+        closedRisers={result.input.closedRisers}
+        includeHandrail={result.input.includeHandrail ?? true}
+        handrailSides={result.input.handrailSides ?? 2}
+        includeLandingPad={result.input.includeLandingPad ?? true}
+      />
+    {:else}
     <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
       <svg
         viewBox={`-120 -90 ${stringerSvg.totalW + 260} ${stringerSvg.totalH + 220}`}
@@ -280,6 +326,7 @@
         Geometry &amp; {result.codeName} rise/run layout only — verify stringer lumber span, throat depth, and load rating with local building codes.
       </p>
     </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Stair stringer inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -397,10 +444,34 @@
       {/each}
     </div>
 
-    <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-      <input type="checkbox" bind:checked={input.closedRisers} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-      Include Closed Riser Trim Boards
-    </label>
+    <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Trim, Safety Railings &amp; Footing</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.closedRisers} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Closed Riser Trim Boards
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeLandingPad} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Concrete Footing Landing Pad
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeHandrail} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Sloped Handrail &amp; Balusters
+        </label>
+        {#if input.includeHandrail}
+          <select
+            value={input.handrailSides ?? 2}
+            onchange={(e) => (input.handrailSides = Number((e.currentTarget as HTMLSelectElement).value) as 1 | 2)}
+            aria-label="Handrail sides"
+            class="field-input !min-h-[34px] px-2 py-1 text-xs text-[var(--text-primary)]"
+          >
+            <option value={2}>2 Sides (Both Open Edges)</option>
+            <option value={1}>1 Side (Wall/Deck Return)</option>
+          </select>
+        {/if}
+      </div>
+    </div>
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Stair stringer blueprint">

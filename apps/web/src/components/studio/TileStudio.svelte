@@ -455,10 +455,38 @@
       </div>
     {/if}
 
-    <label class="inline-flex items-center gap-2 pt-1 text-xs font-medium text-[var(--text-primary)]">
-      <input type="checkbox" bind:checked={input.includeSupplies} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-      Include Thinset / Adhesive, Grout &amp; Spacers
-    </label>
+    <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Setting Materials, Membrane &amp; Trim</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeSupplies} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Thinset, Grout &amp; Spacers
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeWaterproofing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Waterproofing / Ditra Membrane
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeLevelingClips} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Lippage Leveling Clips
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeSiliconeCaulk} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Perimeter 100% Silicone Caulk
+        </label>
+      </div>
+      <div class="pt-1">
+        <SmartDimensionInput
+          label="Exposed Aluminum Edge Trim (Schluter)"
+          valueMm={input.edgeTrimLengthMm ?? 0}
+          onchange={(v) => (input.edgeTrimLengthMm = v)}
+          {unitSystem}
+          defaultBareUnit={unitSystem === "metric" ? "m" : "ft"}
+          minMm={0}
+          maxMm={50000}
+        />
+      </div>
+    </div>
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Tile layout results">

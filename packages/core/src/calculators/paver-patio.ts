@@ -38,6 +38,8 @@ export interface PaverPatioRoomPreset {
   adjacentToHouse: boolean;
 }
 
+export type PaverLoadClass = "pedestrian" | "driveway";
+
 export interface PaverPatioInput {
   marketStandard: MarketStandard;
   unitSystem: UnitSystem;
@@ -54,6 +56,9 @@ export interface PaverPatioInput {
   includeGeotextile: boolean;
   includeSupplies: boolean;
   scenario: ScenarioId;
+  loadClass?: PaverLoadClass;
+  includeBorderCourse?: boolean;
+  includeSealer?: boolean;
 }
 
 export interface PaverScenarioSummary {
@@ -71,6 +76,8 @@ export interface PaverPatioResult {
   areaM2: number;
   patternWastePercent: number;
   exposedPerimeterMm: number;
+  drainageDropMm: number;
+  borderPaverCount: number;
   gravelBaseVolumeM3: number;
   gravelBaseWeightKg: number;
   beddingSandVolumeM3: number;
@@ -267,6 +274,9 @@ export function createDefaultPaverPatioInput(
     includeGeotextile: true,
     includeSupplies: true,
     scenario: "recommended",
+    loadClass: "pedestrian",
+    includeBorderCourse: true,
+    includeSealer: false,
   };
 }
 
@@ -283,6 +293,10 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
   const jointGapMm = clamp(raw.jointGapMm, 0, 20);
   const baseDepthMm = clamp(raw.baseDepthMm, 50, 350);
   const sandDepthMm = clamp(raw.sandDepthMm, 15, 60);
+  const loadClass: PaverLoadClass = raw.loadClass ?? "pedestrian";
+  const includeBorderCourse = raw.includeBorderCourse ?? true;
+  const includeSealer = raw.includeSealer ?? false;
+  const drainageDropMm = Math.round(patioWidthMm * 0.02); // 2% positive drainage grade away from structure
 
   const areaM2 = round((patioLengthMm * patioWidthMm) / 1_000_000, 2);
   const patternWastePercent = PATTERN_WASTE_PERCENT[raw.pattern];
@@ -324,6 +338,9 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
   const edgeRestraintPieces = Math.max(1, Math.ceil(exposedPerimeterMm / stripLengthMm));
   const spikeIntervalMm = isUs ? 12 * MM_PER_INCH : 300;
   const edgeSpikesCount = Math.max(4, Math.ceil(exposedPerimeterMm / spikeIntervalMm) + 2);
+  const borderPaverCount = includeBorderCourse
+    ? Math.max(4, Math.ceil((exposedPerimeterMm * 1.05) / (paverWidthMm + jointGapMm)))
+    : 0;
 
   const materials: MaterialLineItem[] = [
     {
@@ -422,15 +439,53 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
     });
   }
 
+  if (includeBorderCourse) {
+    const borderPacks = Math.max(1, Math.ceil(borderPaverCount / paverPreset.paversPerPack));
+    materials.push({
+      id: "paver-border",
+      category: "finishing",
+      name: "Contrasting Soldier-Course Border Pavers",
+      subtitle: `${borderPaverCount} soldier units framing ${formatLinear(exposedPerimeterMm / 1000, raw.unitSystem)} edge (+5%)`,
+      exactQtyLabel: `${borderPaverCount} pcs`,
+      purchaseCount: borderPacks,
+      purchaseUnitLabel: borderPacks === 1 ? "pack" : "packs",
+      packSizeLabel: paverPreset.packLabel,
+      defaultUnitPrice: paverPreset.defaultPackPrice,
+      affiliateQuery: "paver border brick contrasting",
+    });
+  }
+
+  if (includeSealer) {
+    const sealerCoverageM2 = isUs ? 11.6 : 12.0; // ~125 sq ft per 1-gal / 5L jug (2 coats)
+    const sealerJugs = Math.max(1, Math.ceil(areaM2 / sealerCoverageM2));
+    materials.push({
+      id: "paver-sealer",
+      category: "finishing",
+      name: isUs ? "Penetrating Paver Sealer (1-Gal Jug)" : "Breathable Stone & Paver Sealer (5 L)",
+      subtitle: "Joint-stabilizing matte finish (2 light coats)",
+      exactQtyLabel: formatArea(areaM2, raw.unitSystem),
+      purchaseCount: sealerJugs,
+      purchaseUnitLabel: sealerJugs === 1 ? "jug" : "jugs",
+      packSizeLabel: isUs ? "1 gal (~125 sq ft)" : "5 L (~12 m²)",
+      defaultUnitPrice: isUs ? 46 : 42,
+      affiliateQuery: "penetrating paver sealer joint stabilizing",
+    });
+  }
+
   const warnings: string[] = [];
   if (raw.pattern === "herringbone_45") {
     warnings.push(
       "45° Herringbone requires perimeter diagonal cuts (+14% pattern waste) and offers top interlock resistance for driveways.",
     );
   }
-  if (baseDepthMm < 100) {
+  if (loadClass === "pedestrian" && baseDepthMm < 100) {
     warnings.push(
       "Pedestrian patios require at least 100 mm (4\") compacted crushed base; use 150–200 mm (6–8\") for driveways.",
+    );
+  }
+  if (loadClass === "driveway" && (baseDepthMm < 150 || paverPreset.thicknessMm < 60)) {
+    warnings.push(
+      `Driveway loads require ≥ 150 mm (6") compacted road base and ≥ 60 mm thick interlocking pavers (current: ${baseDepthMm} mm base, ${paverPreset.thicknessMm} mm paver).`,
     );
   }
 
@@ -457,6 +512,11 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
         : `2(L + W) = ${formatLinear(exposedPerimeterMm / 1000, raw.unitSystem)}`,
       result: `${edgeRestraintPieces} strips + ${edgeSpikesCount} spikes`,
     },
+    {
+      step: "Drainage Pitch (2% / 1:50 Slope)",
+      formula: `0.02 × ${formatMm(patioWidthMm, raw.unitSystem)} across run`,
+      result: `${formatMm(drainageDropMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} fall away from wall`,
+    },
   ];
 
   return {
@@ -470,11 +530,16 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       jointGapMm,
       baseDepthMm,
       sandDepthMm,
+      loadClass,
+      includeBorderCourse,
+      includeSealer,
     },
     paverPreset,
     areaM2,
     patternWastePercent,
     exposedPerimeterMm,
+    drainageDropMm,
+    borderPaverCount,
     gravelBaseVolumeM3,
     gravelBaseWeightKg,
     beddingSandVolumeM3,

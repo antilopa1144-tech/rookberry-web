@@ -146,6 +146,9 @@ export interface StairCalculatorInput {
   stringerSpacingMm: number;
   closedRisers: boolean;
   scenario: ScenarioId;
+  includeHandrail?: boolean;
+  handrailSides?: 1 | 2;
+  includeLandingPad?: boolean;
 }
 
 export interface StairCodeCheck {
@@ -176,6 +179,8 @@ export interface StairCalculatorResult {
   throatDepthMm: number;
   stringerCount: number;
   comfortValueMm: number;
+  handrailLengthMm: number;
+  landingPadBags: number;
   codeChecks: StairCodeCheck[];
   allCodesPassed: boolean;
   steps: StairStepPoint[];
@@ -288,6 +293,9 @@ export function createDefaultStairInput(
     stringerSpacingMm: std.defaultStringerSpacingMm,
     closedRisers: false,
     scenario: "recommended",
+    includeHandrail: true,
+    handrailSides: 2,
+    includeLandingPad: true,
   };
 }
 
@@ -300,6 +308,9 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   const treadThicknessMm = clamp(raw.treadThicknessMm, 15, 75);
   const stringerStockWidthMm = clamp(raw.stringerStockWidthMm, 180, 360);
   const stringerSpacingMm = clamp(raw.stringerSpacingMm || std.defaultStringerSpacingMm, 250, 650);
+  const includeHandrail = raw.includeHandrail ?? true;
+  const handrailSides = (raw.handrailSides === 1 ? 1 : 2) as 1 | 2;
+  const includeLandingPad = raw.includeLandingPad ?? true;
 
   const riserCount =
     raw.stepCountOverride && raw.stepCountOverride >= 2
@@ -441,6 +452,49 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     affiliateQuery: "structural stair screws",
   });
 
+  const singleSlopeLenMm = Math.sqrt(totalRiseMm ** 2 + totalRunMm ** 2) + 300;
+  const handrailLengthMm = includeHandrail ? round(singleSlopeLenMm * handrailSides, 0) : 0;
+  if (includeHandrail) {
+    const railStockLenMm = std.treadBoardLengthMm;
+    const railBoards = Math.max(2, Math.ceil((handrailLengthMm * 2 * 1.1) / railStockLenMm));
+    const postsCount = handrailSides * (stringerLengthMm > 3000 ? 3 : 2);
+    const balusterCount = Math.ceil(handrailLengthMm / 135);
+    materials.push({
+      id: "stair-handrail",
+      category: "finishing",
+      name: `Sloped Stair Handrail Kit (${handrailSides} Side${handrailSides === 1 ? "" : "s"})`,
+      subtitle: `${postsCount} 4×4 newel posts · ${railBoards} rails · ${balusterCount} balusters (<4" gap)`,
+      exactQtyLabel: `${(handrailLengthMm / 1000).toFixed(1)} m`,
+      purchaseCount: handrailSides,
+      purchaseUnitLabel: handrailSides === 1 ? "run" : "runs",
+      packSizeLabel: `${postsCount} posts + ${balusterCount} balusters`,
+      defaultUnitPrice: 95,
+      affiliateQuery: "exterior deck stair handrail baluster kit",
+    });
+  }
+
+  // Poured concrete footing landing pad at bottom of stringers (width x 915 mm x 100 mm)
+  const padVolumeM3 = (stairWidthMm * 915 * 100) / 1_000_000_000;
+  const bagYieldM3 = raw.marketStandard === "us" ? 0.01699 : 0.0125;
+  const landingPadBags = includeLandingPad ? Math.max(2, Math.ceil((padVolumeM3 * 1.1) / bagYieldM3)) : 0;
+  if (includeLandingPad) {
+    materials.push({
+      id: "stair-landing-pad",
+      category: "framing",
+      name:
+        raw.marketStandard === "us"
+          ? 'Concrete Stair Landing Pad Mix (80 lb Bags)'
+          : "25 kg Concrete Footing Landing Pad Mix",
+      subtitle: `4" (100 mm) frost/rot-break pad at stair foot (${formatMm(stairWidthMm, raw.unitSystem)} × ${raw.marketStandard === "us" ? "3'" : "0.9 m"})`,
+      exactQtyLabel: `${padVolumeM3.toFixed(2)} m³`,
+      purchaseCount: landingPadBags,
+      purchaseUnitLabel: landingPadBags === 1 ? "bag" : "bags",
+      packSizeLabel: raw.marketStandard === "us" ? "80 lb bag" : "25 kg bag",
+      defaultUnitPrice: raw.marketStandard === "us" ? 6.5 : 7.2,
+      affiliateQuery: "concrete mix 80 lb bag stair landing pad",
+    });
+  }
+
   const mathProof: MathProofStep[] = [
     {
       step: "1. Divide total rise into equal risers",
@@ -481,6 +535,9 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       treadThicknessMm,
       stringerStockWidthMm,
       stringerSpacingMm,
+      includeHandrail,
+      handrailSides,
+      includeLandingPad,
     },
     codeName: r.codeName,
     riserCount,
@@ -494,6 +551,8 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     throatDepthMm: round(throatDepthMm, 1),
     stringerCount,
     comfortValueMm: round(comfortValueMm, 1),
+    handrailLengthMm,
+    landingPadBags,
     codeChecks,
     allCodesPassed,
     steps,

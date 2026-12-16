@@ -36,4 +36,19 @@ describe("computeTile", () => {
     expect(sliver.hasNarrowSliver).toBe(true);
     expect(sliver.warnings.some((w) => w.includes("Balanced Center"))).toBe(true);
   });
+
+  it("includes waterproofing membrane, leveling clips, silicone caulk, and Schluter edge trim", () => {
+    const res = computeTile({
+      ...createDefaultTileInput("us"),
+      includeWaterproofing: true,
+      includeLevelingClips: true,
+      edgeTrimLengthMm: 3000,
+      includeSiliconeCaulk: true,
+    });
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("tile-waterproofing")).toBe(true);
+    expect(ids.has("tile-leveling-clips")).toBe(true);
+    expect(ids.has("tile-edge-trim")).toBe(true);
+    expect(ids.has("tile-silicone")).toBe(true);
+  });
 });

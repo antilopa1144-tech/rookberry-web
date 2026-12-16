@@ -50,4 +50,18 @@ describe("computeFlooring", () => {
     expect(lRes.underlaymentRolls).toBeGreaterThanOrEqual(1);
     expect(lRes.materials.some((m) => m.id === "flooring-underlayment")).toBe(true);
   });
+
+  it("includes 6-mil vapor barrier, self-leveler bags, and stair nosings when enabled", () => {
+    const res = computeFlooring({
+      ...createDefaultFlooringInput("us", "imperial_frac"),
+      includeVaporBarrier: true,
+      includeSelfLeveler: true,
+      stairNosingCount: 5,
+    });
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("flooring-vapor-barrier")).toBe(true);
+    expect(ids.has("flooring-self-leveler")).toBe(true);
+    expect(ids.has("flooring-stair-nosings")).toBe(true);
+    expect(res.materials.find((m) => m.id === "flooring-stair-nosings")?.purchaseCount).toBe(5);
+  });
 });

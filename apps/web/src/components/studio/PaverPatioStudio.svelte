@@ -24,6 +24,7 @@
     PAVER_PRESETS,
     SCENARIO_LIST,
     type MarketStandard,
+    type PaverLoadClass,
     type PaverPatioInput,
     type PaverPattern,
     type ScenarioId,
@@ -35,10 +36,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import PaverPatioCutaway3D from "./PaverPatioCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<PaverPatioInput>(createDefaultPaverPatioInput("us"));
+  let diagramTab = $state<"2d-section" | "3d-cutaway">("2d-section");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -152,8 +155,99 @@
   });
 </script>
 
-<div class="studio-workbench">
-  <StudioLinks />
+<div class="studio-workbench has-plan">
+  <StudioLinks plan />
+  <!-- Top Stage: 2D Sub-Base Cross-Section or 3D Paver Cutaway -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          {diagramTab === "3d-cutaway" ? "3D Patio Base & Pattern Cutaway" : "Patio Layer Cross-Section & Bond"}
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Base {formatMm(input.baseDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} + Sand {formatMm(input.sandDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · 2% Slope Fall: {formatMm(result.drainageDropMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+        </p>
+      </div>
+
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-section")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-section'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Cross-Section
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-cutaway")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Cutaway
+        </button>
+      </div>
+    </div>
+
+    {#if diagramTab === "3d-cutaway"}
+      <PaverPatioCutaway3D
+        patioLengthMm={result.input.patioLengthMm}
+        patioWidthMm={result.input.patioWidthMm}
+        paverLengthMm={result.input.paverLengthMm}
+        paverWidthMm={result.input.paverWidthMm}
+        paverThicknessMm={result.paverPreset.thicknessMm}
+        jointGapMm={result.input.jointGapMm}
+        pattern={result.input.pattern}
+        baseDepthMm={result.input.baseDepthMm}
+        sandDepthMm={result.input.sandDepthMm}
+        adjacentToHouse={result.input.adjacentToHouse}
+        includeGeotextile={result.input.includeGeotextile}
+        includeSupplies={result.input.includeSupplies}
+        includeBorderCourse={result.input.includeBorderCourse ?? true}
+      />
+    {:else}
+      <div class="blueprint-grid rounded-xl border border-[var(--border-structural)] p-3 sm:p-4">
+        <svg viewBox="0 0 640 140" class="w-full" role="img" aria-label="Patio base, bedding sand, and paver cross-section">
+          {#each [0, 1, 2, 3, 4, 5, 6] as idx (idx)}
+            <rect
+              x={36 + idx * 80}
+              y="18"
+              width="76"
+              height="24"
+              rx="2"
+              fill={idx % 2 === 0 ? "#CBD5E1" : "#E2E8F0"}
+              stroke="var(--accent-blueprint)"
+              stroke-width="1.2"
+            />
+          {/each}
+          <text x="320" y="34" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700" class="font-mono-num">
+            {result.paverPreset.label.slice(0, 32)} ({input.pattern.replace("_", " ")})
+          </text>
+          <rect x="36" y="44" width="556" height="20" fill="#FDE68A" stroke="#B8730B" stroke-width="1" />
+          <text x="320" y="58" text-anchor="middle" fill="#78350F" font-size="10" font-weight="600" class="font-mono-num">
+            Bedding Sand: {formatMm(input.sandDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} ({formatVolume(result.beddingSandVolumeM3, unitSystem)})
+          </text>
+          <rect x="36" y="66" width="556" height="36" fill="#94A3B8" stroke="#475569" stroke-width="1" />
+          <text x="320" y="88" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700" class="font-mono-num">
+            Compacted Gravel Base: {formatMm(input.baseDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} ({formatVolume(result.gravelBaseVolumeM3, unitSystem)})
+          </text>
+          {#if input.includeGeotextile}
+            <line x1="36" y1="105" x2="592" y2="105" stroke="var(--accent-blueprint)" stroke-width="3" stroke-dasharray="8 4" />
+            <text x="320" y="124" text-anchor="middle" fill="var(--accent-blueprint)" font-size="10" font-weight="600" class="font-mono-num">
+              Geotextile Separation Fabric · Edge Restraints: {result.edgeRestraintPieces} strips + {result.edgeSpikesCount} spikes
+            </text>
+          {:else}
+            <text x="320" y="124" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
+              Subgrade Soil · Edge Restraints: {result.edgeRestraintPieces} strips + {result.edgeSpikesCount} spikes
+            </text>
+          {/if}
+        </svg>
+      </div>
+    {/if}
+  </div>
+
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Paver patio inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Patio Footprint &amp; Base Layers</h2>
@@ -263,9 +357,25 @@
         minMm={15}
         maxMm={60}
       />
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)] col-span-2">
+        Load Application
+        <select
+          value={input.loadClass ?? "pedestrian"}
+          onchange={(e) => {
+            const lc = (e.currentTarget as HTMLSelectElement).value as PaverLoadClass;
+            input.loadClass = lc;
+            if (lc === "driveway" && input.baseDepthMm < 150) input.baseDepthMm = 150;
+          }}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value="pedestrian">Pedestrian Patio / Walkway (≥ 4" / 100 mm base)</option>
+          <option value="driveway">Driveway Vehicle Load (≥ 6" / 150 mm base)</option>
+        </select>
+      </label>
     </div>
 
-    <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.adjacentToHouse} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
         1 Side Against House Wall
@@ -277,6 +387,14 @@
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.includeSupplies} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
         Edging &amp; Spikes
+      </label>
+      <label class="inline-flex items-center gap-2">
+        <input type="checkbox" bind:checked={input.includeBorderCourse} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+        Soldier Border Course
+      </label>
+      <label class="inline-flex items-center gap-2 sm:col-span-2">
+        <input type="checkbox" bind:checked={input.includeSealer} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+        Penetrating Paver Sealer (2 coats)
       </label>
     </div>
   </section>
@@ -346,59 +464,6 @@
             </button>
           {/if}
         </div>
-      </div>
-
-      <!-- 2D Sub-Base Cross-Section & Pattern Blueprint -->
-      <div class="blueprint-grid rounded-xl border border-[var(--border-structural)] p-3 sm:p-4">
-        <div class="mb-2 flex items-center justify-between text-xs">
-          <span class="font-semibold text-[var(--text-primary)]">Patio Layer Cross-Section &amp; Bond</span>
-          <span class="font-mono-num text-[var(--text-secondary)]">
-            Base {formatMm(input.baseDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} + Sand {formatMm(input.sandDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-          </span>
-        </div>
-
-        <svg viewBox="0 0 640 140" class="w-full" role="img" aria-label="Patio base, bedding sand, and paver cross-section">
-          <!-- Paver course row -->
-          {#each [0, 1, 2, 3, 4, 5, 6] as idx (idx)}
-            <rect
-              x={36 + idx * 80}
-              y="18"
-              width="76"
-              height="24"
-              rx="2"
-              fill={idx % 2 === 0 ? "#CBD5E1" : "#E2E8F0"}
-              stroke="var(--accent-blueprint)"
-              stroke-width="1.2"
-            />
-          {/each}
-          <text x="320" y="34" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700" class="font-mono-num">
-            {result.paverPreset.label.slice(0, 32)} ({input.pattern.replace("_", " ")})
-          </text>
-
-          <!-- Bedding Sand Layer -->
-          <rect x="36" y="44" width="556" height="20" fill="#FDE68A" stroke="#B8730B" stroke-width="1" />
-          <text x="320" y="58" text-anchor="middle" fill="#78350F" font-size="10" font-weight="600" class="font-mono-num">
-            Bedding Sand: {formatMm(input.sandDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} ({formatVolume(result.beddingSandVolumeM3, unitSystem)})
-          </text>
-
-          <!-- Compacted Crushed Stone Layer -->
-          <rect x="36" y="66" width="556" height="36" fill="#94A3B8" stroke="#475569" stroke-width="1" />
-          <text x="320" y="88" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700" class="font-mono-num">
-            Compacted Gravel Base: {formatMm(input.baseDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} ({formatVolume(result.gravelBaseVolumeM3, unitSystem)})
-          </text>
-
-          <!-- Geotextile Line -->
-          {#if input.includeGeotextile}
-            <line x1="36" y1="105" x2="592" y2="105" stroke="var(--accent-blueprint)" stroke-width="3" stroke-dasharray="8 4" />
-            <text x="320" y="124" text-anchor="middle" fill="var(--accent-blueprint)" font-size="10" font-weight="600" class="font-mono-num">
-              Geotextile Separation Fabric · Edge Restraints: {result.edgeRestraintPieces} strips + {result.edgeSpikesCount} spikes
-            </text>
-          {:else}
-            <text x="320" y="124" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
-              Subgrade Soil · Edge Restraints: {result.edgeRestraintPieces} strips + {result.edgeSpikesCount} spikes
-            </text>
-          {/if}
-        </svg>
       </div>
 
       {#if result.warnings.length > 0}

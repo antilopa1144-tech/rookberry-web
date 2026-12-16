@@ -235,6 +235,10 @@ export interface TileCalculatorInput {
   boxCoverageM2: number;
   scenario: ScenarioId;
   includeSupplies: boolean;
+  includeWaterproofing?: boolean;
+  includeLevelingClips?: boolean;
+  edgeTrimLengthMm?: number;
+  includeSiliconeCaulk?: boolean;
 }
 
 export interface TilePreviewCell {
@@ -375,6 +379,10 @@ export function createDefaultTileInput(
     boxCoverageM2: tile.boxCoverageM2,
     scenario: "recommended",
     includeSupplies: true,
+    includeWaterproofing: false,
+    includeLevelingClips: Math.max(tile.tileLengthMm, tile.tileWidthMm) >= 380,
+    edgeTrimLengthMm: 0,
+    includeSiliconeCaulk: true,
   };
 }
 
@@ -389,6 +397,11 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
   const tileThicknessMm = clamp(raw.tileThicknessMm, 3, 30);
   const groutWidthMm = clamp(raw.groutWidthMm, 0, 20);
   const boxCoverageM2 = clamp(raw.boxCoverageM2, 0.1, 20);
+  const includeWaterproofing = raw.includeWaterproofing ?? false;
+  const includeLevelingClips =
+    raw.includeLevelingClips ?? (Math.max(tileLengthMm, tileWidthMm) >= 380);
+  const edgeTrimLengthMm = clamp(raw.edgeTrimLengthMm ?? 0, 0, 50_000);
+  const includeSiliconeCaulk = raw.includeSiliconeCaulk ?? true;
 
   const roomAreaM2 = (roomLengthMm * roomWidthMm) / 1_000_000;
   const singleTileAreaM2 = (tileLengthMm * tileWidthMm) / 1_000_000;
@@ -602,6 +615,76 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         affiliateQuery: "tile spacers leveling clips",
       },
     );
+
+    if (includeLevelingClips) {
+      const clipPlan = Math.max(1, Math.ceil(spacersNeeded / 100));
+      const wedgeCount = Math.max(100, Math.min(250, Math.ceil(spacersNeeded * 0.35)));
+      materials.push({
+        id: "tile-leveling-clips",
+        category: "fasteners",
+        name: "Tile Lippage Leveling Clips (100-ct) + Wedges",
+        subtitle: `Anti-lippage flat clips (~${spacersNeeded.toLocaleString("en-US")} clips + ${wedgeCount} reusable wedges)`,
+        exactQtyLabel: `${spacersNeeded.toLocaleString("en-US")} clips`,
+        purchaseCount: clipPlan,
+        purchaseUnitLabel: clipPlan === 1 ? "bag" : "bags",
+        packSizeLabel: "100 clips/bag",
+        defaultUnitPrice: 14,
+        affiliateQuery: "tile leveling system clips wedges",
+      });
+    }
+
+    if (includeSiliconeCaulk) {
+      const perimeterM = (2 * (roomLengthMm + roomWidthMm)) / 1000;
+      const caulkTubes = Math.max(1, Math.ceil(perimeterM / 9));
+      materials.push({
+        id: "tile-silicone",
+        category: "finishing",
+        name: "100% Silicone Perimeter Movement Sealant (Match Grout)",
+        subtitle: `Flexible expansion joint caulk around ${perimeterM.toFixed(1)} m wall/tub perimeter`,
+        exactQtyLabel: `${perimeterM.toFixed(1)} m`,
+        purchaseCount: caulkTubes,
+        purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
+        packSizeLabel: "10.1 oz / 300 ml",
+        defaultUnitPrice: 14,
+        affiliateQuery: "100 silicone sanded tile caulk",
+      });
+    }
+  }
+
+  if (includeWaterproofing) {
+    const rollM2 = raw.marketStandard === "us" ? 5.0 : 5.0; // 54 sq ft / 5 m2 Ditra or RedGard gallon
+    const membraneUnits = Math.max(1, Math.ceil((roomAreaM2 * 1.1) / rollM2));
+    materials.push({
+      id: "tile-waterproofing",
+      category: "finishing",
+      name: raw.marketStandard === "us"
+        ? "Uncoupling & Waterproofing Membrane (54 sq ft / 5 m² Roll)"
+        : "Tank / Uncoupling Waterproofing Membrane (5 m² Roll)",
+      subtitle: `Crack-isolation & wet-area barrier (+10% seams)`,
+      exactQtyLabel: formatArea(roomAreaM2 * 1.1, raw.unitSystem),
+      purchaseCount: membraneUnits,
+      purchaseUnitLabel: membraneUnits === 1 ? "roll" : "rolls",
+      packSizeLabel: raw.marketStandard === "us" ? "54 sq ft roll" : "5.0 m² roll",
+      defaultUnitPrice: raw.marketStandard === "us" ? 96 : 68,
+      affiliateQuery: "tile uncoupling waterproofing membrane roll",
+    });
+  }
+
+  if (edgeTrimLengthMm > 0) {
+    const stickMm = raw.marketStandard === "us" ? 2438 : 2500; // 8 ft Schluter profile or 2.5 m EU trim
+    const trimPieces = Math.max(1, Math.ceil((edgeTrimLengthMm * 1.08) / stickMm));
+    materials.push({
+      id: "tile-edge-trim",
+      category: "finishing",
+      name: `Brushed Aluminum Tile Edge Trim Profile (${tileThicknessMm >= 10 ? "12 mm" : "10 mm"})`,
+      subtitle: `Exposed edges + miter cuts (${(edgeTrimLengthMm / 1000).toFixed(1)} m +8%)`,
+      exactQtyLabel: formatMm(edgeTrimLengthMm, raw.unitSystem, { metricUnit: "m" }),
+      purchaseCount: trimPieces,
+      purchaseUnitLabel: trimPieces === 1 ? "profile" : "profiles",
+      packSizeLabel: raw.marketStandard === "us" ? "8 ft strip" : "2.5 m strip",
+      defaultUnitPrice: 24,
+      affiliateQuery: "brushed aluminum tile edge trim profile",
+    });
   }
 
   const mathProof: MathProofStep[] = [
@@ -646,6 +729,10 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       tileThicknessMm,
       groutWidthMm,
       boxCoverageM2,
+      includeWaterproofing,
+      includeLevelingClips,
+      edgeTrimLengthMm,
+      includeSiliconeCaulk,
     },
     tilePreset,
     roomAreaM2: round(roomAreaM2, 2),
