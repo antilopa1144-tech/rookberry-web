@@ -312,7 +312,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Berechne exakte Mengen, optimiere Verschnitt mit Sägeblattbreite (mm) und erstelle komplette Einkaufslisten für OBI, Hornbach oder Bauhaus — ohne Anmeldung, inkl. A4-PDF-Export. Hinweis: Die Rechner-Oberfläche startet auf Englisch mit voreingestellten EU-Metrik-Standards (mm / EUR / A4).",
     metricBadge: "EU-Metrik Standard · DIN & mm · A4 PDF",
     openToolCta: "Studio öffnen",
-    toolsHeading: "Alle 26 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
+    toolsHeading: "Alle 30 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
     toolSummaries: {
       "ai-takeoff": { title: "KI-Projektkalkulator (AI Takeoff)", desc: "Projektbeschreibung eingeben und sofort komplette Stücklisten über mehrere Gewerke erhalten." },
       "room-takeoff": { title: "Komplett-Raumkalkulator (4 Gewerke → 1 Angebot)", desc: "Ein Raum-Aufmaß für Trockenbau, Wandfarbe, Fliesen und Sockelleisten in einer gemeinsamen Stückliste." },
@@ -365,7 +365,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Calcula materiales exactos con margen de desperdicio, optimiza cortes en milímetros y exporta tu lista de compra para Leroy Merlin, Bricomart u Obramat en PDF A4. Nota: la interfaz de los estudios se abre en inglés con medidas métricas europeas (mm / EUR / A4).",
     metricBadge: "Estándar Métrico EU · mm / m² / m³ · PDF A4",
     openToolCta: "Abrir estudio",
-    toolsHeading: "Los 26 estudios interactivos (preconfigurados en métrico)",
+    toolsHeading: "Los 30 estudios interactivos (preconfigurados en métrico)",
     toolSummaries: {
       "ai-takeoff": { title: "Presupuesto IA por Descripción", desc: "Describe tu reforma y obtén al instante mediciones combinadas y enlaces preconfigurados." },
       "room-takeoff": { title: "Estudio Integral de Estancia (4 Partidas → 1 Presupuesto)", desc: "Mide la estancia una sola vez para calcular pladur, pintura, suelo y rodapié en una sola lista." },
@@ -414,7 +414,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Policz dokładne ilości materiałów z zapasem, zoptymalizuj cięcie w milimetrach i wygeneruj listę zakupów do Castorama, Leroy Merlin lub Obi w PDF A4. Uwaga: interfejs kalkulatorów otwiera się po angielsku z europejskimi ustawieniami metrycznymi (mm / EUR / A4).",
     metricBadge: "Standard Metryczny EU · mm / m² / m³ · PDF A4",
     openToolCta: "Otwórz narzędzie",
-    toolsHeading: "Wszystkie 26 interaktywne kalkulatory (tryb metryczny)",
+    toolsHeading: "Wszystkie 30 interaktywne kalkulatory (tryb metryczny)",
     toolSummaries: {
       "ai-takeoff": { title: "Asystent Kosztorysu AI", desc: "Opisz remont własnymi słowami i wygeneruj zbiorczą listę materiałów jednym kliknięciem." },
       "room-takeoff": { title: "Kompleksowy Kosztorys Pokoju (4 Branże → 1 Wycena)", desc: "Jeden pomiar pokoju zasila jednocześnie płyty G-K, farbę, płytki i listwy przypodłogowe." },
