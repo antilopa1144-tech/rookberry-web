@@ -17,6 +17,8 @@
     computeDrywall,
     createDefaultDrywallInput,
     decodeShareState,
+    DRYWALL_BOARD_TYPES,
+    DRYWALL_FINISH_LEVELS,
     DRYWALL_ROOM_PRESETS,
     DRYWALL_STANDARDS,
     encodeShareState,
@@ -24,7 +26,9 @@
     formatMm,
     getTerminology,
     SCENARIO_LIST,
+    type DrywallBoardType,
     type DrywallCalculatorInput,
+    type DrywallFinishLevel,
     type DrywallOpeningInput,
     type DrywallScope,
     type MarketStandard,
@@ -38,12 +42,13 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import DrywallCutaway3D from "./DrywallCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<DrywallCalculatorInput>(createDefaultDrywallInput("us"));
   let customPrices = $state<Record<string, number>>({});
-  let diagramTab = $state<"elevation" | "cut-plan">("elevation");
+  let diagramTab = $state<"elevation" | "3d-cutaway" | "cut-plan">("elevation");
   let showMathProof = $state(false);
   let showAdvancedSpecs = $state(false);
   let hoveredPiece = $state<{ label: string; dims: string } | null>(null);
@@ -215,11 +220,15 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          2D Sheet Elevation &amp; Cut Map
+          {diagramTab === "3d-cutaway"
+            ? "3D Drywall Wall Assembly & Finish Cutaway"
+            : diagramTab === "cut-plan"
+              ? "1D Sheet Cut Optimization"
+              : "2D Sheet Elevation & Cut Map"}
         </h3>
         <p class="text-xs text-[var(--text-secondary)]">
           Primary wall ({formatMm(wallW, unitSystem)} × {formatMm(wallH, unitSystem)}) ·
-          Orientation: <strong class="capitalize">{result.primarySheetLayout.orientation}</strong>
+          {DRYWALL_BOARD_TYPES[result.boardType].shortLabel} · {result.finishLevel}
         </p>
       </div>
 
@@ -228,7 +237,7 @@
           <button
             type="button"
             onclick={() => (diagramTab = "elevation")}
-            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'elevation'
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === 'elevation'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
@@ -236,8 +245,17 @@
           </button>
           <button
             type="button"
+            onclick={() => (diagramTab = "3d-cutaway")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Cutaway
+          </button>
+          <button
+            type="button"
             onclick={() => (diagramTab = "cut-plan")}
-            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
@@ -258,7 +276,21 @@
       </div>
     </div>
 
-    {#if diagramTab === "elevation"}
+    {#if diagramTab === "3d-cutaway"}
+      <DrywallCutaway3D
+        wallLengthMm={wallW}
+        wallHeightMm={wallH}
+        studSpacingMm={result.input.studSpacingMm}
+        layers={result.input.layers}
+        boardType={result.boardType}
+        finishLevel={result.finishLevel}
+        includeFraming={result.input.includeFraming}
+        includeFinishing={result.input.includeFinishing}
+        includeInsulation={result.input.includeInsulation ?? false}
+        marketStandard={market}
+        placements={primaryPlacements}
+      />
+    {:else if diagramTab === "elevation"}
       {@const dimTick = Math.max(40, wallW * 0.015)}
       {@const topDimY = -120}
       {@const leftDimX = -150}
@@ -562,6 +594,58 @@
           {/each}
         </div>
       {/if}
+    </div>
+
+    <!-- Board Core & Finish Grade Specs (Q2 / Q3 / Q4) -->
+    <div class="space-y-3 border-t border-[var(--border-structural)] pt-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Board Core Type
+          <select
+            value={input.boardType ?? "standard"}
+            onchange={(e) => (input.boardType = (e.currentTarget as HTMLSelectElement).value as DrywallBoardType)}
+            class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+          >
+            {#each Object.values(DRYWALL_BOARD_TYPES) as bt (bt.id)}
+              <option value={bt.id}>{bt.label}</option>
+            {/each}
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Finish Level (Mud &amp; Skim)
+          <select
+            value={input.finishLevel ?? "Q3"}
+            onchange={(e) => (input.finishLevel = (e.currentTarget as HTMLSelectElement).value as DrywallFinishLevel)}
+            class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+          >
+            {#each Object.values(DRYWALL_FINISH_LEVELS) as fl (fl.id)}
+              <option value={fl.id}>{fl.label}</option>
+            {/each}
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Outside Corners (Bead Sticks)
+          <input
+            type="number"
+            min={0}
+            max={20}
+            value={input.outsideCornersCount ?? 2}
+            oninput={(e) => {
+              if (e.currentTarget.value !== "") {
+                input.outsideCornersCount = Math.max(0, Math.min(20, Math.round(e.currentTarget.valueAsNumber || 0)));
+              }
+            }}
+            class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+          />
+        </label>
+
+        <label class="flex items-center gap-2 self-end pb-2 text-xs font-medium text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includeInsulation} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Acoustic Cavity Mineral Wool
+        </label>
+      </div>
     </div>
 
     <!-- Collapsible Advanced Sheet & Framing Specs -->

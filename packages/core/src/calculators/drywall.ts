@@ -15,6 +15,59 @@ import {
 import { formatArea, formatLiquid, formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export type DrywallScope = "single-wall" | "room-walls" | "room-and-ceiling" | "partition";
+export type DrywallBoardType = "standard" | "moisture" | "fire_x";
+export type DrywallFinishLevel = "Q2" | "Q3" | "Q4";
+
+export const DRYWALL_BOARD_TYPES: Record<
+  DrywallBoardType,
+  { id: DrywallBoardType; label: string; shortLabel: string; badge: string; priceMultiplier: number }
+> = {
+  standard: {
+    id: "standard",
+    label: "Standard Gypsum Core",
+    shortLabel: "Standard",
+    badge: "",
+    priceMultiplier: 1.0,
+  },
+  moisture: {
+    id: "moisture",
+    label: "Moisture & Mold Resistant (Green Board)",
+    shortLabel: "Moisture Green",
+    badge: "Moisture-Resistant",
+    priceMultiplier: 1.28,
+  },
+  fire_x: {
+    id: "fire_x",
+    label: 'Fire-Rated Type X (5/8" / 15 mm)',
+    shortLabel: "Fire Type X",
+    badge: "Fire-Rated Type X",
+    priceMultiplier: 1.32,
+  },
+};
+
+export const DRYWALL_FINISH_LEVELS: Record<
+  DrywallFinishLevel,
+  { id: DrywallFinishLevel; label: string; mudMultiplier: number; subtitle: string }
+> = {
+  Q2: {
+    id: "Q2",
+    label: "Q2 / Level 3 (Tape & Bed)",
+    mudMultiplier: 1.0,
+    subtitle: "Q2 / Level 3 utility & textured coat",
+  },
+  Q3: {
+    id: "Q3",
+    label: "Q3 / Level 4 (Paint-Ready)",
+    mudMultiplier: 1.3,
+    subtitle: "Q3 / Level 4 feathered 3-coat paint finish",
+  },
+  Q4: {
+    id: "Q4",
+    label: "Q4 / Level 5 (Full Skim Coat)",
+    mudMultiplier: 1.85,
+    subtitle: "Q4 / Level 5 full-surface architectural skim coat",
+  },
+};
 
 export interface DrywallOpeningInput {
   id: string;
@@ -40,6 +93,10 @@ export interface DrywallCalculatorInput {
   scenario: ScenarioId;
   includeFraming: boolean;
   includeFinishing: boolean;
+  boardType?: DrywallBoardType;
+  finishLevel?: DrywallFinishLevel;
+  outsideCornersCount?: number;
+  includeInsulation?: boolean;
 }
 
 export interface DrywallScenarioSummary {
@@ -86,6 +143,10 @@ export interface DrywallCalculatorResult {
   primarySheetLayout: SheetLayoutResult;
   scenarios: Record<ScenarioId, DrywallScenarioSummary>;
   activeScenario: DrywallScenarioSummary;
+  boardType: DrywallBoardType;
+  finishLevel: DrywallFinishLevel;
+  outsideCornersCount: number;
+  cornerBeadSticks: number;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
   warnings: string[];
@@ -230,6 +291,10 @@ export function createDefaultDrywallInput(
     scenario: "recommended",
     includeFraming: true,
     includeFinishing: true,
+    boardType: "standard",
+    finishLevel: "Q3",
+    outsideCornersCount: 2,
+    includeInsulation: false,
   };
 }
 
@@ -245,6 +310,12 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   const layers: 1 | 2 = raw.layers === 2 ? 2 : 1;
   const studSpacingMm = clamp(raw.studSpacingMm || std.defaultStudSpacingMm, 250, 1000);
   const studLengthMm = clamp(raw.studLengthMm || std.defaultStudLengthMm, 1800, 5000);
+  const boardType: DrywallBoardType = raw.boardType ?? "standard";
+  const finishLevel: DrywallFinishLevel = raw.finishLevel ?? "Q3";
+  const outsideCornersCount = Math.max(0, Math.min(20, Math.round(raw.outsideCornersCount ?? 2)));
+  const includeInsulation = raw.includeInsulation ?? false;
+  const boardMeta = DRYWALL_BOARD_TYPES[boardType];
+  const finishMeta = DRYWALL_FINISH_LEVELS[finishLevel];
 
   const wallSegmentsMm =
     raw.scope === "room-walls" || raw.scope === "room-and-ceiling"
@@ -333,15 +404,15 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   materials.push({
     id: "drywall-sheets",
     category: "sheets",
-    name: `${terms.drywall} ${sheetPreset.label}`,
-    subtitle: `${layers} ${layers === 1 ? "layer" : "layers"}, ${activeScenario.label} waste allowance`,
+    name: `${terms.drywall}${boardMeta.badge ? ` (${boardMeta.badge})` : ""} ${sheetPreset.label}`,
+    subtitle: `${layers} ${layers === 1 ? "layer" : "layers"}, ${boardMeta.shortLabel} · ${activeScenario.label} waste`,
     exactQtyLabel: `${activeScenario.exactSheets.toFixed(1)} ${terms.sheetUnitPlural}`,
     purchaseCount: activeScenario.purchaseSheets,
     purchaseUnitLabel:
       activeScenario.purchaseSheets === 1 ? terms.sheetUnit : terms.sheetUnitPlural,
     packSizeLabel: sheetPreset.shortLabel,
-    defaultUnitPrice: std.defaultPrices.sheet,
-    affiliateQuery: `${terms.drywall} ${sheetPreset.shortLabel}`,
+    defaultUnitPrice: round(std.defaultPrices.sheet * boardMeta.priceMultiplier, 2),
+    affiliateQuery: `${terms.drywall} ${boardMeta.shortLabel} ${sheetPreset.shortLabel}`,
   });
 
   // 2. Framing (Studs + Tracks/Plates)
@@ -430,8 +501,9 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       affiliateQuery: `${terms.tape} ${std.tapeRollLabel}`,
     });
 
+    const compoundDemandM2 = totalCoverageAreaM2 * 1.1 * finishMeta.mudMultiplier;
     const compoundPlan = pickOptimalSinglePack(
-      totalCoverageAreaM2 * 1.1,
+      compoundDemandM2,
       std.compoundPacks.map((p) => ({
         size: p.coverageM2,
         label: p.sizeLabel,
@@ -442,8 +514,8 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       id: "joint-compound",
       category: "finishing",
       name: terms.jointCompound,
-      subtitle: "3-coat taping, fill & skim coverage (+10%)",
-      exactQtyLabel: formatArea(totalCoverageAreaM2, raw.unitSystem),
+      subtitle: `${finishMeta.subtitle} (${finishMeta.mudMultiplier.toFixed(1)}× skim factor)`,
+      exactQtyLabel: formatArea(compoundDemandM2, raw.unitSystem),
       purchaseCount: compoundPlan.count,
       purchaseUnitLabel:
         std.compoundType === "liquid_bucket"
@@ -458,6 +530,26 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       affiliateQuery: `${terms.jointCompound} ${compoundPlan.option.label}`,
     });
 
+    if (outsideCornersCount > 0) {
+      const beadLenMm = raw.marketStandard === "us" ? 8 * MM_PER_FOOT : 2500;
+      const beadSticks = Math.max(1, Math.ceil((outsideCornersCount * wallHeightMm) / beadLenMm));
+      materials.push({
+        id: "corner-beads",
+        category: "finishing",
+        name:
+          raw.marketStandard === "us"
+            ? 'Paper-Faced / Metal Corner Bead (8\' Stick)'
+            : "Galvanized / Paper Angle Bead (2.5 m)",
+        subtitle: `${outsideCornersCount} outside corner${outsideCornersCount === 1 ? "" : "s"} @ ${formatMm(wallHeightMm, raw.unitSystem)} height`,
+        exactQtyLabel: formatLinear((outsideCornersCount * wallHeightMm) / 1000, raw.unitSystem),
+        purchaseCount: beadSticks,
+        purchaseUnitLabel: beadSticks === 1 ? "stick" : "sticks",
+        packSizeLabel: raw.marketStandard === "us" ? "8 ft" : "2.5 m",
+        defaultUnitPrice: raw.marketStandard === "us" ? 6.5 : 5.5,
+        affiliateQuery: "drywall corner bead",
+      });
+    }
+
     const primerLiters = (totalCoverageAreaM2 / std.primerCoverageM2PerL) * 1.1;
     const primerPlan = pickOptimalContainers(primerLiters, std.primerContainers);
     materials.push({
@@ -471,6 +563,29 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       packSizeLabel: primerPlan.displayName,
       defaultUnitPrice: std.defaultPrices.primerContainer,
       affiliateQuery: `${terms.primer} ${primerPlan.displayName}`,
+    });
+  }
+
+  const cornerBeadSticks =
+    raw.includeFinishing && outsideCornersCount > 0
+      ? Math.max(1, Math.ceil((outsideCornersCount * wallHeightMm) / (raw.marketStandard === "us" ? 8 * MM_PER_FOOT : 2500)))
+      : 0;
+
+  if (includeInsulation) {
+    const wallOnlyNetAreaM2 = Math.max(0.5, grossWallAreaM2 - openingsAreaM2);
+    const packAreaM2 = raw.marketStandard === "us" ? 4.46 : 4.5; // 48 sq ft vs 4.5 m2 acoustic pack
+    const insulPacks = Math.max(1, Math.ceil((wallOnlyNetAreaM2 * 1.05) / packAreaM2));
+    materials.push({
+      id: "acoustic-insulation",
+      category: "finishing",
+      name: raw.marketStandard === "us" ? "Mineral Wool Acoustic Sound Batts" : "Acoustic Cavity Mineral Wool Slabs",
+      subtitle: `Sound attenuation inside stud bays (${formatArea(wallOnlyNetAreaM2, raw.unitSystem)})`,
+      exactQtyLabel: formatArea(wallOnlyNetAreaM2, raw.unitSystem),
+      purchaseCount: insulPacks,
+      purchaseUnitLabel: insulPacks === 1 ? "pack" : "packs",
+      packSizeLabel: raw.marketStandard === "us" ? "48 sq ft/bag" : "4.5 m²/pack",
+      defaultUnitPrice: 64,
+      affiliateQuery: "mineral wool acoustic insulation batts",
     });
   }
 
@@ -493,6 +608,11 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       formula: `${exactSheets.toFixed(2)} exact ${terms.sheetUnitPlural} × ${(1 + activeScenario.wastePercent / 100).toFixed(2)} (${activeScenario.label})`,
       result: `${activeScenario.purchaseSheets} ${activeScenario.purchaseSheets === 1 ? terms.sheetUnit : terms.sheetUnitPlural}`,
     },
+    {
+      step: "4. Finishing grade & board spec",
+      formula: `${boardMeta.shortLabel} · ${finishMeta.label} (${finishMeta.mudMultiplier.toFixed(1)}× compound)`,
+      result: raw.includeFinishing ? `${cornerBeadSticks} corner bead${cornerBeadSticks === 1 ? "" : "s"}` : "Unfinished (board only)",
+    },
   ];
 
   const warnings: string[] = [...primarySheetLayout.warnings];
@@ -511,6 +631,10 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       layers,
       studSpacingMm,
       studLengthMm,
+      boardType,
+      finishLevel,
+      outsideCornersCount,
+      includeInsulation,
     },
     sheetPreset,
     geometry: {
@@ -525,6 +649,10 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     primarySheetLayout,
     scenarios,
     activeScenario,
+    boardType,
+    finishLevel,
+    outsideCornersCount,
+    cornerBeadSticks,
     materials,
     mathProof,
     warnings,

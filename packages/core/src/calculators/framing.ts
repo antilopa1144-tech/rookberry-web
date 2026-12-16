@@ -4,6 +4,7 @@ import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatArea, formatLinear, formatMm, LINEAR_FT_PER_M, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export type StudSize = "2x4" | "2x6";
+export type WallType = "exterior" | "interior";
 
 export interface FramingOpeningInput {
   id: string;
@@ -25,6 +26,12 @@ export interface FramingCalculatorInput {
   openings: FramingOpeningInput[];
   includeSheathing: boolean;
   scenario: ScenarioId;
+  wallType?: WallType;
+  cornerCount?: 0 | 1 | 2;
+  includeBlocking?: boolean;
+  includeSillGasket?: boolean;
+  includeHousewrap?: boolean;
+  includeInsulation?: boolean;
 }
 
 export interface FramingOpeningFrame {
@@ -37,6 +44,7 @@ export interface FramingOpeningFrame {
   kingStudsX: [number, number];
   jackStudsX: [number, number];
   headerHeightMm: number;
+  headerSizeLabel: string;
   cripplesAboveX: number[];
   cripplesBelowX: number[];
 }
@@ -51,6 +59,10 @@ export interface FramingCalculatorResult {
   kingStudCount: number;
   jackStudCount: number;
   crippleStudCount: number;
+  cornerStudCount: number;
+  blockingPieces: number;
+  headerSummaryLabel: string;
+  netCavityAreaM2: number;
   totalStudSticks: number;
   totalBoardFeet: number;
   sheathingSheets: number;
@@ -174,7 +186,26 @@ export function createDefaultFramingInput(
     openings: preset.openings.map((o) => ({ ...o })),
     includeSheathing: true,
     scenario: "recommended",
+    wallType: "exterior",
+    cornerCount: 2,
+    includeBlocking: false,
+    includeSillGasket: true,
+    includeHousewrap: true,
+    includeInsulation: true,
   };
+}
+
+function sizeHeaderForSpan(widthMm: number, isUs: boolean): { depthMm: number; label: string; unitPriceMultiplier: number } {
+  if (widthMm <= 1220) {
+    return { depthMm: 140, label: isUs ? "2×6" : "47×150 mm", unitPriceMultiplier: 0.72 };
+  }
+  if (widthMm <= 1830) {
+    return { depthMm: 184, label: isUs ? "2×8" : "47×200 mm", unitPriceMultiplier: 0.86 };
+  }
+  if (widthMm <= 2440) {
+    return { depthMm: 235, label: isUs ? "2×10" : "47×225 mm", unitPriceMultiplier: 1.0 };
+  }
+  return { depthMm: 286, label: isUs ? "2×12" : "47×250 mm", unitPriceMultiplier: 1.24 };
 }
 
 export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorResult {
@@ -182,6 +213,12 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   const wallLengthMm = clamp(raw.wallLengthMm, 600, 30_000);
   const wallHeightMm = clamp(raw.wallHeightMm, 1200, 5_000);
   const studSpacingMm = clamp(raw.studSpacingMm, 300, 800);
+  const wallType: WallType = raw.wallType ?? "exterior";
+  const cornerCount = Math.max(0, Math.min(2, Math.round(raw.cornerCount ?? 2))) as 0 | 1 | 2;
+  const includeBlocking = raw.includeBlocking ?? false;
+  const includeSillGasket = raw.includeSillGasket ?? (wallType === "exterior");
+  const includeHousewrap = raw.includeHousewrap ?? (wallType === "exterior" && raw.includeSheathing);
+  const includeInsulation = raw.includeInsulation ?? (wallType === "exterior");
 
   const plateThicknessMm = 38.1; // 1.5"
   const numPlates = raw.doubleTopPlate ? 3 : 2;
@@ -228,11 +265,13 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       }
     }
 
+    const headerSpec = sizeHeaderForSpan(o.widthMm, isUs);
     return {
       ...o,
       kingStudsX: [kingLeft, kingRight],
       jackStudsX: [jackLeft, jackRight],
-      headerHeightMm: 235, // doubled 2x10 visual header depth
+      headerHeightMm: headerSpec.depthMm,
+      headerSizeLabel: headerSpec.label,
       cripplesAboveX,
       cripplesBelowX,
     };
@@ -245,20 +284,28 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     (sum, f) => sum + f.cripplesAboveX.length + f.cripplesBelowX.length,
     0,
   );
+  // 3-stud California corner assemblies add 2 backing studs per corner
+  const cornerStudCount = cornerCount * 2;
+  const openingsWidthMm = openingFrames.reduce((sum, f) => sum + f.widthMm, 0);
+  const blockingLinearMm = includeBlocking ? Math.max(0, wallLengthMm - openingsWidthMm) : 0;
+  const blockingPieces = includeBlocking ? Math.max(1, Math.ceil(blockingLinearMm / stockLenMm)) : 0;
 
   // Cripples pack roughly 2–3 per full stud stock
   const crippleStock = Math.ceil(crippleStudCount * 0.45);
   const wasteFactor = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
-  const baseStudSticks = fullStudCount + kingStudCount + jackStudCount + crippleStock;
+  const baseStudSticks = fullStudCount + kingStudCount + jackStudCount + crippleStock + cornerStudCount + blockingPieces;
   const totalStudSticks = Math.max(2, Math.ceil(baseStudSticks * wasteFactor));
 
   const plateLengthTotalMm = wallLengthMm * numPlates;
   const plateStockLenMm = isUs ? 12 * MM_PER_FOOT : 3000;
   const platePieces = Math.max(2, Math.ceil((plateLengthTotalMm * wasteFactor) / plateStockLenMm));
 
-  // Header lumber (2 plies across opening widths + bearing)
+  // Header lumber (2 plies across opening widths + bearing, span-sized)
   const totalHeaderMm = openingFrames.reduce((sum, f) => sum + (f.widthMm + 150) * 2, 0);
+  const maxOpeningWidthMm = openingFrames.reduce((m, f) => Math.max(m, f.widthMm), 0);
   const maxOpeningSpanMm = openingFrames.reduce((m, f) => Math.max(m, f.widthMm + 150), 0);
+  const maxHeaderSpec = sizeHeaderForSpan(maxOpeningWidthMm, isUs);
+  const headerSummaryLabel = openingFrames.length > 0 ? maxHeaderSpec.label : (isUs ? "2×8" : "47×200 mm");
   const matchedHeaderStockMm =
     maxOpeningSpanMm > 0
       ? (stdStudStocksMm.find((len) => len >= maxOpeningSpanMm) ?? null)
@@ -279,6 +326,11 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   const totalBoardFeet = Math.round(totalLinearFt * bfPerFoot);
 
   const wallAreaM2 = (wallLengthMm * wallHeightMm) / 1_000_000;
+  const openingsAreaM2 = openingFrames.reduce(
+    (sum, f) => sum + (f.widthMm * f.heightMm) / 1_000_000,
+    0,
+  );
+  const netCavityAreaM2 = Math.max(0.2, wallAreaM2 - openingsAreaM2);
   const sheetAreaM2 = isUs ? 2.9729 : raw.marketStandard === "uk" ? 2.9768 : 3.125; // 4x8 ft vs 1220x2440 vs 1250x2500
   const sheathingSheets = raw.includeSheathing ? Math.max(1, Math.ceil((wallAreaM2 * wasteFactor) / sheetAreaM2)) : 0;
 
@@ -305,7 +357,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
           id: "frame-studs",
           category: "framing",
           name: studLabel,
-          subtitle: `${fullStudCount} layout + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples (${SCENARIOS[raw.scenario].label})`,
+          subtitle: `${fullStudCount} on-center + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples${cornerStudCount > 0 ? ` + ${cornerStudCount} corner` : ""}${blockingPieces > 0 ? ` + ${blockingPieces} blocking` : ""} (${SCENARIOS[raw.scenario].label})`,
           exactQtyLabel: `${baseStudSticks} pcs`,
           purchaseCount: totalStudSticks,
           purchaseUnitLabel: totalStudSticks === 1 ? "stud" : "studs",
@@ -332,15 +384,15 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       id: "frame-headers",
       category: "framing",
       name: isUs
-        ? `2×10 Structural Header Lumber (${Math.round(headerStockLenMm / MM_PER_FOOT)}')`
-        : `47×225 mm C24 Lintel Beam (${(headerStockLenMm / 1000).toFixed(1)} m)`,
-      subtitle: `Doubled headers for ${openingFrames.length} opening${openingFrames.length > 1 ? "s" : ""}`,
+        ? `${maxHeaderSpec.label} Structural Header Lumber (${Math.round(headerStockLenMm / MM_PER_FOOT)}')`
+        : `${maxHeaderSpec.label} C24 Lintel Beam (${(headerStockLenMm / 1000).toFixed(1)} m)`,
+      subtitle: `Doubled span-sized headers for ${openingFrames.length} opening${openingFrames.length > 1 ? "s" : ""}`,
       exactQtyLabel: formatLinear(totalHeaderMm / 1000, raw.unitSystem),
       purchaseCount: headerBoards,
       purchaseUnitLabel: headerBoards === 1 ? "board" : "boards",
       packSizeLabel: isUs ? `${Math.round(headerStockLenMm / MM_PER_FOOT)} ft` : `${(headerStockLenMm / 1000).toFixed(1)} m`,
-      defaultUnitPrice: Math.round(22 * (headerStockLenMm / (isUs ? 8 * MM_PER_FOOT : 2400))),
-      affiliateQuery: "2x10 framing lumber",
+      defaultUnitPrice: Math.max(12, Math.round(22 * maxHeaderSpec.unitPriceMultiplier * (headerStockLenMm / (isUs ? 8 * MM_PER_FOOT : 2400)))),
+      affiliateQuery: `${maxHeaderSpec.label} framing lumber`,
     });
   }
 
@@ -357,9 +409,24 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       defaultUnitPrice: 18,
       affiliateQuery: "osb structural sheathing panel",
     });
+
+    const sheathingNailsCount = sheathingSheets * 40;
+    const sheathingNailBoxes = Math.max(1, Math.ceil(sheathingNailsCount / 500));
+    materials.push({
+      id: "frame-sheathing-nails",
+      category: "fasteners",
+      name: isUs ? '2-3/8" (8d) Ring-Shank Sheathing Nails' : "65 mm Galvanized Ring Nails (500-pk)",
+      subtitle: `~40 nails/sheet across perimeter & field studs (~${sheathingNailsCount} nails)`,
+      exactQtyLabel: `${sheathingNailsCount} nails`,
+      purchaseCount: sheathingNailBoxes,
+      purchaseUnitLabel: sheathingNailBoxes === 1 ? "box" : "boxes",
+      packSizeLabel: "500-ct box",
+      defaultUnitPrice: 19,
+      affiliateQuery: "8d ring shank sheathing nails",
+    });
   }
 
-  const nailsBox = Math.max(1, Math.ceil((totalStudSticks * 6 + sheathingSheets * 40) / 500));
+  const nailsBox = Math.max(1, Math.ceil((totalStudSticks * 6) / 500));
   if (!exceedsStockLength) {
     materials.push({
       id: "frame-nails",
@@ -375,10 +442,73 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     });
   }
 
+  if (!exceedsStockLength && includeSillGasket) {
+    const rollMm = isUs ? 50 * MM_PER_FOOT : 15_000;
+    const gasketRolls = Math.max(1, Math.ceil(wallLengthMm / rollMm));
+    const anchorBolts = Math.max(2, Math.ceil(wallLengthMm / 1200) + 1);
+    materials.push({
+      id: "frame-sill-gasket",
+      category: "finishing",
+      name: isUs
+        ? `Foam Sill Sealer (${raw.studSize === "2x6" ? '5-1/2"' : '3-1/2"'} × 50' Roll) + Anchors`
+        : "DPC / Foam Sill Gasket (15 m Roll) + Masonry Anchors",
+      subtitle: `Air/moisture break under bottom plate + ~${anchorBolts} slab anchors`,
+      exactQtyLabel: formatLinear(wallLengthMm / 1000, raw.unitSystem),
+      purchaseCount: gasketRolls,
+      purchaseUnitLabel: gasketRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: isUs ? "50 ft roll" : "15 m roll",
+      defaultUnitPrice: 18,
+      affiliateQuery: "foam sill sealer gasket anchor bolts",
+    });
+  }
+
+  if (!exceedsStockLength && includeHousewrap && raw.includeSheathing) {
+    const wrapAreaM2 = wallAreaM2 * 1.15; // +15% lap seams & window returns
+    const rollAreaM2 = isUs ? 83.6 : 75; // 9x100 ft = 900 sq ft vs 1.5x50 m = 75 m2
+    const wrapRolls = Math.max(1, Math.ceil(wrapAreaM2 / rollAreaM2));
+    materials.push({
+      id: "frame-housewrap",
+      category: "finishing",
+      name: isUs ? "Breathable WRB Housewrap (9×100' Roll)" : "Breathable Wall Breather Membrane (75 m²)",
+      subtitle: "Weather-resistive barrier over OSB (+15% seam lap)",
+      exactQtyLabel: formatArea(wrapAreaM2, raw.unitSystem),
+      purchaseCount: wrapRolls,
+      purchaseUnitLabel: wrapRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: isUs ? "900 sq ft" : "75 m²",
+      defaultUnitPrice: 125,
+      affiliateQuery: "housewrap weather resistive barrier roll",
+    });
+  }
+
+  if (!exceedsStockLength && includeInsulation) {
+    const packAreaM2 = isUs ? 3.716 : 5.0; // 40 sq ft batt bag vs 5.0 m2 EU pack
+    const insulAreaM2 = netCavityAreaM2 * 1.05;
+    const battPacks = Math.max(1, Math.ceil(insulAreaM2 / packAreaM2));
+    const rLabel = isUs
+      ? raw.studSize === "2x6"
+        ? "R-19 / R-21 (2×6)"
+        : "R-13 / R-15 (2×4)"
+      : raw.studSize === "2x6"
+        ? "140 mm Thermal"
+        : "100 mm Thermal";
+    materials.push({
+      id: "frame-insulation",
+      category: "finishing",
+      name: `Cavity Batt Insulation — ${rLabel}`,
+      subtitle: `Fits ${formatArea(netCavityAreaM2, raw.unitSystem)} net stud cavities (openings deducted)`,
+      exactQtyLabel: formatArea(netCavityAreaM2, raw.unitSystem),
+      purchaseCount: battPacks,
+      purchaseUnitLabel: battPacks === 1 ? "pack" : "packs",
+      packSizeLabel: isUs ? "40 sq ft/bag" : "5.0 m²/pack",
+      defaultUnitPrice: raw.studSize === "2x6" ? 54 : 38,
+      affiliateQuery: "fiberglass mineral wool stud wall insulation batts",
+    });
+  }
+
   const mathProof: MathProofStep[] = [
     {
       step: "1. Layout & opening framing studs",
-      formula: `${fullStudCount} on-center + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples`,
+      formula: `${fullStudCount} on-center + ${kingStudCount} king + ${jackStudCount} jack + ${crippleStudCount} cripples${cornerStudCount > 0 ? ` + ${cornerStudCount} corners` : ""}${blockingPieces > 0 ? ` + ${blockingPieces} blocking` : ""}`,
       result: `${totalStudSticks} studs (${SCENARIOS[raw.scenario].label})`,
     },
     {
@@ -396,10 +526,27 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       formula: `${totalLinearFt.toFixed(1)} linear ft (${raw.studSize})`,
       result: `${totalBoardFeet} Board Feet`,
     },
+    {
+      step: "5. Span-sized headers & wall envelope",
+      formula: `Headers ${headerSummaryLabel}; net cavity ${formatArea(netCavityAreaM2, raw.unitSystem)}`,
+      result: `${sheathingSheets} OSB · ${includeInsulation ? "Insulated" : "Uninsulated"}`,
+    },
   ];
 
   return {
-    input: { ...raw, wallLengthMm, wallHeightMm, studSpacingMm, openings },
+    input: {
+      ...raw,
+      wallLengthMm,
+      wallHeightMm,
+      studSpacingMm,
+      openings,
+      wallType,
+      cornerCount,
+      includeBlocking,
+      includeSillGasket,
+      includeHousewrap,
+      includeInsulation,
+    },
     studLengthMm: round(studLengthMm, 1),
     studStockLenMm: matchedStudStockMm,
     exceedsStockLength,
@@ -408,6 +555,10 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     kingStudCount,
     jackStudCount,
     crippleStudCount,
+    cornerStudCount,
+    blockingPieces,
+    headerSummaryLabel,
+    netCavityAreaM2: round(netCavityAreaM2, 2),
     totalStudSticks,
     totalBoardFeet,
     sheathingSheets,

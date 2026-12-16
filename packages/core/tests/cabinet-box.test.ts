@@ -55,5 +55,25 @@ describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
     expect(doors.edgeBanding).toBe("all_four");
     expect(doors.canRotate).toBe(false);
     expect(res.totalEdgeBandingMeters).toBeGreaterThan(5);
+    expect(res.hardware.euroHinges).toBe(4);
+    expect(res.hardware.hingesPerDoor).toBe(2);
+    expect(res.hardware.doorPulls).toBe(2);
+    expect(res.hardware.shelfPins).toBe(4);
+    expect(res.hardware.edgeBandingRolls).toBeGreaterThanOrEqual(1);
+    expect(res.hardwareMaterials.some((m) => m.id === "cab-euro-hinges")).toBe(true);
+  });
+
+  it("scales hinges per door to 3 or 4 for tall pantry/wardrobe doors", () => {
+    const tall = computeCabinetBox({
+      ...createDefaultCabinetBoxInput("eu", "metric"),
+      heightMm: 2100,
+      toeKickHeightMm: 100,
+      includeDoors: true,
+      doorCount: 2,
+      shelfCount: 5,
+    });
+    expect(tall.hardware.hingesPerDoor).toBe(4);
+    expect(tall.hardware.euroHinges).toBe(8);
+    expect(tall.hardware.shelfPins).toBe(20);
   });
 });

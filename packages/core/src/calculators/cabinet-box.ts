@@ -5,6 +5,7 @@ import {
   type PanelCutResult,
 } from "../layouts/panel-cut";
 import type { EdgeBandingPreset } from "../layouts/workshop-quote";
+import type { MaterialLineItem } from "./drywall";
 import { encodeShareState } from "../share/codec";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import { MM_PER_INCH } from "../units/dimension";
@@ -12,6 +13,7 @@ import { MM_PER_INCH } from "../units/dimension";
 export type CabinetStyle = "bookshelf" | "base_cabinet" | "wall_cabinet" | "credenza";
 export type CabinetJoinery = "butt" | "dado" | "top_over";
 export type CabinetBackStyle = "inset_rabbet" | "overlay" | "none";
+export type CabinetHingeStyle = "soft_close" | "standard";
 
 export interface CabinetBoxInput {
   marketStandard: MarketStandard;
@@ -47,6 +49,20 @@ export interface CabinetBoxInput {
   doorRevealMm: number;
   /** Lock grain direction on exterior sides & doors */
   lockGrainOnExterior: boolean;
+  /** European 35 mm cup hinge spec when doors are included */
+  hingeStyle?: CabinetHingeStyle;
+}
+
+export interface CabinetHardwareSummary {
+  euroHinges: number;
+  hingesPerDoor: number;
+  shelfPins: number;
+  assemblyScrews: number;
+  backPanelFasteners: number;
+  doorPulls: number;
+  edgeBandingRolls: number;
+  edgeBandingRollLengthM: number;
+  estimatedHardwareCost: number;
 }
 
 export interface CabinetGeneratedPart extends PanelCutPartInput {
@@ -65,6 +81,8 @@ export interface CabinetBoxResult {
   stockPresetLabel: string;
   carcassNesting: PanelCutResult;
   estimatedCarcassSheetCost: number;
+  hardware: CabinetHardwareSummary;
+  hardwareMaterials: MaterialLineItem[];
   /** Direct URL into /tools/sheet-cut-optimizer with all carcass parts preloaded */
   sheetOptimizerHref: string;
 }
@@ -310,6 +328,7 @@ export function createDefaultCabinetBoxInput(
     doorCount: 2,
     doorRevealMm: market === "us" ? 3.175 : 3,
     lockGrainOnExterior: true,
+    hingeStyle: "soft_close",
   };
   return base;
 }
@@ -555,8 +574,121 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   };
   const sheetOptimizerHref = `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
 
+  const hingeStyle: CabinetHingeStyle = input.hingeStyle ?? "soft_close";
+  const doorsCount = input.includeDoors ? Math.max(1, Math.min(4, Math.round(input.doorCount))) : 0;
+  const doorHeightMm = Math.max(150, H - toeKick - 2 * reveal);
+  const hingesPerDoor =
+    doorsCount === 0 ? 0 : doorHeightMm <= 1000 ? 2 : doorHeightMm <= 1600 ? 3 : 4;
+  const euroHinges = hingesPerDoor * doorsCount;
+  const shelfPins = totalShelves * 4;
+  const assemblyJoints = 4 + dividers * 2 + (toeKick > 0 ? 4 : 0);
+  const assemblyScrews = assemblyJoints * 3;
+  const backPanelFasteners =
+    input.backStyle === "none" ? 0 : Math.max(12, Math.ceil((2 * (W + H)) / 180));
+  const doorPulls = doorsCount;
+  const edgeBandingRollLengthM = input.marketStandard === "us" ? 7.62 : 10;
+  const edgeBandingRolls =
+    totalEdgeBandingMeters > 0
+      ? Math.max(1, Math.ceil((totalEdgeBandingMeters * 1.15) / edgeBandingRollLengthM))
+      : 0;
+
+  const hardwareMaterials: MaterialLineItem[] = [];
+  if (edgeBandingRolls > 0) {
+    hardwareMaterials.push({
+      id: "cab-edge-banding",
+      category: "finishing",
+      name:
+        input.marketStandard === "us"
+          ? 'Iron-On / PVC Edge Banding (7/8" × 25\' Roll)'
+          : "PVC / Iron-On Wood Edge Banding (22 mm × 10 m Roll)",
+      subtitle: `${totalEdgeBandingMeters.toFixed(1)} m net exposed edges (+15% trim waste)`,
+      exactQtyLabel: `${totalEdgeBandingMeters.toFixed(1)} m`,
+      purchaseCount: edgeBandingRolls,
+      purchaseUnitLabel: edgeBandingRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: input.marketStandard === "us" ? "25 ft roll" : "10 m roll",
+      defaultUnitPrice: 12,
+      affiliateQuery: "iron on wood edge banding roll",
+    });
+  }
+  if (euroHinges > 0) {
+    const hingePrice = hingeStyle === "soft_close" ? 6.5 : 3.8;
+    hardwareMaterials.push({
+      id: "cab-euro-hinges",
+      category: "fasteners",
+      name:
+        hingeStyle === "soft_close"
+          ? "35 mm Soft-Close Full-Overlay Euro Hinges + Plates"
+          : "35 mm Standard Full-Overlay Euro Hinges + Plates",
+      subtitle: `${hingesPerDoor} per door × ${doorsCount} door${doorsCount === 1 ? "" : "s"}`,
+      exactQtyLabel: `${euroHinges} hinges`,
+      purchaseCount: euroHinges,
+      purchaseUnitLabel: euroHinges === 1 ? "hinge" : "hinges",
+      packSizeLabel: "1 cup + plate",
+      defaultUnitPrice: hingePrice,
+      affiliateQuery: "35mm soft close euro cabinet hinge",
+    });
+  }
+  if (doorPulls > 0) {
+    hardwareMaterials.push({
+      id: "cab-pulls",
+      category: "finishing",
+      name: "Cabinet Bar Pulls / Handles (128 mm Center)",
+      subtitle: `Includes M4 machine mounting bolts`,
+      exactQtyLabel: `${doorPulls} pulls`,
+      purchaseCount: doorPulls,
+      purchaseUnitLabel: doorPulls === 1 ? "pull" : "pulls",
+      packSizeLabel: "1 each",
+      defaultUnitPrice: 6.0,
+      affiliateQuery: "128mm cabinet bar pull handle",
+    });
+  }
+  if (shelfPins > 0) {
+    const pinPacks = Math.max(1, Math.ceil(shelfPins / 20));
+    hardwareMaterials.push({
+      id: "cab-shelf-pins",
+      category: "fasteners",
+      name: "5 mm Spoon Shelf Support Pins (20-Pack)",
+      subtitle: `4 pins per adjustable shelf (${totalShelves} shelves)`,
+      exactQtyLabel: `${shelfPins} pins`,
+      purchaseCount: pinPacks,
+      purchaseUnitLabel: pinPacks === 1 ? "pack" : "packs",
+      packSizeLabel: "20 / pack",
+      defaultUnitPrice: 6.5,
+      affiliateQuery: "5mm cabinet shelf support pins",
+    });
+  }
+  const screwBoxes = Math.max(1, Math.ceil((assemblyScrews + backPanelFasteners) / 50));
+  hardwareMaterials.push({
+    id: "cab-confirmat-screws",
+    category: "fasteners",
+    name: "Confirmat / Cabinet Carcass Screws + Back Brads (50-ct)",
+    subtitle: `~${assemblyScrews} box screws + ${backPanelFasteners} back fasteners`,
+    exactQtyLabel: `${assemblyScrews + backPanelFasteners} pcs`,
+    purchaseCount: screwBoxes,
+    purchaseUnitLabel: screwBoxes === 1 ? "box" : "boxes",
+    packSizeLabel: "50 / box",
+    defaultUnitPrice: 9.5,
+    affiliateQuery: "confirmat cabinet assembly screws",
+  });
+
+  const estimatedHardwareCost = Math.round(
+    hardwareMaterials.reduce((sum, item) => sum + item.purchaseCount * item.defaultUnitPrice, 0),
+  );
+
+  const hardware: CabinetHardwareSummary = {
+    euroHinges,
+    hingesPerDoor,
+    shelfPins,
+    assemblyScrews,
+    backPanelFasteners,
+    doorPulls,
+    edgeBandingRolls,
+    edgeBandingRollLengthM,
+    estimatedHardwareCost,
+  };
+
   return {
-    input,
+    input: { ...input, hingeStyle },
     carcassParts,
     backParts,
     allParts,
@@ -565,6 +697,8 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     stockPresetLabel: stockPreset.shortLabel,
     carcassNesting,
     estimatedCarcassSheetCost: Math.round(carcassNesting.totalSheets * stockPreset.unitPrice),
+    hardware,
+    hardwareMaterials,
     sheetOptimizerHref,
   };
 }

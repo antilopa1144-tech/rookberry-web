@@ -39,4 +39,31 @@ describe("computeFraming", () => {
     expect(res.materials).toEqual([]);
     expect(res.warnings.length).toBeGreaterThan(0);
   });
+
+  it("sizes headers by span and adds corners, fire blocking, sill gasket, housewrap, insulation, and 8d nails", () => {
+    const base = createDefaultFramingInput("us");
+    const res = computeFraming({
+      ...base,
+      wallType: "exterior",
+      cornerCount: 2,
+      includeBlocking: true,
+      includeSillGasket: true,
+      includeHousewrap: true,
+      includeInsulation: true,
+      includeSheathing: true,
+      openings: [
+        { id: "small-win", kind: "window", offsetMm: 400, widthMm: 900, heightMm: 1000, sillHeightMm: 900 },
+        { id: "wide-slider", kind: "door", offsetMm: 1800, widthMm: 2600, heightMm: 2032, sillHeightMm: 0 },
+      ],
+    });
+    expect(res.openingFrames[0]?.headerSizeLabel).toBe("2×6");
+    expect(res.openingFrames[1]?.headerSizeLabel).toBe("2×12");
+    expect(res.cornerStudCount).toBe(4);
+    expect(res.blockingPieces).toBeGreaterThanOrEqual(1);
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("frame-sheathing-nails")).toBe(true);
+    expect(ids.has("frame-sill-gasket")).toBe(true);
+    expect(ids.has("frame-housewrap")).toBe(true);
+    expect(ids.has("frame-insulation")).toBe(true);
+  });
 });

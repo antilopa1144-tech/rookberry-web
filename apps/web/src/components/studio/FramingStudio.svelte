@@ -26,6 +26,7 @@
     type MarketStandard,
     type ScenarioId,
     type StudSize,
+    type WallType,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject } from "../../lib/db";
@@ -34,11 +35,13 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import FramingCutaway3D from "./FramingCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<FramingCalculatorInput>(createDefaultFramingInput("us"));
   let customPrices = $state<Record<string, number>>({});
+  let diagramTab = $state<"2d-elevation" | "3d-cutaway">("2d-elevation");
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
   let shareCopied = $state(false);
@@ -190,14 +193,57 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- 2D Framing Elevation SVG -->
-  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
-    <div class="flex items-center justify-between text-xs">
-      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Stud &amp; Header Framing Elevation</h3>
-      <span class="font-mono-num text-[var(--text-secondary)]">
-        Stud Cut Length: {formatMm(result.studLengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-      </span>
+  <!-- 2D Framing Elevation & 3D Architectural Cutaway -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+          {diagramTab === "3d-cutaway" ? "3D Wall Framing & Envelope Cutaway" : "2D Stud & Header Framing Elevation"}
+        </h3>
+        <p class="font-mono-num text-xs text-[var(--text-secondary)]">
+          Stud Cut: {formatMm(result.studLengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Max Header: {result.headerSummaryLabel}
+        </p>
+      </div>
+
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-elevation")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-elevation'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Elevation
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-cutaway")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Cutaway
+        </button>
+      </div>
     </div>
+
+    {#if diagramTab === "3d-cutaway"}
+      <FramingCutaway3D
+        wallLengthMm={result.input.wallLengthMm}
+        wallHeightMm={result.input.wallHeightMm}
+        studSize={result.input.studSize}
+        doubleTopPlate={result.input.doubleTopPlate}
+        studPositionsMm={result.studPositionsMm}
+        openingFrames={result.openingFrames}
+        includeSheathing={result.input.includeSheathing}
+        includeBlocking={result.input.includeBlocking ?? false}
+        includeSillGasket={result.input.includeSillGasket ?? true}
+        includeHousewrap={result.input.includeHousewrap ?? true}
+        includeInsulation={result.input.includeInsulation ?? true}
+        wallType={result.input.wallType ?? "exterior"}
+        cornerCount={result.input.cornerCount ?? 2}
+      />
+    {:else}
     <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
       <svg viewBox={`0 0 ${wallW} ${wallH}`} class="max-h-64 w-full" role="img" aria-label="Wall framing elevation">
         <!-- Bottom plate -->
@@ -241,6 +287,7 @@
         {/each}
       </svg>
     </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Wall framing inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -299,6 +346,44 @@
             <option value={600}>600 mm centres</option>
             <option value={400}>400 mm centres</option>
           {/if}
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Wall Type
+        <select
+          value={input.wallType ?? "exterior"}
+          onchange={(e) => {
+            const wt = (e.currentTarget as HTMLSelectElement).value as WallType;
+            input.wallType = wt;
+            if (wt === "interior") {
+              input.includeSheathing = false;
+              input.includeHousewrap = false;
+              input.includeSillGasket = false;
+            } else {
+              input.includeSheathing = true;
+              input.includeHousewrap = true;
+              input.includeSillGasket = true;
+              input.includeInsulation = true;
+            }
+          }}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value="exterior">Exterior Load-Bearing</option>
+          <option value="interior">Interior Partition</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        3-Stud Corners
+        <select
+          value={input.cornerCount ?? 2}
+          onchange={(e) => (input.cornerCount = Number((e.currentTarget as HTMLSelectElement).value) as 0 | 1 | 2)}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value={0}>0 Corners (Straight Run)</option>
+          <option value={1}>1 California Corner (+2 studs)</option>
+          <option value={2}>2 California Corners (+4 studs)</option>
         </select>
       </label>
     </div>
@@ -373,15 +458,34 @@
       {/each}
     </div>
 
-    <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.doubleTopPlate} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Double Top Plate
-      </label>
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.includeSheathing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Include OSB Wall Sheathing
-      </label>
+    <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Plates, Envelope &amp; Cavity Assembly</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.doubleTopPlate} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Double Top Plate
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeSheathing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          OSB Wall Sheathing
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeHousewrap} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Breathable Housewrap (WRB)
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeInsulation} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Cavity Batt Insulation
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeBlocking} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Mid-Height Fire Blocking
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeSillGasket} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Foam Sill Gasket + Anchors
+        </label>
+      </div>
     </div>
   </section>
 

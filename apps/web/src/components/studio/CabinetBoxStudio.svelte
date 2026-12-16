@@ -7,6 +7,13 @@
     FileDown,
     FolderPlus,
   } from "@lucide/svelte";
+  import type {
+    CabinetBoxInput,
+    CabinetHingeStyle,
+    CabinetJoinery,
+    CabinetStyle,
+    MarketStandard,
+  } from "@kerfkit/core";
   import {
     CABINET_BOX_PRESETS,
     computeCabinetBox,
@@ -14,10 +21,6 @@
     formatLinear,
     formatMm,
     generatePanelCutDxf,
-    type CabinetBoxInput,
-    type CabinetJoinery,
-    type CabinetStyle,
-    type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject } from "../../lib/db";
@@ -25,10 +28,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import CabinetBox3D from "./CabinetBox3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<CabinetBoxInput>(createDefaultCabinetBoxInput("us", "imperial_frac"));
+  let diagramTab = $state<"2d-blueprint" | "3d-cabinet">("2d-blueprint");
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let csvCopied = $state(false);
   let addedMessage = $state<string | null>(null);
@@ -168,6 +173,17 @@
         unitPrice: market === "us" ? 28 : 22,
       });
     }
+    for (const hw of result.hardwareMaterials) {
+      items.push({
+        name: hw.name,
+        category: hw.category,
+        purchaseCount: hw.purchaseCount,
+        purchaseUnitLabel: hw.purchaseUnitLabel,
+        packSizeLabel: hw.packSizeLabel,
+        exactLabel: hw.exactQtyLabel,
+        unitPrice: hw.defaultUnitPrice,
+      });
+    }
     const { totalCount, persisted } = await addItemsToActiveProject(market, "sheet-cut", items);
     if (persisted) {
       regionStore.setBomCount(totalCount);
@@ -215,24 +231,45 @@
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
 
-  <!-- LIVE ORTHOGRAPHIC CABINET BLUEPRINT -->
+  <!-- LIVE ORTHOGRAPHIC CABINET BLUEPRINT & 3D VIEWER -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          Orthographic Front &amp; Side Elevation
+          {diagramTab === "3d-cabinet" ? "Interactive 3D Cabinet & Joinery Viewer" : "Orthographic Front & Side Elevation"}
         </h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
           {formatMm(result.input.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} W ×
           {formatMm(result.input.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} H ×
-          {formatMm(result.input.depthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} D
+          {formatMm(result.input.depthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} D ·
+          {result.totalCarcassPieces} parts → {result.carcassNesting.totalSheets} {result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"}
         </p>
       </div>
-      <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
-        {result.totalCarcassPieces} carcass parts → {result.carcassNesting.totalSheets} {result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"}
-      </span>
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-blueprint")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-blueprint'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Blueprint
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-cabinet")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cabinet'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Interactive
+        </button>
+      </div>
     </div>
 
+    {#if diagramTab === "3d-cabinet"}
+      <CabinetBox3D input={result.input} />
+    {:else}
     <svg
       viewBox="0 0 540 230"
       class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/85"
@@ -378,6 +415,7 @@
         SIDE
       </text>
     </svg>
+    {/if}
   </div>
 
   <!-- RIGHT CONTROLS -->
@@ -577,6 +615,20 @@
           <input type="checkbox" bind:checked={input.lockGrainOnExterior} class="accent-[var(--accent-brass)]" />
           Lock wood grain on exterior sides &amp; doors
         </label>
+
+        {#if input.includeDoors}
+          <label class="flex flex-col gap-1 pt-1 text-xs font-medium text-[var(--text-secondary)]">
+            35 mm Euro Hinge Hardware
+            <select
+              value={input.hingeStyle ?? "soft_close"}
+              onchange={(e) => (input.hingeStyle = (e.currentTarget as HTMLSelectElement).value as CabinetHingeStyle)}
+              class="field-input !min-h-[36px] px-2.5 py-1 text-xs text-[var(--text-primary)]"
+            >
+              <option value="soft_close">Soft-Close Integrated Damper Hinges</option>
+              <option value="standard">Standard European Cup Hinges</option>
+            </select>
+          </label>
+        {/if}
       </div>
     </div>
   </section>
@@ -593,7 +645,7 @@
             {result.carcassNesting.totalSheets} {result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"}
           </div>
           <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {result.totalCarcassPieces} carcass pieces · {result.carcassNesting.wastePercent}% nested waste · Edge banding: {formatLinear(result.totalEdgeBandingMeters, unitSystem)} · Est. {currencySymbol}{result.estimatedCarcassSheetCost}
+            {result.totalCarcassPieces} carcass pieces · {result.carcassNesting.wastePercent}% nested waste · Edge banding: {formatLinear(result.totalEdgeBandingMeters, unitSystem)} · Est. {currencySymbol}{result.estimatedCarcassSheetCost + result.hardware.estimatedHardwareCost} (sheets + hardware)
           </p>
         </div>
       </div>
@@ -641,7 +693,7 @@
             {addedMessage}
           {:else}
             <FolderPlus class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            Add Sheets to BOM
+            Add Sheets + Hardware to BOM
           {/if}
         </button>
       </div>
@@ -701,6 +753,36 @@
           {/each}
         </div>
       {/if}
+    </div>
+
+    <!-- Hardware & Edge-Banding BOM -->
+    <div class="surface-card space-y-3">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3>Hardware &amp; Edge-Banding BOM</h3>
+        <span class="font-mono-num text-xs font-semibold text-[var(--accent-brass)]">
+          Est. {currencySymbol}{result.hardware.estimatedHardwareCost} hardware
+        </span>
+      </div>
+      <div class="divide-y divide-[var(--border-structural)]">
+        {#each result.hardwareMaterials as hw (hw.id)}
+          <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class="font-mono-num rounded bg-[var(--accent-brass-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-brass)]">
+                  {hw.purchaseCount} {hw.purchaseUnitLabel}
+                </span>
+                <span class="font-semibold text-[var(--text-primary)]">{hw.name}</span>
+              </div>
+              <p class="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                {hw.subtitle} · Exact: <span class="font-mono-num">{hw.exactQtyLabel}</span>
+              </p>
+            </div>
+            <span class="font-mono-num font-semibold text-[var(--text-primary)]">
+              {currencySymbol}{(hw.purchaseCount * hw.defaultUnitPrice).toFixed(0)}
+            </span>
+          </div>
+        {/each}
+      </div>
     </div>
   </section>
 

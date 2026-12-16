@@ -45,4 +45,29 @@ describe("computeDrywall", () => {
     const partStuds = partition.materials.find((m) => m.id === "framing-studs")?.purchaseCount;
     expect(partStuds).toBe(singleStuds);
   });
+
+  it("scales joint compound for Q4 vs Q2 and adds Moisture Green, corner beads, and acoustic insulation", () => {
+    const q2 = computeDrywall({
+      ...createDefaultDrywallInput("us"),
+      finishLevel: "Q2",
+      boardType: "standard",
+      outsideCornersCount: 3,
+      includeInsulation: true,
+    });
+    const q4 = computeDrywall({
+      ...createDefaultDrywallInput("us"),
+      finishLevel: "Q4",
+      boardType: "moisture",
+      outsideCornersCount: 3,
+      includeInsulation: true,
+    });
+
+    const mudQ2 = q2.materials.find((m) => m.id === "joint-compound")!;
+    const mudQ4 = q4.materials.find((m) => m.id === "joint-compound")!;
+    expect(mudQ4.purchaseCount).toBeGreaterThanOrEqual(mudQ2.purchaseCount);
+    expect(q4.materials[0]?.name).toContain("Moisture-Resistant");
+    expect(q4.materials[0]?.defaultUnitPrice).toBeGreaterThan(q2.materials[0]!.defaultUnitPrice);
+    expect(q4.materials.some((m) => m.id === "corner-beads")).toBe(true);
+    expect(q4.materials.some((m) => m.id === "acoustic-insulation")).toBe(true);
+  });
 });
