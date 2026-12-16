@@ -212,6 +212,7 @@ async function verifyTurnstileIfConfigured(
   const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     body: form,
+    signal: AbortSignal.timeout(15_000),
   });
   const verifyData = (await verifyRes.json()) as { success?: boolean };
   if (!verifyRes.ok || !verifyData.success) {
@@ -468,6 +469,13 @@ export default {
       }
       const body = await parseJsonRequest(request, 8 * 1024);
       if (!body.ok) return body.response;
+
+      const waitlistTurnstileErr = await verifyTurnstileIfConfigured(
+        request,
+        env,
+        body.data.turnstileToken,
+      );
+      if (waitlistTurnstileErr) return waitlistTurnstileErr;
 
       const email = typeof body.data.email === "string" ? body.data.email.trim().toLowerCase() : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 160) {
@@ -1177,6 +1185,12 @@ export default {
       if (!prompt) {
         return jsonResponse({ ok: false, error: "Missing non-empty prompt." }, 400);
       }
+      if (prompt.length > 4000) {
+        return jsonResponse(
+          { ok: false, error: "Prompt exceeds 4,000 characters. Please shorten your project brief." },
+          400,
+        );
+      }
 
       const regionHint = typeof body.data.region === "string" ? body.data.region : "us";
 
@@ -1195,13 +1209,17 @@ export default {
             450,
           );
           const content = extractTextString(raw);
-          return jsonResponse({
-            ok: true,
-            model: TEXT_MODEL,
-            data: {
-              choices: [{ message: { content } }],
+          return jsonResponse(
+            {
+              ok: true,
+              model: TEXT_MODEL,
+              data: {
+                choices: [{ message: { content } }],
+              },
             },
-          });
+            200,
+            { "X-RateLimit-Limit": String(RATE_MAX_REQUESTS) },
+          );
         } catch (err) {
           console.error(
             JSON.stringify({
@@ -1227,6 +1245,7 @@ export default {
       const aiRes = await fetch(env.AI_GATEWAY_URL, {
         method: "POST",
         headers: aiHeaders,
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           model: env.AI_MODEL || "gpt-4o-mini",
           temperature: 0.2,

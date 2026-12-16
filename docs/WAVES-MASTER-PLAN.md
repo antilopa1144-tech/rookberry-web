@@ -62,15 +62,15 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
 
 ## Phase C — Performance, Security, Accessibility, Localization & Launch Gate (Waves 15–20)
 
-- [ ] **Wave 15 — Mobile Performance & Core Web Vitals Sprint (Mobile ≥ 90, TBT < 200 ms)**:
+- [x] **Wave 15 — Mobile Performance & Core Web Vitals Sprint (Mobile ≥ 90, TBT < 200 ms)**:
   - Defer heavy islands, isolate Three.js / `pdf-lib` / Dexie into strict on-demand chunks, eliminate hydration main-thread spikes.
-- [ ] **Wave 16 — AI Takeoff Security, Cloudflare Turnstile & Blueprint Assistant 2.0**:
+- [x] **Wave 16 — AI Takeoff Security, Cloudflare Turnstile & Blueprint Assistant 2.0**:
   - Server-side Turnstile verification, per-IP Worker rate limiting, strict upstream timeouts, direct Room Quote 2.0 population, graceful offline fallback.
-- [ ] **Wave 17 — WCAG 2.1 AA Accessibility & Outdoor Field-Use Mobile UX**:
+- [x] **Wave 17 — WCAG 2.1 AA Accessibility & Outdoor Field-Use Mobile UX**:
   - Modal focus traps, `prefers-reduced-motion` support, skip-links, 44×44 px touch targets, high-contrast heading hierarchy & keyboard audit.
-- [ ] **Wave 18 — Complete Market Localization (`US` → `UK` → `DE`)**:
+- [x] **Wave 18 — Complete Market Localization (`US` → `UK` → `DE`)**:
   - Locale-aware decimal comma (`3,5 m`) parsing/tests for DE/ES/PL, honest reference-check wording (no false code-compliance claims), localized DE flagship pages with DIN standards & `€`.
-- [ ] **Wave 19 — Embeddable Partner Widgets 2.0 (`/widgets`) & Static OG Previews**:
+- [x] **Wave 19 — Embeddable Partner Widgets 2.0 (`/widgets`) & Static OG Previews**:
   - Self-serve brand tint, theme, region lock, compact/full preview, zero-tracking badge, clean attribution link, and dedicated static OG cards per flagship tool.
-- [ ] **Wave 20 — Pro Launch Readiness, Telemetry & Automated Playwright E2E Release Gate**:
+- [x] **Wave 20 — Pro Launch Readiness, Telemetry & Automated Playwright E2E Release Gate**:
   - Honest `/pro` live-vs-early-access split, "Request Free Takeoff Audit" CTA, privacy-safe funnel telemetry, Privacy/Terms legal polish, and automated E2E + visual regression suite.

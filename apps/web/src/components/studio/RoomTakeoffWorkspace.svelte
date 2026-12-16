@@ -1128,7 +1128,7 @@
                 <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{trade.summary}</p>
               </div>
               {#if trade.enabled}
-                <span class="font-mono-num rounded-full bg-[var(--accent-brass-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-brass)]">
+                <span class="font-mono-num shrink-0 whitespace-nowrap rounded-full bg-[var(--accent-brass-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-brass)]">
                   {currencySymbol}{tradeCost(trade.id).toFixed(0)}
                 </span>
               {/if}
