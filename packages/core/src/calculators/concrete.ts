@@ -13,7 +13,23 @@ import {
 const CUBIC_YARD_M3 = (3 * MM_PER_FOOT / 1000) ** 3;
 
 export type ConcreteShape = "slab" | "footing" | "column" | "steps";
-export type ConcreteSupplyMode = "ready-mix" | "bags";
+export type ConcreteSupplyMode = "ready-mix" | "bags" | "self-mix";
+export type ConcreteMixRatio = "1:2:3" | "1:2:4" | "1:1.5:3";
+
+export interface ConcreteMixSpec {
+  id: ConcreteMixRatio;
+  label: string;
+  cementPart: number;
+  sandPart: number;
+  gravelPart: number;
+  strengthHint: string;
+}
+
+export const CONCRETE_MIX_RATIOS: ConcreteMixSpec[] = [
+  { id: "1:2:3", label: "1:2:3 — Standard Slab (~3500–4000 PSI / C25)", cementPart: 1, sandPart: 2, gravelPart: 3, strengthHint: "Slabs, patios & driveways" },
+  { id: "1:2:4", label: "1:2:4 — Footing & Walkway (~3000 PSI / C20)", cementPart: 1, sandPart: 2, gravelPart: 4, strengthHint: "Footings, paths & piers" },
+  { id: "1:1.5:3", label: "1:1.5:3 — High-Strength (~4500 PSI / C30)", cementPart: 1, sandPart: 1.5, gravelPart: 3, strengthHint: "Heavy slabs & structural pours" },
+];
 
 export interface ConcreteBagOption {
   id: string;
@@ -42,10 +58,26 @@ export interface ConcreteMarketStandard {
   rebarSpacingMm: number;
   formLumberLabel: string;
   formBoardLengthMm: number;
+  cementBagWeightKg: number;
+  cementBagLabel: string;
+  vaporBarrierLabel: string;
+  vaporBarrierRollAreaM2: number;
+  insulationBoardLabel: string;
+  insulationBoardAreaM2: number;
+  expansionStripRollMm: number;
+  expansionStripLabel: string;
   defaultPrices: {
     gravelPerTonOrM3: number;
+    sandPerTonOrM3: number;
+    cementBag: number;
     rebarStick: number;
+    rebarChairPack25: number;
+    tieWireRoll: number;
     formBoard: number;
+    formStakeBundle10: number;
+    vaporBarrierRoll: number;
+    insulationBoard: number;
+    expansionStripRoll: number;
   };
 }
 
@@ -77,10 +109,26 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     rebarSpacingMm: 18 * MM_PER_INCH,
     formLumberLabel: "2×6 Form Boards (12')",
     formBoardLengthMm: 12 * MM_PER_FOOT,
+    cementBagWeightKg: 42.638, // 94 lb Portland cement bag
+    cementBagLabel: "94 lb Portland Cement Bag",
+    vaporBarrierLabel: '10-mil Poly Vapor Barrier (10×25\' Roll)',
+    vaporBarrierRollAreaM2: 23.226, // 250 sq ft
+    insulationBoardLabel: 'Rigid XPS Foam Board (4×8\' × 25 PSI)',
+    insulationBoardAreaM2: 2.973, // 32 sq ft
+    expansionStripRollMm: 50 * MM_PER_FOOT,
+    expansionStripLabel: '1/2" Foam Expansion Joint Strip (50\' Roll)',
     defaultPrices: {
       gravelPerTonOrM3: 52, // per US ton
+      sandPerTonOrM3: 46, // per US ton
+      cementBag: 15.5,
       rebarStick: 14,
+      rebarChairPack25: 16,
+      tieWireRoll: 9.5,
       formBoard: 13,
+      formStakeBundle10: 14,
+      vaporBarrierRoll: 34,
+      insulationBoard: 38,
+      expansionStripRoll: 19,
     },
   },
   uk: {
@@ -109,10 +157,26 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     rebarSpacingMm: 200,
     formLumberLabel: "47×150 mm Formwork Timber (3.6 m)",
     formBoardLengthMm: 3600,
+    cementBagWeightKg: 25,
+    cementBagLabel: "25 kg Portland Cement Bag",
+    vaporBarrierLabel: "1200g (300 µm) DPM Poly Sheet (4×10 m Roll)",
+    vaporBarrierRollAreaM2: 40,
+    insulationBoardLabel: "Rigid XPS Slab Insulation (1200×600 mm)",
+    insulationBoardAreaM2: 0.72,
+    expansionStripRollMm: 15_000,
+    expansionStripLabel: "10 mm Perimeter Expansion Foam (15 m Roll)",
     defaultPrices: {
       gravelPerTonOrM3: 65, // per metric tonne
+      sandPerTonOrM3: 58,
+      cementBag: 7.5,
       rebarStick: 11,
+      rebarChairPack25: 12,
+      tieWireRoll: 8,
       formBoard: 12,
+      formStakeBundle10: 15,
+      vaporBarrierRoll: 32,
+      insulationBoard: 13,
+      expansionStripRoll: 14,
     },
   },
   eu: {
@@ -141,10 +205,26 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     rebarSpacingMm: 200,
     formLumberLabel: "50×150 mm Shuttering Timber (4.0 m)",
     formBoardLengthMm: 4000,
+    cementBagWeightKg: 25,
+    cementBagLabel: "25 kg CEM II Portland Cement Bag",
+    vaporBarrierLabel: "0.2 mm PE Vapor Barrier Film (4×10 m Roll)",
+    vaporBarrierRollAreaM2: 40,
+    insulationBoardLabel: "XPS 300 Rigid Foam Slab Board (1250×600 mm)",
+    insulationBoardAreaM2: 0.75,
+    expansionStripRollMm: 20_000,
+    expansionStripLabel: "10 mm Perimeter Expansion Strip (20 m Roll)",
     defaultPrices: {
       gravelPerTonOrM3: 48, // per tonne
+      sandPerTonOrM3: 42,
+      cementBag: 6.2,
       rebarStick: 10,
+      rebarChairPack25: 11,
+      tieWireRoll: 7.5,
       formBoard: 13,
+      formStakeBundle10: 14,
+      vaporBarrierRoll: 28,
+      insulationBoard: 12.5,
+      expansionStripRoll: 15,
     },
   },
 };
@@ -170,6 +250,22 @@ export interface ConcreteCalculatorInput {
   includeSubBase: boolean;
   includeRebar: boolean;
   includeFormwork: boolean;
+  mixRatio?: ConcreteMixRatio;
+  includeVaporBarrier?: boolean;
+  includeInsulation?: boolean;
+  insulationThicknessMm?: number;
+  includeControlJoints?: boolean;
+}
+
+export interface SelfMixBreakdown {
+  mixRatio: ConcreteMixRatio;
+  cementBags: number;
+  cementKg: number;
+  sandKg: number;
+  sandUnits: number;
+  gravelKg: number;
+  gravelUnits: number;
+  waterLiters: number;
 }
 
 export interface ConcreteScenarioSummary {
@@ -191,6 +287,11 @@ export interface ConcreteCalculatorResult {
   scenarios: Record<ScenarioId, ConcreteScenarioSummary>;
   activeScenario: ConcreteScenarioSummary;
   readyMixOrderUnits: number;
+  selfMixBreakdown: SelfMixBreakdown;
+  controlJointSpacingMm: number;
+  controlJointCutsAlongL: number;
+  controlJointCutsAlongW: number;
+  controlJointLinearM: number;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
   warnings: string[];
@@ -420,6 +521,11 @@ export function createDefaultConcreteInput(
     includeSubBase: true,
     includeRebar: true,
     includeFormwork: true,
+    mixRatio: "1:2:3",
+    includeVaporBarrier: true,
+    includeInsulation: false,
+    insulationThicknessMm: marketStandard === "us" ? 2 * MM_PER_INCH : 50,
+    includeControlJoints: true,
   };
 }
 
@@ -437,6 +543,15 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   const stepRiseMm = clamp(raw.stepRiseMm, 100, 300);
   const landingDepthMm = clamp(raw.landingDepthMm, 0, 3_000);
   const quantity = Math.round(clamp(raw.quantity, 1, 100));
+  const mixRatio: ConcreteMixRatio = raw.mixRatio ?? "1:2:3";
+  const includeVaporBarrier = raw.includeVaporBarrier ?? (raw.shape === "slab");
+  const includeInsulation = raw.includeInsulation ?? false;
+  const insulationThicknessMm = clamp(
+    raw.insulationThicknessMm ?? (raw.marketStandard === "us" ? 2 * MM_PER_INCH : 50),
+    25,
+    150,
+  );
+  const includeControlJoints = raw.includeControlJoints ?? (raw.shape === "slab");
 
   let exactVolumeM3 = 0;
   let footprintAreaM2 = 0;
@@ -472,7 +587,9 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
         orderDisplay:
           raw.supplyMode === "bags"
             ? `${bagsCount} bags`
-            : formatVolume(orderM3, raw.unitSystem),
+            : raw.supplyMode === "self-mix"
+              ? `${formatVolume(volM3, raw.unitSystem)} (${mixRatio})`
+              : formatVolume(orderM3, raw.unitSystem),
         bagsCount,
         totalDryWeightKg: Math.round(bagsCount * bagOption.weightKg),
       };
@@ -496,6 +613,44 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       ? Math.round(orderVolumeM3 / CUBIC_YARD_M3 * 2) / 2
       : Math.round(orderVolumeM3 * 2) / 2;
 
+  // Self-mix batching calculation (wet volume × 1.54 dry-volume factor)
+  const mixSpec = CONCRETE_MIX_RATIOS.find((m) => m.id === mixRatio) ?? CONCRETE_MIX_RATIOS[0]!;
+  const totalParts = mixSpec.cementPart + mixSpec.sandPart + mixSpec.gravelPart;
+  const dryVolM3 = activeScenario.volumeM3 * 1.54;
+  const cementKg = dryVolM3 * (mixSpec.cementPart / totalParts) * 1440;
+  const cementBags = Math.max(1, Math.ceil(cementKg / std.cementBagWeightKg));
+  const sandKg = dryVolM3 * (mixSpec.sandPart / totalParts) * 1600;
+  const gravelAggKg = dryVolM3 * (mixSpec.gravelPart / totalParts) * 1550;
+  const unitDivisorKg = raw.marketStandard === "us" ? 907.185 : 1000;
+  const sandUnits = Math.max(0.25, Math.ceil((sandKg / unitDivisorKg) * 4) / 4);
+  const gravelAggUnits = Math.max(0.25, Math.ceil((gravelAggKg / unitDivisorKg) * 4) / 4);
+  const waterLiters = Math.round(cementBags * std.cementBagWeightKg * 0.5);
+  const selfMixBreakdown: SelfMixBreakdown = {
+    mixRatio,
+    cementBags,
+    cementKg: Math.round(cementKg),
+    sandKg: Math.round(sandKg),
+    sandUnits,
+    gravelKg: Math.round(gravelAggKg),
+    gravelUnits: gravelAggUnits,
+    waterLiters,
+  };
+
+  // Control / contraction joints for slabs (ACI rule: spacing <= 30 × slab thickness, max 3.6 m)
+  const controlJointSpacingMm = Math.min(3600, Math.max(1500, Math.round((thicknessMm * 30) / 100) * 100));
+  const controlJointCutsAlongL =
+    raw.shape === "slab" && includeControlJoints
+      ? Math.max(0, Math.ceil(widthMm / controlJointSpacingMm) - 1)
+      : 0;
+  const controlJointCutsAlongW =
+    raw.shape === "slab" && includeControlJoints
+      ? Math.max(0, Math.ceil(lengthMm / controlJointSpacingMm) - 1)
+      : 0;
+  const controlJointLinearM =
+    raw.shape === "slab" && includeControlJoints
+      ? ((controlJointCutsAlongL * lengthMm + controlJointCutsAlongW * widthMm) / 1000) * quantity
+      : 0;
+
   const materials: MaterialLineItem[] = [];
 
   if (raw.supplyMode === "ready-mix") {
@@ -511,7 +666,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       defaultUnitPrice: std.readyMixPricePerUnit,
       affiliateQuery: `ready mix concrete ${raw.grade}`,
     });
-  } else {
+  } else if (raw.supplyMode === "bags") {
     materials.push({
       id: "concrete-bags",
       category: "sheets",
@@ -523,6 +678,48 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       packSizeLabel: bagOption.label,
       defaultUnitPrice: bagOption.unitPrice,
       affiliateQuery: `concrete mix ${bagOption.label}`,
+    });
+  } else {
+    const aggUnitLabel = raw.marketStandard === "us" ? "tons" : "tonnes";
+    const waterDisplay =
+      raw.marketStandard === "us"
+        ? `~${Math.round(waterLiters / 3.785)} gal`
+        : `~${waterLiters} L`;
+    materials.push({
+      id: "concrete-cement",
+      category: "sheets",
+      name: `${std.cementBagLabel} (${mixRatio} Mix)`,
+      subtitle: `Mix with ${waterDisplay} clean water (w/c 0.50)`,
+      exactQtyLabel: formatWeight(selfMixBreakdown.cementKg, raw.marketStandard),
+      purchaseCount: cementBags,
+      purchaseUnitLabel: cementBags === 1 ? "bag" : "bags",
+      packSizeLabel: `${Math.round(std.cementBagWeightKg)} kg`,
+      defaultUnitPrice: std.defaultPrices.cementBag,
+      affiliateQuery: "portland cement bag",
+    });
+    materials.push({
+      id: "concrete-sand",
+      category: "sheets",
+      name: "Washed Concrete Sharp Sand",
+      subtitle: `${mixSpec.sandPart} parts sand in ${mixRatio} batch`,
+      exactQtyLabel: formatWeight(selfMixBreakdown.sandKg, raw.marketStandard),
+      purchaseCount: sandUnits,
+      purchaseUnitLabel: aggUnitLabel,
+      packSizeLabel: "0.25 step",
+      defaultUnitPrice: std.defaultPrices.sandPerTonOrM3,
+      affiliateQuery: "washed concrete sharp sand",
+    });
+    materials.push({
+      id: "concrete-aggregate",
+      category: "sheets",
+      name: "Crushed Stone Aggregate (3/4\" / 20 mm)",
+      subtitle: `${mixSpec.gravelPart} parts stone in ${mixRatio} batch`,
+      exactQtyLabel: formatWeight(selfMixBreakdown.gravelKg, raw.marketStandard),
+      purchaseCount: gravelAggUnits,
+      purchaseUnitLabel: aggUnitLabel,
+      packSizeLabel: "0.25 step",
+      defaultUnitPrice: std.defaultPrices.gravelPerTonOrM3,
+      affiliateQuery: "crushed stone concrete aggregate",
     });
   }
 
@@ -548,15 +745,52 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     });
   }
 
+  if (includeVaporBarrier && raw.shape === "slab") {
+    const polyAreaM2 = footprintAreaM2 * 1.15; // +15% seam overlap & perimeter turn-up
+    const rolls = Math.max(1, Math.ceil(polyAreaM2 / std.vaporBarrierRollAreaM2));
+    materials.push({
+      id: "concrete-vapor-barrier",
+      category: "finishing",
+      name: std.vaporBarrierLabel,
+      subtitle: "Under-slab moisture barrier (+15% lap seams)",
+      exactQtyLabel: formatArea(polyAreaM2, raw.unitSystem),
+      purchaseCount: rolls,
+      purchaseUnitLabel: rolls === 1 ? "roll" : "rolls",
+      packSizeLabel: formatArea(std.vaporBarrierRollAreaM2, raw.unitSystem),
+      defaultUnitPrice: std.defaultPrices.vaporBarrierRoll,
+      affiliateQuery: "10 mil poly vapor barrier concrete slab",
+    });
+  }
+
+  if (includeInsulation && raw.shape === "slab") {
+    const foamAreaM2 = footprintAreaM2 * 1.07; // +7% perimeter cut allowance
+    const boards = Math.max(1, Math.ceil(foamAreaM2 / std.insulationBoardAreaM2));
+    materials.push({
+      id: "concrete-xps-insulation",
+      category: "finishing",
+      name: `${std.insulationBoardLabel} (${formatMm(insulationThicknessMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })})`,
+      subtitle: "Compressive under-slab thermal break (+7% cuts)",
+      exactQtyLabel: formatArea(foamAreaM2, raw.unitSystem),
+      purchaseCount: boards,
+      purchaseUnitLabel: boards === 1 ? "board" : "boards",
+      packSizeLabel: formatArea(std.insulationBoardAreaM2, raw.unitSystem),
+      defaultUnitPrice: std.defaultPrices.insulationBoard,
+      affiliateQuery: "xps rigid foam insulation board slab",
+    });
+  }
+
   if (raw.includeRebar && (raw.shape === "slab" || raw.shape === "footing")) {
     let totalRebarMm = 0;
+    let intersections = 0;
     if (raw.shape === "slab") {
       const barsAlongL = Math.floor(widthMm / std.rebarSpacingMm) + 1;
       const barsAlongW = Math.floor(lengthMm / std.rebarSpacingMm) + 1;
       totalRebarMm = (barsAlongL * lengthMm + barsAlongW * widthMm) * quantity * 1.1; // +10% lap splice
+      intersections = barsAlongL * barsAlongW * quantity;
     } else {
       // Footing: 2 continuous longitudinal runs
       totalRebarMm = lengthMm * 2 * quantity * 1.1;
+      intersections = Math.ceil((lengthMm / 450) * 2) * quantity;
     }
     const sticks = Math.max(1, Math.ceil(totalRebarMm / std.rebarStickLengthMm));
     materials.push({
@@ -570,6 +804,38 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       packSizeLabel: formatMm(std.rebarStickLengthMm, raw.unitSystem, { metricUnit: "m" }),
       defaultUnitPrice: std.defaultPrices.rebarStick,
       affiliateQuery: "rebar reinforcement bar",
+    });
+
+    const chairsNeeded =
+      raw.shape === "slab"
+        ? Math.max(6, Math.ceil(footprintAreaM2 / 0.85))
+        : Math.max(6, Math.ceil((lengthMm / 1200) * 2 * quantity));
+    const chairPacks = Math.max(1, Math.ceil(chairsNeeded / 25));
+    materials.push({
+      id: "concrete-rebar-chairs",
+      category: "fasteners",
+      name: "Rebar Support Chairs / Dobies (25-Pack)",
+      subtitle: `Elevates rebar to mid-slab (~${chairsNeeded} chairs)`,
+      exactQtyLabel: `${chairsNeeded} pcs`,
+      purchaseCount: chairPacks,
+      purchaseUnitLabel: chairPacks === 1 ? "pack" : "packs",
+      packSizeLabel: "25 / pack",
+      defaultUnitPrice: std.defaultPrices.rebarChairPack25,
+      affiliateQuery: "concrete rebar support chairs",
+    });
+
+    const tieRolls = Math.max(1, Math.ceil(intersections / 350));
+    materials.push({
+      id: "concrete-tie-wire",
+      category: "fasteners",
+      name: "16-Gauge Rebar Tie Wire Roll",
+      subtitle: `Covers ~${intersections} grid ties`,
+      exactQtyLabel: `${intersections} ties`,
+      purchaseCount: tieRolls,
+      purchaseUnitLabel: tieRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: "~350 ties/roll",
+      defaultUnitPrice: std.defaultPrices.tieWireRoll,
+      affiliateQuery: "16 gauge rebar tie wire roll",
     });
   }
 
@@ -587,6 +853,41 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       packSizeLabel: formatMm(std.formBoardLengthMm, raw.unitSystem, { metricUnit: "m" }),
       defaultUnitPrice: std.defaultPrices.formBoard,
       affiliateQuery: "2x6 lumber form board",
+    });
+
+    const stakesNeeded = Math.max(8, Math.ceil(perimeterMm / 1200) + 4 * quantity);
+    const stakeBundles = Math.max(1, Math.ceil(stakesNeeded / 10));
+    materials.push({
+      id: "concrete-form-stakes",
+      category: "fasteners",
+      name: 'Wooden Form Stakes (18" / 450 mm, 10-Pack)',
+      subtitle: `Spaced every ${raw.marketStandard === "us" ? "4'" : "1.2 m"} + corners (~${stakesNeeded} stakes)`,
+      exactQtyLabel: `${stakesNeeded} stakes`,
+      purchaseCount: stakeBundles,
+      purchaseUnitLabel: stakeBundles === 1 ? "bundle" : "bundles",
+      packSizeLabel: "10 / bundle",
+      defaultUnitPrice: std.defaultPrices.formStakeBundle10,
+      affiliateQuery: "wooden concrete form stakes",
+    });
+  }
+
+  if (includeControlJoints && raw.shape === "slab") {
+    const perimeterMm = 2 * (lengthMm + widthMm) * quantity;
+    const stripRolls = Math.max(1, Math.ceil(perimeterMm / std.expansionStripRollMm));
+    materials.push({
+      id: "concrete-expansion-strip",
+      category: "finishing",
+      name: std.expansionStripLabel,
+      subtitle:
+        controlJointLinearM > 0
+          ? `Perimeter isolation + ${controlJointLinearM.toFixed(1)} m saw-cut control joints (@ ${formatMm(controlJointSpacingMm, raw.unitSystem, { metricUnit: "m" })} max)`
+          : "Perimeter isolation strip against walls & foundations",
+      exactQtyLabel: formatMm(perimeterMm, raw.unitSystem, { metricUnit: "m" }),
+      purchaseCount: stripRolls,
+      purchaseUnitLabel: stripRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: formatMm(std.expansionStripRollMm, raw.unitSystem, { metricUnit: "m" }),
+      defaultUnitPrice: std.defaultPrices.expansionStripRoll,
+      affiliateQuery: "concrete foam expansion joint strip",
     });
   }
 
@@ -607,13 +908,32 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       result: formatVolume(activeScenario.volumeM3, raw.unitSystem),
     },
     {
-      step: raw.supplyMode === "bags" ? "3. Divide by bag yield" : "3. Round to truck delivery increment",
+      step:
+        raw.supplyMode === "bags"
+          ? "3. Divide by bag yield"
+          : raw.supplyMode === "self-mix"
+            ? `3. Batch ${mixRatio} dry mix (1.54× dry factor)`
+            : "3. Round to truck delivery increment",
       formula:
         raw.supplyMode === "bags"
           ? `${activeScenario.volumeM3.toFixed(3)} m³ ÷ ${bagOption.yieldM3.toFixed(4)} m³/bag`
-          : `Ceil to nearest ${std.readyMixStepLabel}`,
+          : raw.supplyMode === "self-mix"
+            ? `${activeScenario.volumeM3.toFixed(3)} m³ × 1.54 = ${dryVolM3.toFixed(2)} m³ dry (${cementBags} cement bags + ${sandUnits} sand + ${gravelAggUnits} stone)`
+            : `Ceil to nearest ${std.readyMixStepLabel}`,
       result: activeScenario.orderDisplay,
     },
+    ...(raw.shape === "slab" && includeControlJoints
+      ? [
+          {
+            step: "4. Saw-cut control joint grid (ACI 30× thickness)",
+            formula: `Max spacing ${formatMm(controlJointSpacingMm, raw.unitSystem, { metricUnit: "m" })} → ${controlJointCutsAlongW} × ${controlJointCutsAlongL} cuts (depth = ${Math.round(thicknessMm / 4)} mm)`,
+            result:
+              controlJointLinearM > 0
+                ? `${controlJointLinearM.toFixed(1)} m total saw cuts`
+                : "Single bay (perimeter strip only)",
+          },
+        ]
+      : []),
   ];
 
   const warnings: string[] = [];
@@ -641,6 +961,11 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       stepRiseMm,
       landingDepthMm,
       quantity,
+      mixRatio,
+      includeVaporBarrier,
+      includeInsulation,
+      insulationThicknessMm,
+      includeControlJoints,
     },
     bagOption,
     exactVolumeM3,
@@ -648,6 +973,11 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     scenarios,
     activeScenario,
     readyMixOrderUnits,
+    selfMixBreakdown,
+    controlJointSpacingMm,
+    controlJointCutsAlongL,
+    controlJointCutsAlongW,
+    controlJointLinearM,
     materials,
     mathProof,
     warnings,

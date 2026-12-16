@@ -30,4 +30,37 @@ describe("computeDeck", () => {
 
     expect(res.warnings.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("computes beams, posts, ledger kit, butyl joist tape, fascia, hidden clips, and guardrails", () => {
+    const res = computeDeck({
+      ...createDefaultDeckInput("us"),
+      boardPresetId: "us-comp-16",
+      deckElevationMm: 1000, // > 762 mm
+      attachedToHouse: true,
+      includeFraming: true,
+      includeJoistTape: true,
+      includeFascia: true,
+      includeRailing: false,
+    });
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("deck-beams")).toBe(true);
+    expect(ids.has("deck-posts")).toBe(true);
+    expect(ids.has("deck-ledger-kit")).toBe(true);
+    expect(ids.has("deck-joist-tape")).toBe(true);
+    expect(ids.has("deck-fascia")).toBe(true);
+    expect(res.materials.find((m) => m.id === "deck-screws")?.name).toContain("Hidden Composite");
+    expect(res.warnings.some((w) => w.includes("IRC R312.1"))).toBe(true);
+
+    const withRail = computeDeck({
+      ...createDefaultDeckInput("us"),
+      deckElevationMm: 1000,
+      includeRailing: true,
+      railingSides: 3,
+    });
+    expect(withRail.framingSummary.railingPostCount).toBeGreaterThanOrEqual(6);
+    expect(withRail.framingSummary.balusterCount).toBeGreaterThan(50);
+    expect(withRail.materials.some((m) => m.id === "deck-railing-rails")).toBe(true);
+    expect(withRail.materials.some((m) => m.id === "deck-balusters")).toBe(true);
+    expect(withRail.warnings.some((w) => w.includes("IRC R312.1"))).toBe(false);
+  });
 });

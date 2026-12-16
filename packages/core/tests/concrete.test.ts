@@ -96,4 +96,57 @@ describe("ready-mix purchase boundaries", () => {
     }
     expect(mismatches).toEqual([]);
   });
+
+  it("batches self-mix cement, sand, aggregate, and water for 1:2:3 and 1:2:4 ratios", () => {
+    const res123 = computeConcrete({
+      ...createDefaultConcreteInput("eu"),
+      shape: "slab",
+      supplyMode: "self-mix",
+      mixRatio: "1:2:3",
+      lengthMm: 4000,
+      widthMm: 3000,
+      thicknessMm: 100,
+      scenario: "tight",
+    });
+    expect(res123.selfMixBreakdown.cementBags).toBeGreaterThanOrEqual(16);
+    expect(res123.selfMixBreakdown.waterLiters).toBeGreaterThan(150);
+    expect(res123.materials.some((m) => m.id === "concrete-cement")).toBe(true);
+    expect(res123.materials.some((m) => m.id === "concrete-sand")).toBe(true);
+    expect(res123.materials.some((m) => m.id === "concrete-aggregate")).toBe(true);
+
+    const res124 = computeConcrete({
+      ...createDefaultConcreteInput("eu"),
+      shape: "slab",
+      supplyMode: "self-mix",
+      mixRatio: "1:2:4",
+      lengthMm: 4000,
+      widthMm: 3000,
+      thicknessMm: 100,
+      scenario: "tight",
+    });
+    expect(res124.selfMixBreakdown.cementBags).toBeLessThan(res123.selfMixBreakdown.cementBags);
+  });
+
+  it("includes vapor barrier, XPS foam, control joints, rebar chairs, tie wire, and form stakes for slabs", () => {
+    const res = computeConcrete({
+      ...createDefaultConcreteInput("us"),
+      includeVaporBarrier: true,
+      includeInsulation: true,
+      insulationThicknessMm: 50,
+      includeControlJoints: true,
+      includeRebar: true,
+      includeFormwork: true,
+    });
+    const ids = new Set(res.materials.map((m) => m.id));
+    expect(ids.has("concrete-vapor-barrier")).toBe(true);
+    expect(ids.has("concrete-xps-insulation")).toBe(true);
+    expect(ids.has("concrete-rebar-chairs")).toBe(true);
+    expect(ids.has("concrete-tie-wire")).toBe(true);
+    expect(ids.has("concrete-form-stakes")).toBe(true);
+    expect(ids.has("concrete-expansion-strip")).toBe(true);
+    expect(res.controlJointSpacingMm).toBe(3000);
+    expect(res.controlJointCutsAlongL).toBeGreaterThanOrEqual(1);
+    expect(res.controlJointCutsAlongW).toBeGreaterThanOrEqual(1);
+    expect(res.controlJointLinearM).toBeGreaterThan(0);
+  });
 });

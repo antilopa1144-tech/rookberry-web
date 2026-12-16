@@ -35,12 +35,13 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import DeckCutaway3D from "./DeckCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<DeckCalculatorInput>(createDefaultDeckInput("us"));
   let customPrices = $state<Record<string, number>>({});
-  let diagramTab = $state<"deck-plan" | "cut-plan">("deck-plan");
+  let diagramTab = $state<"deck-plan" | "3d-cutaway" | "cut-plan">("deck-plan");
   let showJoistsOverlay = $state(true);
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -182,10 +183,14 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          2D Decking &amp; Framing Blueprint
+          {diagramTab === "3d-cutaway"
+            ? "3D Structural Deck Cutaway"
+            : diagramTab === "cut-plan"
+              ? "1D Board Cut Optimization"
+              : "2D Decking & Framing Blueprint"}
         </h3>
         <p class="text-xs text-[var(--text-secondary)]">
-          {result.joistCount} joists · Offcut reuse saves boards across staggered courses
+          {result.joistCount} joists · {result.framingSummary.beamRows} doubled girder{result.framingSummary.beamRows === 1 ? "" : "s"} · {result.framingSummary.pierCount} concrete piers
         </p>
       </div>
 
@@ -208,6 +213,15 @@
           </button>
           <button
             type="button"
+            onclick={() => (diagramTab = "3d-cutaway")}
+            class="rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)]'}"
+          >
+            3D Cutaway
+          </button>
+          <button
+            type="button"
             onclick={() => (diagramTab = "cut-plan")}
             class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
@@ -219,7 +233,21 @@
       </div>
     </div>
 
-    {#if diagramTab === "deck-plan"}
+    {#if diagramTab === "3d-cutaway"}
+      <DeckCutaway3D
+        runLengthMm={result.runLengthMm}
+        crossWidthMm={result.crossWidthMm}
+        gapMm={result.input.gapMm}
+        placements={result.placements}
+        joistPositionsMm={result.joistPositionsMm}
+        framingSummary={result.framingSummary}
+        materialKind={result.boardPreset.materialKind}
+        includeFraming={result.input.includeFraming}
+        includeJoistTape={result.input.includeJoistTape ?? true}
+        includeFascia={result.input.includeFascia ?? true}
+        includeRailing={result.input.includeRailing ?? false}
+      />
+    {:else if diagramTab === "deck-plan"}
       <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-3">
         <svg
           viewBox={`0 0 ${result.runLengthMm} ${result.crossWidthMm}`}
@@ -405,7 +433,7 @@
         </select>
       </label>
 
-      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)] sm:col-span-2">
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
         Joist Spacing
         <select bind:value={input.joistSpacingMm} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
           {#each std.joistSpacings as sp (sp.valueMm)}
@@ -413,17 +441,72 @@
           {/each}
         </select>
       </label>
+
+      <SmartDimensionInput
+        label="Deck Height (Above Grade)"
+        valueMm={input.deckElevationMm ?? 600}
+        onchange={(v) => (input.deckElevationMm = v)}
+        {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "mm" : "in"}
+        style="inches-only"
+        metricUnit="mm"
+        minMm={200}
+        maxMm={3600}
+      />
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)] sm:col-span-2">
+        Structural Attachment
+        <select
+          value={input.attachedToHouse === false ? "freestanding" : "attached"}
+          onchange={(e) => (input.attachedToHouse = (e.currentTarget as HTMLSelectElement).value === "attached")}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value="attached">Attached to House (Ledger + Z-Flashing)</option>
+          <option value="freestanding">Freestanding (Extra Beam &amp; Piers)</option>
+        </select>
+      </label>
     </div>
 
-    <div class="flex flex-wrap gap-4 pt-1 text-xs font-medium text-[var(--text-primary)]">
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.includeFraming} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Include Joists, Hangers &amp; Piers
-      </label>
-      <label class="inline-flex items-center gap-2">
-        <input type="checkbox" bind:checked={input.includeFasteners} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Include Deck Screws / Clips
-      </label>
+    <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Substructure, Protection &amp; Guardrail</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs font-medium text-[var(--text-primary)]">
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeFraming} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Joists, Beams, Posts &amp; Piers
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeFasteners} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          {activeBoardPreset.materialKind === "composite" ? "Hidden Composite Clips" : "Exterior Deck Screws"}
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeJoistTape} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Butyl Joist Flashing Tape
+        </label>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" bind:checked={input.includeFascia} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Perimeter Rim Fascia
+        </label>
+        <label class="inline-flex items-center gap-2 sm:col-span-2">
+          <input type="checkbox" bind:checked={input.includeRailing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Guardrail Package (Posts, Rails &amp; Balusters)
+        </label>
+      </div>
+
+      {#if input.includeRailing}
+        <label class="mt-2 flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Railed Perimeter Sides
+          <select
+            value={input.railingSides ?? 3}
+            onchange={(e) => (input.railingSides = Number((e.currentTarget as HTMLSelectElement).value) as 1 | 2 | 3 | 4)}
+            class="field-input px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+          >
+            <option value={1}>1 Side (Front Edge Only)</option>
+            <option value={2}>2 Sides (Front + 1 Side)</option>
+            <option value={3}>3 Sides (Attached Standard)</option>
+            <option value={4}>4 Sides (Full Freestanding Perimeter)</option>
+          </select>
+        </label>
+      {/if}
     </div>
   </section>
 
