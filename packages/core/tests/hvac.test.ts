@@ -74,4 +74,15 @@ describe("HVAC BTU & Mini-Split Sizing Engine", () => {
     expect(res.materials).toEqual([]);
     expect(res.warnings.some((w) => w.includes("exceeds the single-unit"))).toBe(true);
   });
+
+  it("estimates annual kWh and SEER operating savings", () => {
+    const res = computeHvac({
+      ...createDefaultHvacInput("us"),
+      seerRating: 22,
+      electricityRatePerKwh: 0.2,
+    });
+    expect(res.estimatedAnnualKwh).toBeGreaterThan(200);
+    expect(res.estimatedAnnualCost).toBeGreaterThan(40);
+    expect(res.annualSavingsVs14Seer).toBeGreaterThan(0);
+  });
 });

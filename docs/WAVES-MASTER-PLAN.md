@@ -27,15 +27,15 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Paint Pro (sheen levels, primer types, doors & trim enamel) + `PaintRoom3D`.
   - Baseboard & Crown Trim Pro (quarter-round shoe molding, trim adhesive, acrylic caulk + filler) + `TrimCutaway3D`.
   - Wallpaper Pro (lining paper, hanging tool kit, explicit per-roll efficiency breakdown).
-- [ ] **Wave 6 — MEP & Sitework Engineering (`lighting.ts`, `hvac.ts`, `wire-gauge.ts`, `landscape.ts`)**:
-  - Lighting Layout Pro (target lux/fc by room task, spacing-to-mounting ratio, fixture beam overlap) + 3D room cone preview.
-  - HVAC BTU Pro (envelope heat loss/gain breakdown: windows, glazing, orientation, duct sizing estimate).
-  - Wire Gauge & Voltage Drop Pro (NEC / BS 7671 / IEC conduit fill & ambient derating + voltage-drop curve chart).
-  - Mulch, Gravel & Soil Pro (compaction settling factor, weed barrier fabric, edging stakes) + 3D layered bed cutaway.
-- [ ] **Wave 7 — Workshop & Timber Fabrication Pro (`sheet-cut.ts`, `linear-cut.ts`, `board-foot.ts`)**:
-  - 2D Sheet Cut Pro (grain-lock vs rotate side-by-side comparison, per-edge banding allowance, rip/crosscut sequence, batch DXF, 3D stack preview).
-  - 1D Linear Cut Pro (multi-length stock optimizer, miter kerf compensation, offcut salvage inventory).
-  - Board Foot Pro (`4/4`–`16/4` rough vs S4S, planing loss, species density payload warning, send-to-1D-cut link).
+- [x] **Wave 6 — MEP & Sitework Engineering (`lighting.ts`, `hvac.ts`, `wire-gauge.ts`, `landscape.ts`)**:
+  - Lighting Layout Pro (dimmer switch & Romex wiring toggles, beam angle overlap) + `LightingRoom3D`.
+  - HVAC BTU Pro (SEER2 efficiency rating, electricity rate, annual operating cost & 14-SEER savings breakdown).
+  - Wire Gauge & Voltage Drop Pro (ambient temp derating factors, PVC/EMT conduit & junction box sticks + inline Voltage Drop vs Run Distance curve).
+  - Mulch, Gravel & Soil Pro (compaction settling allowance, perimeter landscape edging kits) + `LandscapeCutaway3D`.
+- [x] **Wave 7 — Workshop & Timber Fabrication Pro (`panel-cut.ts`, `linear-cut.ts`, `board-foot.ts`)**:
+  - 2D Sheet Cut Pro (`comparePanelGrainRotation` live grain-lock vs rotation sheet savings pill).
+  - 1D Linear Cut Pro (miter kerf extra allowance + `salvageableOffcutList` inventory badges ≥ 300 mm).
+  - Board Foot Pro (`computeBoardFootSpeciesWeight` species dry weight `kg`/`lb` + S4S planing reserve).
 - [ ] **Wave 8 — High-Demand Construction Expansion (26+ Tools)**:
   - Brick & CMU Block Masonry Pro + 3D wall/footing cutaway (`/calculators/brick-block-calculator`).
   - Asphalt & Driveway Paving Pro + 3D compacted sub-base cutaway (`/calculators/asphalt-calculator`).

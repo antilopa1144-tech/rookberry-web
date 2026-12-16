@@ -11,6 +11,7 @@ export interface LinearCutPartInput {
 export interface LinearCutLayoutInput {
   stockLengthMm: number;
   sawKerfMm: number;
+  miterKerfExtraMm?: number;
   reusableOffcutMm: number;
   parts: LinearCutPartInput[];
 }
@@ -41,6 +42,7 @@ export interface LinearCutLayoutResult {
   purchasedLengthM: number;
   offcutLengthM: number;
   reusableOffcuts: number;
+  salvageableOffcutList: Array<{ stockIndex: number; lengthMm: number }>;
   wastePercent: number;
   errors: string[];
   notes: string[];
@@ -62,7 +64,8 @@ function round(value: number, digits = 2): number {
  */
 export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLayoutResult {
   const stockLengthMm = round(clamp(raw.stockLengthMm, 100, 20_000), 2);
-  const sawKerfMm = round(clamp(raw.sawKerfMm, 0, 25), 3);
+  const miterExtra = round(clamp(raw.miterKerfExtraMm ?? 0, 0, 20), 2);
+  const sawKerfMm = round(clamp(raw.sawKerfMm + miterExtra, 0, 35), 3);
   const reusableOffcutMm = round(clamp(raw.reusableOffcutMm, 0, stockLengthMm), 2);
 
   const parts = raw.parts
@@ -254,8 +257,13 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
   const purchasedMm = stock.length * stockLengthMm;
   const offcutMm = stock.reduce((sum, item) => sum + item.offcutMm, 0);
 
+  const salvageableOffcutList = stock
+    .filter((item) => item.offcutMm >= Math.max(300, reusableOffcutMm))
+    .map((item) => ({ stockIndex: item.index, lengthMm: item.offcutMm }))
+    .sort((a, b) => b.lengthMm - a.lengthMm);
+
   return {
-    input: { stockLengthMm, sawKerfMm, reusableOffcutMm, parts },
+    input: { stockLengthMm, sawKerfMm, miterKerfExtraMm: miterExtra, reusableOffcutMm, parts },
     stock,
     stockCount: stock.length,
     partCount: expanded.length,
@@ -263,6 +271,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     purchasedLengthM: round(purchasedMm / 1000, 3),
     offcutLengthM: round(offcutMm / 1000, 3),
     reusableOffcuts: stock.filter((item) => item.reusable).length,
+    salvageableOffcutList,
     wastePercent: purchasedMm > 0 ? round(((purchasedMm - exactMm) / purchasedMm) * 100, 1) : 0,
     errors,
     notes: [

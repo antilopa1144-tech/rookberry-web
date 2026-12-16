@@ -25,6 +25,7 @@
   } from "@lucide/svelte";
   import {
     calculatePanelCutLayout,
+    comparePanelGrainRotation,
     computeWorkshopQuoteDiff,
     computeWorkshopSheetQuote,
     decodeShareState,
@@ -242,6 +243,18 @@
 
   const parsedPaste = $derived(
     pasteText.trim() ? parseCutListTable(pasteText, unitSystem) : { rows: [], errors: [] },
+  );
+
+  const grainComparison = $derived(
+    comparePanelGrainRotation({
+      stockWidthMm,
+      stockHeightMm,
+      kerfMm,
+      edgeTrimMm,
+      minReusableOffcutMm,
+      allowRotation,
+      parts,
+    }),
   );
 
   const workshopQuote = $derived(
@@ -743,6 +756,14 @@
           <input type="checkbox" bind:checked={allowRotation} class="accent-[var(--accent-blueprint)]" />
           Allow 90° part rotation (ignore wood grain)
         </label>
+
+        {#if grainComparison.sheetsSaved > 0 || Math.abs(grainComparison.lockedWastePercent - grainComparison.freeWastePercent) >= 1}
+          <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+            {grainComparison.sheetsSaved > 0
+              ? `Rotation saves ${grainComparison.sheetsSaved} sheet${grainComparison.sheetsSaved > 1 ? "s" : ""} (${grainComparison.freeWastePercent}% vs ${grainComparison.lockedWastePercent}% waste)`
+              : `Free rotation: ${grainComparison.freeWastePercent}% waste vs ${grainComparison.lockedWastePercent}% grain-locked`}
+          </span>
+        {/if}
 
         <label class="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
           <span>Sheet Price ({currencySymbol})</span>

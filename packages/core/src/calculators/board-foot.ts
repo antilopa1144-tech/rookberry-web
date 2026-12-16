@@ -35,3 +35,37 @@ export function computeBoardFeet(rows: readonly LumberRow[], centsPerBf: number)
   if (scenarios.some(s => !Number.isSafeInteger(s.priceCents))) return null;
   return { lines, netBf, scenarios };
 }
+
+export type LumberSpecies = "pine" | "oak" | "walnut" | "maple" | "cedar";
+export type LumberGrade = "rough_sawn" | "s4s_surfaced";
+
+const SPECIES_DENSITY_KG_PER_M3: Record<LumberSpecies, { label: string; density: number }> = {
+  pine: { label: "Southern Yellow / White Pine", density: 510 },
+  cedar: { label: "Western Red Cedar", density: 370 },
+  oak: { label: "Red / White Oak", density: 705 },
+  maple: { label: "Hard Maple", density: 710 },
+  walnut: { label: "Black Walnut", density: 640 },
+};
+
+export function computeBoardFootSpeciesWeight(
+  totalBf: number,
+  species: LumberSpecies = "oak",
+  lumberGrade: LumberGrade = "rough_sawn",
+) {
+  const meta = SPECIES_DENSITY_KG_PER_M3[species] ?? SPECIES_DENSITY_KG_PER_M3.oak;
+  const planingWastePercent = lumberGrade === "s4s_surfaced" ? 15 : 0;
+  const adjustedBf = totalBf * (1 + planingWastePercent / 100);
+  // 1 board foot = 0.00235974 m³
+  const volumeM3 = Math.max(0, adjustedBf) * 0.002359737;
+  const totalWeightKg = Math.round(volumeM3 * meta.density);
+  const totalWeightLbs = Math.round(totalWeightKg * 2.20462);
+  return {
+    species,
+    speciesLabel: meta.label,
+    lumberGrade,
+    planingWastePercent,
+    adjustedBf,
+    totalWeightKg,
+    totalWeightLbs,
+  };
+}

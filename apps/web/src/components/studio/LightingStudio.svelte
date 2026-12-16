@@ -30,10 +30,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import LightingRoom3D from "./LightingRoom3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<LightingCalculatorInput>(createDefaultLightingInput("us"));
+  let diagramTab = $state<"2d-rcp" | "3d-cones">("2d-rcp");
   let customPrices = $state<Record<string, number>>({});
   let showBeamCones = $state(true);
   let showMathProof = $state(false);
@@ -141,17 +143,51 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- Reflected Ceiling Plan SVG -->
+  <!-- Reflected Ceiling Plan SVG or 3D Light Cones -->
   <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-      <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Reflected Ceiling Plan (RCP)</h3>
-      <label class="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-        <input type="checkbox" bind:checked={showBeamCones} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
-        Show Floor Light Cones
-      </label>
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+        {diagramTab === "3d-cones" ? "3D Recessed Downlights & Beam Overlap" : "2D Reflected Ceiling Plan (RCP)"}
+      </h3>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+          <input type="checkbox" bind:checked={showBeamCones} class="h-3.5 w-3.5 accent-[var(--accent-blueprint)]" />
+          Light Cones
+        </label>
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "2d-rcp")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-rcp'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            2D Ceiling Grid
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "3d-cones")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cones'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Light Cones
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+    {#if diagramTab === "3d-cones"}
+      <LightingRoom3D
+        roomLengthMm={result.input.roomLengthMm}
+        roomWidthMm={result.input.roomWidthMm}
+        ceilingHeightMm={result.input.ceilingHeightMm}
+        beamAngleDeg={result.input.beamAngleDeg}
+        points={result.points}
+        {showBeamCones}
+      />
+    {:else}
+      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
       <svg viewBox={`0 0 ${result.input.roomLengthMm} ${result.input.roomWidthMm}`} class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]" role="img" aria-label="Ceiling downlight coordinates">
         {#each result.points as pt (pt.id)}
           {#if showBeamCones}
@@ -184,7 +220,8 @@
           {/each}
         </div>
       </div>
-    </div>
+      </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Lighting layout inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -248,6 +285,25 @@
           }}
           class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
         />
+      </label>
+
+      <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)] sm:col-span-2">
+        <input
+          type="checkbox"
+          checked={input.includeWiringRomex ?? true}
+          onchange={(e) => (input.includeWiringRomex = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Include 14/2 Romex / 1.5 mm² Cable Coil
+      </label>
+      <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)] sm:col-span-2">
+        <input
+          type="checkbox"
+          checked={input.includeDimmerSwitch ?? true}
+          onchange={(e) => (input.includeDimmerSwitch = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Include LED Wall Dimmer Switch
       </label>
 
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">

@@ -780,3 +780,23 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     mathProof,
   };
 }
+
+export interface PanelGrainComparison {
+  lockedSheets: number;
+  lockedWastePercent: number;
+  freeSheets: number;
+  freeWastePercent: number;
+  sheetsSaved: number;
+}
+
+export function comparePanelGrainRotation(input: PanelCutInput): PanelGrainComparison {
+  const locked = calculatePanelCutLayout({ ...input, allowRotation: false });
+  const free = calculatePanelCutLayout({ ...input, allowRotation: true });
+  return {
+    lockedSheets: locked.totalSheets,
+    lockedWastePercent: locked.wastePercent,
+    freeSheets: free.totalSheets,
+    freeWastePercent: free.wastePercent,
+    sheetsSaved: Math.max(0, locked.totalSheets - free.totalSheets),
+  };
+}

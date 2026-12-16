@@ -54,4 +54,19 @@ describe("calculateLinearCutLayout", () => {
       expect(board.usedMm).toBeLessThanOrEqual(1006.01);
     }
   });
+
+  it("collects salvageable offcuts >= 300 mm and honors miter kerf extra allowance", () => {
+    const res = calculateLinearCutLayout({
+      stockLengthMm: 2400,
+      sawKerfMm: 3,
+      miterKerfExtraMm: 4,
+      reusableOffcutMm: 300,
+      parts: [
+        { id: "m1", label: "Trim", lengthMm: 1000, quantity: 2 },
+      ],
+    });
+    expect(res.stockCount).toBe(1);
+    expect(res.salvageableOffcutList.length).toBe(1);
+    expect(res.salvageableOffcutList[0]!.lengthMm).toBeGreaterThan(350);
+  });
 });

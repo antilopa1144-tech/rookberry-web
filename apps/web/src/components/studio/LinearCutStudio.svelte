@@ -47,6 +47,7 @@
   let stockPresetId = $state("us-2x4-8");
   let stockLengthMm = $state(2438.4);
   let sawKerfMm = $state(3.175);
+  let miterKerfExtraMm = $state(0);
   let reusableOffcutMm = $state(304.8);
   let parts = $state<LinearCutPartInput[]>(
     LINEAR_CUT_STARTERS.us[0]!.parts.map((p) => ({ ...p })),
@@ -82,6 +83,7 @@
     const inputSnapshot = {
       stockLengthMm,
       sawKerfMm,
+      miterKerfExtraMm,
       reusableOffcutMm,
       parts: parts.map((p) => ({
         id: p.id,
@@ -340,6 +342,17 @@
           minMm={0}
           maxMm={stockLengthMm}
         />
+        <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+          Miter Kerf Extra (mm)
+          <input
+            type="number"
+            min={0}
+            max={20}
+            step="0.5"
+            bind:value={miterKerfExtraMm}
+            class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+          />
+        </label>
       </div>
     </div>
 
@@ -470,6 +483,17 @@
           </div>
         </div>
       </div>
+
+      {#if result.salvageableOffcutList && result.salvageableOffcutList.length > 0}
+        <div class="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-structural)] pb-3 text-[11px]">
+          <span class="font-semibold text-[var(--text-secondary)]">Salvageable Drops:</span>
+          {#each result.salvageableOffcutList.slice(0, 6) as drop (drop.stockIndex)}
+            <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--text-primary)]">
+              Stock #{drop.stockIndex}: {formatMm(drop.lengthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+            </span>
+          {/each}
+        </div>
+      {/if}
 
       <!-- Action Toolbar -->
       <div class="flex flex-wrap items-center gap-2">

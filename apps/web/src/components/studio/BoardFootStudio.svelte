@@ -4,9 +4,12 @@
   import { ArrowRight, Check, FolderPlus, Plus, Trash2 } from "@lucide/svelte";
   import {
     computeBoardFeet,
+    computeBoardFootSpeciesWeight,
     encodeShareState,
     formatMm,
     LINEAR_STOCK_PRESETS,
+    type LumberGrade,
+    type LumberSpecies,
     type MarketStandard,
     type ScenarioId,
   } from "@kerfkit/core";
@@ -41,6 +44,11 @@
   ] as const;
 
   let addedMessage = $state<string | null>(null);
+  let species = $state<LumberSpecies>("oak");
+  let lumberGrade = $state<LumberGrade>("rough_sawn");
+  const speciesCalc = $derived(
+    order ? computeBoardFootSpeciesWeight(order.bf, species, lumberGrade) : null,
+  );
 
   const cutOptimizerHref = $derived.by(() => {
     if (!result || !order) return "/tools/cut-list-optimizer";
@@ -135,6 +143,25 @@
       Price per board foot ({symbol})
       <input type="number" class="field-input w-28 px-3 py-2 font-mono-num" min="0" max="100000" step="0.01" bind:value={prices[regionStore.marketStandard]} />
     </label>
+    <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Wood Species (Weight Est.)
+        <select bind:value={species} class="field-input px-2.5 py-1.5 text-xs text-[var(--text-primary)]">
+          <option value="oak">Red / White Oak (~705 kg/m³)</option>
+          <option value="maple">Hard Maple (~710 kg/m³)</option>
+          <option value="walnut">Black Walnut (~640 kg/m³)</option>
+          <option value="pine">Southern / White Pine (~510 kg/m³)</option>
+          <option value="cedar">Western Red Cedar (~370 kg/m³)</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Milling Grade
+        <select bind:value={lumberGrade} class="field-input px-2.5 py-1.5 text-xs text-[var(--text-primary)]">
+          <option value="rough_sawn">Rough-Sawn (4/4–8/4 Tally)</option>
+          <option value="s4s_surfaced">S4S Planed (+15% Planing Allowance)</option>
+        </select>
+      </label>
+    </div>
     <p class="mt-2 text-xs text-[var(--text-secondary)]">Example values only. Use zero to skip pricing. Tax and delivery excluded.</p>
   </section>
   <section id="estimate" class="studio-output" aria-label="Lumber order">
@@ -160,6 +187,19 @@
       {/each}
       {#if rate > 0}
         <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-base font-bold"><span>Estimated total</span><span class="font-mono-num">{symbol}{(order.priceCents / 100).toFixed(2)}</span></div>
+      {/if}
+      {#if speciesCalc}
+        <div class="mt-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[var(--text-secondary)]">Est. Payload ({speciesCalc.speciesLabel})</span>
+            <strong class="font-mono-num text-[var(--text-primary)]">{speciesCalc.totalWeightKg.toLocaleString("en-US")} kg · {speciesCalc.totalWeightLbs.toLocaleString("en-US")} lb</strong>
+          </div>
+          {#if speciesCalc.planingWastePercent > 0}
+            <div class="font-mono-num mt-0.5 text-[11px] text-[var(--accent-brass)]">
+              Includes +15% S4S milling stock ({bf(speciesCalc.adjustedBf)} gross BF needed)
+            </div>
+          {/if}
+        </div>
       {/if}
       <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-structural)] pt-4">
         <button

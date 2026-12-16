@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeBoardFeet } from "../src/calculators/board-foot";
+import { computeBoardFeet, computeBoardFootSpeciesWeight } from "../src/calculators/board-foot";
 
 const board = { thicknessMm: 25.4, widthMm: 152.4, lengthMm: 2438.4, count: 10 };
 describe("board foot tally", () => {
@@ -24,5 +24,13 @@ describe("board foot tally", () => {
     expect(computeBoardFeet([{ ...board, count: 1.5 }], 5)).toBeNull();
     expect(computeBoardFeet([{ ...board, widthMm: NaN }], 5)).toBeNull();
     expect(computeBoardFeet([board], -1)).toBeNull();
+  });
+
+  it("computes species dry weight and S4S planing waste allowance", () => {
+    const rough = computeBoardFootSpeciesWeight(100, "oak", "rough_sawn");
+    const s4s = computeBoardFootSpeciesWeight(100, "oak", "s4s_surfaced");
+    expect(rough.totalWeightKg).toBeGreaterThan(150);
+    expect(s4s.adjustedBf).toBeCloseTo(115, 4);
+    expect(s4s.totalWeightLbs).toBeGreaterThan(rough.totalWeightLbs);
   });
 });

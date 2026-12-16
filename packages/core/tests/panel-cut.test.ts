@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { calculatePanelCutLayout, PANEL_STOCK_PRESETS } from "../src/layouts/panel-cut";
+import {
+  calculatePanelCutLayout,
+  comparePanelGrainRotation,
+  PANEL_STOCK_PRESETS,
+} from "../src/layouts/panel-cut";
 import { MM_PER_FOOT, MM_PER_INCH } from "../src/units/dimension";
 
 describe("calculatePanelCutLayout", () => {
@@ -136,5 +140,19 @@ describe("calculatePanelCutLayout", () => {
     expect(res.scenarios[0]!.sheets).toBe(2);
     expect(res.scenarios[1]!.sheets).toBe(3);
     expect(res.scenarios[2]!.sheets).toBe(3);
+  });
+
+  it("compares grain-locked vs free rotation sheet counts via comparePanelGrainRotation", () => {
+    const cmp = comparePanelGrainRotation({
+      stockWidthMm: 4 * MM_PER_FOOT,
+      stockHeightMm: 8 * MM_PER_FOOT,
+      kerfMm: 3,
+      edgeTrimMm: 0,
+      minReusableOffcutMm: 300,
+      allowRotation: true,
+      parts: [{ id: "p1", label: "Rail", widthMm: 2200, heightMm: 400, quantity: 3, canRotate: true }],
+    });
+    expect(cmp.freeSheets).toBe(1);
+    expect(cmp.lockedSheets).toBe(0);
   });
 });

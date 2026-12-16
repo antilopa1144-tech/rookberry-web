@@ -26,6 +26,8 @@ export interface LightingCalculatorInput {
   pattern: LightingPattern;
   columnsOverride?: number | null;
   rowsOverride?: number | null;
+  includeDimmerSwitch?: boolean;
+  includeWiringRomex?: boolean;
 }
 
 export interface LightFixturePoint {
@@ -85,6 +87,8 @@ export function createDefaultLightingInput(
     pattern: "grid",
     columnsOverride: null,
     rowsOverride: null,
+    includeDimmerSwitch: true,
+    includeWiringRomex: true,
   };
 }
 
@@ -97,6 +101,8 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
   const beamAngleDeg = clamp(raw.beamAngleDeg, 30, 140);
 
   const roomAreaM2 = (roomLengthMm * roomWidthMm) / 1_000_000;
+  const includeDimmerSwitch = raw.includeDimmerSwitch ?? true;
+  const includeWiringRomex = raw.includeWiringRomex ?? true;
   const targetLux = ROOM_LUX_TARGETS[raw.roomType].targetLux;
   const utilizationFactor = 0.72;
   const recommendedCount = Math.max(2, Math.ceil((roomAreaM2 * targetLux) / (fixtureLumens * utilizationFactor)));
@@ -171,7 +177,10 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       defaultUnitPrice: 22,
       affiliateQuery: "6 inch led recessed wafer light",
     },
-    {
+  ];
+
+  if (includeWiringRomex) {
+    materials.push({
       id: "light-wire",
       category: "framing",
       name: isUs
@@ -186,8 +195,11 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       packSizeLabel: isUs ? "250 ft coil" : "50 m coil",
       defaultUnitPrice: isUs ? 92 : 48,
       affiliateQuery: "14/2 nm-b electrical wire",
-    },
-    {
+    });
+  }
+
+  if (includeDimmerSwitch) {
+    materials.push({
       id: "light-dimmer",
       category: "fasteners",
       name: "LED-Compatible Wall Dimmer Switch",
@@ -198,8 +210,8 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       packSizeLabel: "Single pole / 3-way",
       defaultUnitPrice: 26,
       affiliateQuery: "led dimmer wall switch",
-    },
-  ];
+    });
+  }
 
   const warnings: string[] = [];
   const minClearanceMm = 250;
@@ -237,7 +249,16 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
   ];
 
   return {
-    input: { ...raw, roomLengthMm, roomWidthMm, ceilingHeightMm, fixtureLumens, beamAngleDeg },
+    input: {
+      ...raw,
+      roomLengthMm,
+      roomWidthMm,
+      ceilingHeightMm,
+      fixtureLumens,
+      beamAngleDeg,
+      includeDimmerSwitch,
+      includeWiringRomex,
+    },
     roomAreaM2: round(roomAreaM2, 2),
     recommendedCount,
     columns,

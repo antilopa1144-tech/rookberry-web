@@ -288,7 +288,31 @@
           <input type="checkbox" bind:checked={input.includeGroundAndHardware} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
           Include Breaker &amp; Staples
         </label>
+        <label class="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={input.includeConduitAndBoxes ?? false}
+            onchange={(e) => (input.includeConduitAndBoxes = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Include PVC / EMT Conduit Sticks
+        </label>
       </div>
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)] sm:col-span-2">
+        Ambient Temperature Rating (Derating: ×{result.tempDeratingFactor})
+        <select
+          value={input.ambientTempC ?? 30}
+          onchange={(e) => (input.ambientTempC = Number((e.currentTarget as HTMLSelectElement).value))}
+          class="field-input font-mono-num px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value={30}>≤ 30°C / 86°F (1.00× Standard)</option>
+          <option value={35}>35°C / 95°F (0.94× Warm)</option>
+          <option value={40}>40°C / 104°F (0.88× Hot Conduit)</option>
+          <option value={45}>45°C / 113°F (0.82× Attic / Roof)</option>
+          <option value={50}>50°C / 122°F (0.75× Extreme Ambient)</option>
+        </select>
+      </label>
     </div>
   </section>
 
@@ -410,6 +434,27 @@
           <text x="523" y="126" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">5.0% Feeder Max</text>
           <text x="20" y="126" fill="var(--text-secondary)" font-size="10" class="font-mono-num">0%</text>
         </svg>
+
+        {#if result.voltageDropCurve.length >= 2}
+          {@const curvePoints = result.voltageDropCurve.map((pt, i) => {
+            const x = 36 + (i / (result.voltageDropCurve.length - 1)) * 568;
+            const y = 84 - Math.min(72, (pt.dropPercent / 6) * 72);
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          }).join(" ")}
+          <div class="mt-3 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-2.5">
+            <div class="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+              <span class="font-semibold text-[var(--text-primary)]">Voltage Drop vs Run Distance Curve</span>
+              <span class="font-mono-num">0 → {result.voltageDropCurve[result.voltageDropCurve.length - 1]?.lengthM} m</span>
+            </div>
+            <svg viewBox="0 0 640 96" class="h-20 w-full" role="img" aria-label="Voltage drop vs cable distance curve">
+              <line x1="36" y1="48" x2="604" y2="48" stroke="var(--accent-blueprint)" stroke-dasharray="4 3" stroke-opacity="0.55" stroke-width="1.2" />
+              <text x="608" y="51" font-size="9" fill="var(--accent-blueprint)" class="font-mono-num">3%</text>
+              <line x1="36" y1="24" x2="604" y2="24" stroke="var(--accent-brass)" stroke-dasharray="4 3" stroke-opacity="0.55" stroke-width="1.2" />
+              <text x="608" y="27" font-size="9" fill="var(--accent-brass)" class="font-mono-num">5%</text>
+              <polyline fill="none" stroke="var(--accent-brass)" stroke-width="2.4" points={curvePoints} />
+            </svg>
+          </div>
+        {/if}
 
         <!-- Neighbor gauge comparison -->
         <div class="mt-3 overflow-x-auto">

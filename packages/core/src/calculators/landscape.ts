@@ -134,6 +134,8 @@ export interface LandscapeCalculatorInput {
   beds: LandscapeBedInput[];
   scenario: ScenarioId;
   includeFabric: boolean;
+  compactionPercent?: number;
+  includeEdging?: boolean;
 }
 
 export interface LandscapeScenarioSummary {
@@ -152,6 +154,7 @@ export interface LandscapeCalculatorResult {
   totalAreaM2: number;
   exactVolumeM3: number;
   exactWeightKg: number;
+  perimeterM: number;
   scenarios: Record<ScenarioId, LandscapeScenarioSummary>;
   activeScenario: LandscapeScenarioSummary;
   materials: MaterialLineItem[];
@@ -310,11 +313,19 @@ export function createDefaultLandscapeInput(
     beds: preset.beds.map((b) => ({ ...b })),
     scenario: "recommended",
     includeFabric: true,
+    compactionPercent: preset.materialId === "gravel" || preset.materialId === "topsoil" ? 15 : 10,
+    includeEdging: false,
   };
 }
 
 export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalculatorResult {
   const spec = LANDSCAPE_MATERIALS[raw.materialId] ?? LANDSCAPE_MATERIALS.mulch;
+  const compactionPercent = clamp(
+    raw.compactionPercent ?? (spec.id === "gravel" || spec.id === "topsoil" || spec.id === "sand" ? 15 : 10),
+    0,
+    30,
+  );
+  const includeEdging = raw.includeEdging ?? false;
   const beds = raw.beds.slice(0, 20).map((b) => ({
     ...b,
     lengthMm: clamp(b.lengthMm, 200, 100_000),
@@ -325,14 +336,20 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
 
   let totalAreaM2 = 0;
   let exactVolumeM3 = 0;
+  let perimeterM = 0;
 
   for (const bed of beds) {
     const areaM2 =
       bed.shape === "circle"
         ? (Math.PI * (bed.diameterMm / 2) ** 2) / 1_000_000
         : (bed.lengthMm * bed.widthMm) / 1_000_000;
+    const perimMm =
+      bed.shape === "circle"
+        ? Math.PI * bed.diameterMm
+        : 2 * (bed.lengthMm + bed.widthMm);
     totalAreaM2 += areaM2;
-    exactVolumeM3 += areaM2 * (bed.depthMm / 1000);
+    exactVolumeM3 += areaM2 * (bed.depthMm / 1000) * (1 + compactionPercent / 100);
+    perimeterM += perimMm / 1000;
   }
 
   const exactWeightKg = exactVolumeM3 * spec.densityKgPerM3;
@@ -403,13 +420,30 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       id: "landscape-fabric",
       category: "finishing",
       name: isUs ? "Heavy-Duty Landscape Weed Fabric (3' × 50')" : "Geotextile Weed Membrane (1 × 15 m)",
-      subtitle: "Covers all zones with 10% seam overlap",
+      subtitle: "Covers all zones with 10% seam overlap + securing U-staples",
       exactQtyLabel: formatArea(totalAreaM2, raw.unitSystem),
       purchaseCount: rolls,
       purchaseUnitLabel: rolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatArea(rollM2, raw.unitSystem),
       defaultUnitPrice: isUs ? 26 : 24,
       affiliateQuery: "landscape weed barrier fabric",
+    });
+  }
+
+  if (includeEdging && perimeterM > 0) {
+    const kitLenM = isUs ? 6.1 : 6.0;
+    const edgingKits = Math.max(1, Math.ceil((perimeterM * 1.05) / kitLenM));
+    materials.push({
+      id: "landscape-edging",
+      category: "framing",
+      name: isUs ? "No-Dig Landscape Edging Kit (20 ft + Stakes)" : "Flexible Steel / Polymer Bed Border (6 m + Pegs)",
+      subtitle: `Perimeter border (${round(perimeterM, 1)} m) prevents gravel/mulch migration`,
+      exactQtyLabel: `${round(perimeterM, 1)} m`,
+      purchaseCount: edgingKits,
+      purchaseUnitLabel: edgingKits === 1 ? "kit" : "kits",
+      packSizeLabel: isUs ? "20 ft coil + 12 stakes" : "6 m strip + pegs",
+      defaultUnitPrice: isUs ? 34 : 32,
+      affiliateQuery: "landscape garden edging border stakes",
     });
   }
 
@@ -439,11 +473,12 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
   }
 
   return {
-    input: { ...raw, beds },
+    input: { ...raw, beds, compactionPercent, includeEdging },
     materialSpec: spec,
     totalAreaM2: round(totalAreaM2, 2),
     exactVolumeM3: round(exactVolumeM3, 3),
     exactWeightKg: Math.round(exactWeightKg),
+    perimeterM: round(perimeterM, 2),
     scenarios,
     activeScenario,
     materials,

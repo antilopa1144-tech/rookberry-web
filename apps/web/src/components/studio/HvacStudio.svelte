@@ -255,6 +255,36 @@
         Regular Occupants
         <input type="number" min={1} max={20} bind:value={input.occupants} class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]" />
       </label>
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        System SEER2 Rating
+        <select
+          value={input.seerRating ?? 18}
+          onchange={(e) => (input.seerRating = Number((e.currentTarget as HTMLSelectElement).value))}
+          class="field-input font-mono-num px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value={14}>14 SEER2 (Baseline)</option>
+          <option value={16}>16 SEER2 (Standard)</option>
+          <option value={18}>18 SEER2 (Inverter)</option>
+          <option value={22}>22 SEER2 (High Efficiency)</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Electricity Rate ({currencySymbol}/kWh)
+        <input
+          type="number"
+          min={0.05}
+          max={1.5}
+          step="0.01"
+          value={input.electricityRatePerKwh ?? (market === "us" ? 0.16 : 0.28)}
+          oninput={(e) => {
+            const v = Number((e.currentTarget as HTMLInputElement).value);
+            if (Number.isFinite(v)) input.electricityRatePerKwh = v;
+          }}
+          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      </label>
     </div>
 
     <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
@@ -372,6 +402,21 @@
               </span>
             </div>
           {/each}
+        </div>
+
+        <div class="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--border-structural)] pt-3 text-xs sm:grid-cols-3">
+          <div class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+            <span class="text-[var(--text-secondary)]">Annual Energy:</span>
+            <strong class="font-mono-num ml-1 text-[var(--text-primary)]">{result.estimatedAnnualKwh.toLocaleString("en-US")} kWh</strong>
+          </div>
+          <div class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+            <span class="text-[var(--text-secondary)]">Est. Operating Cost:</span>
+            <strong class="font-mono-num ml-1 text-[var(--text-primary)]">{currencySymbol}{result.estimatedAnnualCost}/yr</strong>
+          </div>
+          <div class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+            <span class="text-[var(--text-secondary)]">Savings vs 14 SEER:</span>
+            <strong class="font-mono-num ml-1 text-[var(--status-reusable)]">+{currencySymbol}{result.annualSavingsVs14Seer}/yr</strong>
+          </div>
         </div>
       </div>
 

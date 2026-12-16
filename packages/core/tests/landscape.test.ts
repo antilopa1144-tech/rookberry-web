@@ -14,4 +14,15 @@ describe("computeLandscape", () => {
     );
     expect(res.materials.some((m) => m.id === "landscape-fabric")).toBe(true);
   });
+
+  it("adds compaction volume and perimeter edging kit when enabled", () => {
+    const base = createDefaultLandscapeInput("uk");
+    const res = computeLandscape({
+      ...base,
+      compactionPercent: 20,
+      includeEdging: true,
+    });
+    expect(res.perimeterM).toBeGreaterThan(10);
+    expect(res.materials.some((m) => m.id === "landscape-edging")).toBe(true);
+  });
 });

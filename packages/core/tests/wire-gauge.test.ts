@@ -120,4 +120,19 @@ describe("Wire Gauge & Voltage Drop Engine", () => {
     expect(res.materials).toEqual([]);
     expect(res.warnings.some((w) => w.includes("exceeds single-run table"))).toBe(true);
   });
+
+  it("applies high-ambient derating, adds conduit option, and generates voltage drop curve", () => {
+    const res = computeWireGauge({
+      ...createDefaultWireGaugeInput("us"),
+      voltage: 120,
+      loadAmps: 20,
+      oneWayLengthMm: 20 * MM_PER_FOOT,
+      ambientTempC: 45,
+      includeConduitAndBoxes: true,
+    });
+    expect(res.tempDeratingFactor).toBe(0.82);
+    expect(res.recommendedSize?.id).toBe("10");
+    expect(res.voltageDropCurve.length).toBe(7);
+    expect(res.materials.some((m) => m.id === "wire-conduit")).toBe(true);
+  });
 });

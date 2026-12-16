@@ -37,10 +37,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import LandscapeCutaway3D from "./LandscapeCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<LandscapeCalculatorInput>(createDefaultLandscapeInput("us"));
+  let diagramTab = $state<"2d-section" | "3d-cutaway">("2d-section");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -190,12 +192,12 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- Cross-Section Depth & Density Blueprint (T1.3) -->
+  <!-- Cross-Section Depth & Density Blueprint or 3D Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          Layer Cross-Section &amp; Density Profile
+          {diagramTab === "3d-cutaway" ? "3D Garden Bed & Weed Barrier Cutaway" : "Layer Cross-Section & Density Profile"}
         </h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
           {result.materialSpec.label} · Assumed density:
@@ -204,17 +206,47 @@
             : `${densityLbPerYd3.toLocaleString("en-US")} lb/yd³ (${result.materialSpec.densityKgPerM3} kg/m³)`}
         </p>
       </div>
-      <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
-        {formatWeight(result.activeScenario.weightKg, market)} total
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
+          {formatWeight(result.activeScenario.weightKg, market)} total
+        </span>
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "2d-section")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-section'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            2D Section
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "3d-cutaway")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Cutaway
+          </button>
+        </div>
+      </div>
     </div>
 
-    <svg
-      viewBox="0 0 560 185"
-      class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/85"
-      role="img"
-      aria-label="Cross section of material spread depth over compacted soil base"
-    >
+    {#if diagramTab === "3d-cutaway"}
+      <LandscapeCutaway3D
+        materialId={result.input.materialId}
+        {avgDepthMm}
+        includeFabric={result.input.includeFabric}
+        includeEdging={result.input.includeEdging ?? false}
+      />
+    {:else}
+      <svg
+        viewBox="0 0 560 185"
+        class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/85"
+        role="img"
+        aria-label="Cross section of material spread depth over compacted soil base"
+      >
       <!-- Subgrade / native soil -->
       <rect x="24" y="114" width="410" height="44" rx="3" class="fill-[var(--control)] stroke-[var(--border-strong)]" stroke-width="1" />
       <text x="229" y="140" text-anchor="middle" class="fill-[var(--text-secondary)] text-[11px] font-medium">
@@ -250,6 +282,7 @@
         Weight varies with moisture content &amp; aggregate gradation. Verify truck payload before bulk pickup.
       </text>
     </svg>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Landscape inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -394,10 +427,35 @@
       {/each}
     </div>
 
-    <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-      <input type="checkbox" bind:checked={input.includeFabric} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-      Include Landscape Weed Fabric Rolls
-    </label>
+    <div class="space-y-3 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3">
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Settling &amp; Compaction Allowance ({input.compactionPercent ?? 10}%)
+        <select
+          value={input.compactionPercent ?? 10}
+          onchange={(e) => (input.compactionPercent = Number((e.currentTarget as HTMLSelectElement).value))}
+          class="field-input font-mono-num px-2.5 py-1.5 text-sm text-[var(--text-primary)]"
+        >
+          <option value={0}>0% (Loose Exact Volume)</option>
+          <option value={10}>10% (Mulch Settling)</option>
+          <option value={15}>15% (Gravel / Topsoil Compaction)</option>
+          <option value={20}>20% (Heavy Plate Compaction)</option>
+        </select>
+      </label>
+
+      <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+        <input type="checkbox" bind:checked={input.includeFabric} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+        Include Landscape Weed Fabric Rolls
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeEdging ?? false}
+          onchange={(e) => (input.includeEdging = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Include Perimeter Landscape Edging Kit
+      </label>
+    </div>
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Landscape takeoff results">

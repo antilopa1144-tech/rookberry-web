@@ -27,4 +27,14 @@ describe("computeLighting", () => {
     expect(res.layoutConflict).toBe(true);
     expect(res.warnings.some((w) => w.includes("minimum fixture cutout spacing"))).toBe(true);
   });
+
+  it("omits dimmer switch or wiring roll when toggled off", () => {
+    const res = computeLighting({
+      ...createDefaultLightingInput("us"),
+      includeDimmerSwitch: false,
+      includeWiringRomex: false,
+    });
+    expect(res.materials.some((m) => m.id === "light-dimmer")).toBe(false);
+    expect(res.materials.some((m) => m.id === "light-wire")).toBe(false);
+  });
 });

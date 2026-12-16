@@ -34,6 +34,8 @@ export interface HvacCalculatorInput {
   isKitchen: boolean;
   includeInstallKit: boolean;
   scenario: ScenarioId;
+  seerRating?: number;
+  electricityRatePerKwh?: number;
 }
 
 export interface HvacLoadBreakdownItem {
@@ -69,6 +71,9 @@ export interface HvacCalculatorResult {
   estimatedCircuitAmps: number;
   recommendedBreakerAmps: number;
   oversizingRatio: number;
+  estimatedAnnualKwh: number;
+  estimatedAnnualCost: number;
+  annualSavingsVs14Seer: number;
   loadBreakdown: HvacLoadBreakdownItem[];
   scenarios: HvacScenarioSummary[];
   activeScenario: HvacScenarioSummary;
@@ -258,6 +263,8 @@ export function createDefaultHvacInput(
     isKitchen: preset.isKitchen,
     includeInstallKit: true,
     scenario: "recommended",
+    seerRating: 18,
+    electricityRatePerKwh: marketStandard === "us" ? 0.16 : 0.28,
   };
 }
 
@@ -268,6 +275,8 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const ceilingHeightMm = clamp(raw.ceilingHeightMm, 2000, 6000);
   const windowCount = Math.round(clamp(raw.windowCount, 0, 20));
   const occupants = Math.round(clamp(raw.occupants, 1, 20));
+  const seerRating = clamp(raw.seerRating ?? 18, 12, 30);
+  const electricityRatePerKwh = clamp(raw.electricityRatePerKwh ?? (isUs ? 0.16 : 0.28), 0.05, 1.5);
 
   const areaM2 = round((roomLengthMm * roomWidthMm) / 1_000_000, 2);
 
@@ -344,6 +353,14 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const oversizingRatio = exceedsTable
     ? 0
     : round((activeScenario.equipmentKw * 1000) / Math.max(1, adjustedLoadWatts), 2);
+
+  // Approx 900 full-load equivalent operating hours/year scaled by SEER efficiency
+  const estBtu = exceedsTable ? adjustedBtuPerHr : activeScenario.equipmentBtuPerHr;
+  const equivHours = raw.climateZone === "hot_humid" || raw.climateZone === "warm" ? 1100 : 750;
+  const estimatedAnnualKwh = Math.round((estBtu * equivHours) / (seerRating * 1000));
+  const estimatedAnnualCost = round(estimatedAnnualKwh * electricityRatePerKwh, 0);
+  const base14Kwh = Math.round((estBtu * equivHours) / (14 * 1000));
+  const annualSavingsVs14Seer = Math.max(0, round((base14Kwh - estimatedAnnualKwh) * electricityRatePerKwh, 0));
 
   const materials: MaterialLineItem[] = exceedsTable
     ? []
@@ -442,6 +459,8 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       ceilingHeightMm,
       windowCount,
       occupants,
+      seerRating,
+      electricityRatePerKwh,
     },
     areaM2,
     baseWatts: Math.round(baseWatts),
@@ -453,6 +472,9 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
     estimatedCircuitAmps,
     recommendedBreakerAmps,
     oversizingRatio,
+    estimatedAnnualKwh,
+    estimatedAnnualCost,
+    annualSavingsVs14Seer,
     loadBreakdown,
     scenarios,
     activeScenario,
