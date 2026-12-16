@@ -563,24 +563,22 @@
     const mat = pieceInstancedMesh.material as import("three").MeshStandardMaterial;
 
     if (visualMode === "cutmap") {
-      // Clear texture multiplication tint by dimming map influence slightly?
-      // Actually white base color + strong tint colors make whole (sage) vs cut (burnt orange) pop cleanly!
-      mat.roughness = 0.55;
+      mat.roughness = 0.82;
       for (let i = 0; i < pieceMetaList.length; i++) {
         const meta = pieceMetaList[i]!;
         if (meta.whole) {
-          // Calm architectural sage green with tiny variation
-          const delta = (seededRand(meta.seed * 7.1) - 0.5) * 0.05;
-          col.setHex(0x529172).offsetHSL(0, 0, delta);
-        } else {
-          // High-contrast signal orange for cut border pieces
+          // Calm architectural slate-emerald (distinct from green underlayment)
           const delta = (seededRand(meta.seed * 7.1) - 0.5) * 0.04;
-          col.setHex(0xe86c28).offsetHSL(0, 0, delta);
+          col.setHex(0x3f846b).offsetHSL(0, 0, delta);
+        } else {
+          // High-contrast signal amber-orange for cut border pieces
+          const delta = (seededRand(meta.seed * 7.1) - 0.5) * 0.04;
+          col.setHex(0xe56824).offsetHSL(0, 0, delta);
         }
         pieceInstancedMesh.setColorAt(i, col);
       }
     } else {
-      mat.roughness = surfaceMode === "wood" ? 0.44 : 0.34;
+      mat.roughness = surfaceMode === "wood" ? 0.54 : 0.48;
       for (let i = 0; i < pieceMetaList.length; i++) {
         const meta = pieceMetaList[i]!;
         // Subtle organic ±5% luminance & warmth variation per board/tile
@@ -669,10 +667,11 @@
         bevelEnabled: false,
       });
       groutGeom.rotateX(-Math.PI / 2);
-      const groutColor = tileFinish === "slate" ? 0x3b3d40 : 0xcfc9be;
+      const groutColor =
+        tileFinish === "slate" ? 0x2f3134 : tileFinish === "travertine" ? 0x8e8271 : 0x9b958b;
       const groutMat = new THREE.MeshStandardMaterial({
         color: groutColor,
-        roughness: 0.95,
+        roughness: 0.96,
         metalness: 0,
       });
       const groutMesh = new THREE.Mesh(groutGeom, groutMat);
@@ -716,10 +715,10 @@
       const finMat = new THREE.MeshStandardMaterial({
         map: finTex.map,
         bumpMap: finTex.bump,
-        bumpScale: surfaceMode === "wood" ? 0.0026 : 0.0018,
+        bumpScale: surfaceMode === "wood" ? 0.003 : 0.0022,
         roughnessMap: finTex.rough,
-        roughness: surfaceMode === "wood" ? 0.44 : 0.34,
-        metalness: 0.04,
+        roughness: surfaceMode === "wood" ? 0.54 : 0.48,
+        metalness: 0.02,
       });
 
       // Anti-tiling UV shift/flip per instance right inside MeshStandardMaterial's vertex shader
@@ -932,35 +931,66 @@
     dioramaRoot.add(shadowPlane);
   }
 
+  function updateWallVisibility(dt: number, snap = false) {
+    if (!camera || !controls) return;
+    const camDirX = camera.position.x - controls.target.x;
+    const camDirZ = camera.position.z - controls.target.z;
+    const horizLen = Math.hypot(camDirX, camDirZ);
+    const isTopDown = cameraPreset === "top" || horizLen < 0.45;
+
+    for (const entry of wallEntries) {
+      const dot =
+        horizLen > 0.01 ? (entry.nx * camDirX + entry.nz * camDirZ) / horizLen : 1;
+      const shouldHide = isTopDown || dot > 0.14;
+      const targetOpacity = shouldHide ? 0 : 1;
+      const curr = entry.materials[0]?.opacity ?? 1;
+      const next = snap ? targetOpacity : curr + (targetOpacity - curr) * Math.min(1, dt * 12);
+      for (const m of entry.materials) {
+        m.opacity = next;
+        m.depthWrite = next > 0.5;
+      }
+      entry.group.visible = next > 0.03;
+    }
+  }
+
   function flyToPreset(preset: "cutaway" | "top", instant = false) {
     cameraPreset = preset;
     if (!camera || !controls || !threeMod) return;
     const THREE = threeMod;
     const L = Math.max(0.9, roomLengthMm / 1000);
     const W = Math.max(0.9, roomWidthMm / 1000);
-    const radius = Math.hypot(L, W) * 0.85;
+    const aspect = Math.max(1.0, camera.aspect || 1.6);
 
     let goalPos: import("three").Vector3;
+    let goalTarget: import("three").Vector3;
     let goalFov: number;
     if (preset === "top") {
-      // Strictly vertical top-down blueprint view with tight FOV (near-orthographic)
+      // Strictly vertical axis-aligned top-down blueprint view (North = up, zero 45° skew!)
       goalFov = 18;
-      const heightNeeded = (Math.max(L, W) * 0.72) / Math.tan(THREE.MathUtils.degToRad(goalFov / 2));
-      goalPos = new THREE.Vector3(0.001, Math.max(3.5, heightNeeded), 0.001);
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(goalFov / 2));
+      const reqHForW = (W * 0.66) / halfTan;
+      const reqHForL = (L * 0.62) / (halfTan * aspect);
+      const heightNeeded = Math.max(3.8, reqHForW, reqHForL);
+      goalPos = new THREE.Vector3(0, heightNeeded, 0.002);
+      goalTarget = new THREE.Vector3(0, 0.08, 0);
     } else {
-      // Architectural isometric 45° cutaway aimed right at the front-right staircase corner
+      // Architectural isometric 45° cutaway with generous vertical breathing room for 1.0 m dollhouse walls
       goalFov = 32;
-      const dist = Math.max(2.6, radius * 1.45);
-      goalPos = new THREE.Vector3(dist * 0.72, dist * 0.62, dist * 0.72);
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(goalFov / 2));
+      const diag = Math.hypot(L, W);
+      const verticalExtent = diag * 0.42 + 1.25;
+      const dist = Math.max(3.8, (verticalExtent * 0.78) / halfTan);
+      goalPos = new THREE.Vector3(dist * 0.72, dist * 0.64, dist * 0.72);
+      goalTarget = new THREE.Vector3(0, 0.28, 0);
     }
 
-    const goalTarget = new THREE.Vector3(0, 0.08, 0);
     if (instant) {
       camera.position.copy(goalPos);
       camera.fov = goalFov;
       camera.updateProjectionMatrix();
       controls.target.copy(goalTarget);
       controls.update();
+      updateWallVisibility(1, true);
       camAnimActive = false;
       return;
     }
@@ -1001,7 +1031,7 @@
         webgl.shadowMap.enabled = true;
         webgl.shadowMap.type = THREE.PCFSoftShadowMap;
         webgl.toneMapping = THREE.ACESFilmicToneMapping;
-        webgl.toneMappingExposure = 1.06;
+        webgl.toneMappingExposure = 0.96;
         containerEl.appendChild(webgl.domElement);
         renderer = webgl;
 
@@ -1014,16 +1044,16 @@
         const roomEnv = new RoomEnvironment();
         envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
         scn.environment = envRenderTarget.texture;
-        scn.environmentIntensity = 0.45;
+        scn.environmentIntensity = 0.3;
         roomEnv.dispose();
         pmrem.dispose();
 
-        // Studio Lighting: Soft Hemisphere + Shadow-Casting Key Light + Warm Rim Fill
-        const hemi = new THREE.HemisphereLight(0xfffaf2, 0x7c8088, 0.85);
+        // Studio Lighting: Balanced Soft Hemisphere + Shadow-Casting Key Light + Cool Rim Fill
+        const hemi = new THREE.HemisphereLight(0xfffaf2, 0x7c8088, 0.78);
         scn.add(hemi);
 
-        const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.45);
-        keyLight.position.set(5.5, 8.2, 4.8);
+        const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.12);
+        keyLight.position.set(4.5, 7.6, 6.2);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.set(2048, 2048);
         keyLight.shadow.camera.near = 0.5;
@@ -1100,29 +1130,7 @@
           }
 
           controls.update();
-
-          // Smart Dollhouse Auto-Hide: hide any wall standing between camera & floor center
-          const camDirX = camera.position.x - controls.target.x;
-          const camDirZ = camera.position.z - controls.target.z;
-          const horizLen = Math.hypot(camDirX, camDirZ);
-          const isTopDown = cameraPreset === "top" || horizLen < 0.45;
-
-          for (const entry of wallEntries) {
-            const dot =
-              horizLen > 0.01
-                ? (entry.nx * camDirX + entry.nz * camDirZ) / horizLen
-                : 1;
-            const shouldHide = isTopDown || dot > 0.14;
-            const targetOpacity = shouldHide ? 0 : 1;
-            const curr = entry.materials[0]?.opacity ?? 1;
-            const next = curr + (targetOpacity - curr) * Math.min(1, dt * 10);
-            for (const m of entry.materials) {
-              m.opacity = next;
-              m.depthWrite = next > 0.5;
-            }
-            entry.group.visible = next > 0.03;
-          }
-
+          updateWallVisibility(dt, false);
           renderer.render(scene, camera);
         };
         animFrameId = requestAnimationFrame(animate);
@@ -1161,6 +1169,7 @@
 
     if (dioramaRoot && threeMod) {
       rebuildDiorama();
+      updateWallVisibility(1, true);
     }
   });
 
@@ -1200,7 +1209,7 @@
           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Box class="h-3.5 w-3.5" />
-        3D Cutaway
+        Iso 3D
       </button>
       <button
         type="button"
@@ -1210,7 +1219,7 @@
           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Layers class="h-3.5 w-3.5" />
-        Top 2D Plan
+        Top View
       </button>
     </div>
 
