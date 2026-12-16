@@ -1068,7 +1068,7 @@
           style="min-height:28px"
           onclick={() => (visualMode = "realism")}
           class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {visualMode === 'realism'
-            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
         >
           Realism
@@ -1078,7 +1078,7 @@
           style="min-height:28px"
           onclick={() => (visualMode = "cutmap")}
           class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {visualMode === 'cutmap'
-            ? 'bg-[var(--bg-surface)] text-[var(--accent-brass)] shadow-xs'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
         >
           <Scissors class="h-3.5 w-3.5" />

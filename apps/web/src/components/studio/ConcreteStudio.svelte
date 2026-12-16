@@ -487,7 +487,7 @@
         {/each}
       </nav>
       {#if stageView === "cutaway3d"}
-        <div class="mt-3 w-full">
+        <div class="mt-16 w-full px-3 sm:px-5">
           <ConcreteCutaway3D
             shape={result.input.shape}
             lengthMm={result.input.lengthMm}
