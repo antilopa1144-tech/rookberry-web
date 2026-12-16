@@ -14,6 +14,7 @@
     formatLinear,
     formatMm,
     getCountertopPresetsForMarket,
+    type CountertopEdgeProfile,
     type CountertopInput,
     type CountertopLayout,
     type MarketStandard,
@@ -25,10 +26,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import CountertopCutaway3D from "./CountertopCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<CountertopInput>(createDefaultCountertopInput("us", "imperial_frac"));
+  let diagramTab = $state<"2d-plan" | "3d-cutaway">("2d-plan");
   let roomLabel = $state("Kitchen");
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let addedMessage = $state<string | null>(null);
@@ -175,173 +178,218 @@
   const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
 </script>
 
-<div class="studio-workbench">
+<div class="studio-workbench has-plan">
   {#if !embed}
-    <StudioLinks />
+    <StudioLinks plan />
   {/if}
 
-  <!-- Left Column: Live 2D Countertop Plan & Material Schedule -->
-  <section id="estimate" class="studio-output space-y-5">
-      <div class="studio-canvas surface-card overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
-          <div>
-            <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
-              2D Countertop &amp; Backsplash Plan
-            </div>
-            <div class="text-sm font-semibold text-[var(--text-primary)]">
-              {formatArea(result.totalSurfaceAreaM2, unitSystem)} surface · {formatLinear(result.polishedEdgeM, unitSystem)} polished edge
-            </div>
-          </div>
-          <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {result.slabsToOrder} {result.activeScenario.unitLabel}
-            {#if result.input.includeBacksplash}
-              · {result.backsplashBoxes} tile boxes
-            {/if}
-          </div>
+  <!-- Top Stage: 2D Countertop Plan or 3D Kitchen Cutaway -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
+          {diagramTab === "3d-cutaway" ? "3D Kitchen Slab, Substrate & Tile Cutaway" : "2D Countertop & Backsplash Plan"}
         </div>
+        <div class="text-sm font-semibold text-[var(--text-primary)]">
+          {formatArea(result.totalSurfaceAreaM2, unitSystem)} surface · {formatLinear(result.polishedEdgeM, unitSystem)} polished edge
+        </div>
+      </div>
 
-        <div class="bg-[var(--bg-subtle)]/40 p-4">
-          <svg
-            viewBox="0 0 540 220"
-            class="h-auto w-full"
-            role="img"
-            aria-label="Kitchen countertop and island plan preview"
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono-num text-xs text-[var(--text-secondary)]">
+          {result.slabsToOrder} {result.activeScenario.unitLabel}
+          {#if result.input.includeBacksplash}
+            · {result.backsplashBoxes} tile boxes
+          {/if}
+        </span>
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "2d-plan")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-plan'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
-            <!-- Main Run -->
+            2D Plan
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "3d-cutaway")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Cutaway
+          </button>
+        </div>
+      </div>
+    </div>
+
+    {#if diagramTab === "3d-cutaway"}
+      <CountertopCutaway3D
+        layout={result.input.layout}
+        material={result.preset.material}
+        mainRunMm={result.input.mainRunMm}
+        leftWingMm={result.input.leftWingMm}
+        rightWingMm={result.input.rightWingMm}
+        depthMm={result.input.depthMm}
+        includeIsland={result.input.includeIsland}
+        islandLengthMm={result.input.islandLengthMm}
+        islandWidthMm={result.input.islandWidthMm}
+        sinkCutouts={result.input.sinkCutouts}
+        cooktopCutouts={result.input.cooktopCutouts}
+        includeBacksplash={result.input.includeBacksplash}
+        backsplashHeightMm={result.input.backsplashHeightMm}
+        edgeProfile={result.input.edgeProfile ?? "eased"}
+        includeSubstrate={result.input.includeSubstrate ?? false}
+      />
+    {:else}
+      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-4">
+        <svg
+          viewBox="0 0 540 220"
+          class="h-auto w-full"
+          role="img"
+          aria-label="Kitchen countertop and island plan preview"
+        >
+          <!-- Main Run -->
+          <rect
+            x={planSvg.ox}
+            y={planSvg.oy}
+            width={planSvg.drawMain}
+            height={planSvg.drawDepth}
+            fill="var(--bg-surface)"
+            stroke="var(--text-primary)"
+            stroke-width="1.8"
+          />
+          <!-- Backsplash highlight along top wall -->
+          {#if result.input.includeBacksplash}
+            <line
+              x1={planSvg.ox}
+              y1={planSvg.oy}
+              x2={planSvg.ox + planSvg.drawMain}
+              y2={planSvg.oy}
+              stroke="var(--accent-brass)"
+              stroke-width="3.5"
+            />
+          {/if}
+
+          <!-- Left Wing (L or U) -->
+          {#if result.input.layout === "l_shape" || result.input.layout === "u_shape"}
             <rect
               x={planSvg.ox}
-              y={planSvg.oy}
-              width={planSvg.drawMain}
-              height={planSvg.drawDepth}
+              y={planSvg.oy + planSvg.drawDepth}
+              width={planSvg.drawDepth}
+              height={Math.max(4, planSvg.drawLeft - planSvg.drawDepth)}
               fill="var(--bg-surface)"
               stroke="var(--text-primary)"
               stroke-width="1.8"
             />
-            <!-- Backsplash highlight along top wall -->
             {#if result.input.includeBacksplash}
               <line
                 x1={planSvg.ox}
                 y1={planSvg.oy}
-                x2={planSvg.ox + planSvg.drawMain}
-                y2={planSvg.oy}
+                x2={planSvg.ox}
+                y2={planSvg.oy + planSvg.drawLeft}
                 stroke="var(--accent-brass)"
                 stroke-width="3.5"
               />
             {/if}
+          {/if}
 
-            <!-- Left Wing (L or U) -->
-            {#if result.input.layout === "l_shape" || result.input.layout === "u_shape"}
-              <rect
-                x={planSvg.ox}
-                y={planSvg.oy + planSvg.drawDepth}
-                width={planSvg.drawDepth}
-                height={Math.max(4, planSvg.drawLeft - planSvg.drawDepth)}
-                fill="var(--bg-surface)"
-                stroke="var(--text-primary)"
-                stroke-width="1.8"
-              />
-              {#if result.input.includeBacksplash}
-                <line
-                  x1={planSvg.ox}
-                  y1={planSvg.oy}
-                  x2={planSvg.ox}
-                  y2={planSvg.oy + planSvg.drawLeft}
-                  stroke="var(--accent-brass)"
-                  stroke-width="3.5"
-                />
-              {/if}
-            {/if}
-
-            <!-- Right Wing (U) -->
-            {#if result.input.layout === "u_shape"}
-              <rect
-                x={planSvg.ox + planSvg.drawMain - planSvg.drawDepth}
-                y={planSvg.oy + planSvg.drawDepth}
-                width={planSvg.drawDepth}
-                height={Math.max(4, planSvg.drawRight - planSvg.drawDepth)}
-                fill="var(--bg-surface)"
-                stroke="var(--text-primary)"
-                stroke-width="1.8"
-              />
-              {#if result.input.includeBacksplash}
-                <line
-                  x1={planSvg.ox + planSvg.drawMain}
-                  y1={planSvg.oy}
-                  x2={planSvg.ox + planSvg.drawMain}
-                  y2={planSvg.oy + planSvg.drawRight}
-                  stroke="var(--accent-brass)"
-                  stroke-width="3.5"
-                />
-              {/if}
-            {/if}
-
-            <!-- Sink Cutout Preview -->
-            {#if result.input.sinkCutouts > 0}
-              <rect
-                x={planSvg.sinkX}
-                y={planSvg.sinkY}
-                width={planSvg.sinkW}
-                height={planSvg.sinkH}
-                rx="3"
-                fill="var(--bg-subtle)"
-                stroke="var(--accent-brass)"
-                stroke-dasharray="3 2"
-                stroke-width="1.2"
-              />
-              <text
-                x={planSvg.sinkX + planSvg.sinkW / 2}
-                y={planSvg.sinkY + planSvg.sinkH / 2 + 3}
-                text-anchor="middle"
-                class="fill-[var(--text-secondary)] font-mono-num text-[8px]"
-              >
-                SINK
-              </text>
-            {/if}
-
-            <!-- Island -->
-            {#if result.input.includeIsland}
-              <rect
-                x={planSvg.islandX}
-                y={planSvg.islandY}
-                width={planSvg.drawIslandL}
-                height={planSvg.drawIslandW}
-                fill="var(--accent-brass)"
-                fill-opacity="0.1"
-                stroke="var(--text-primary)"
-                stroke-width="1.8"
-              />
-              <text
-                x={planSvg.islandX + planSvg.drawIslandL / 2}
-                y={planSvg.islandY + planSvg.drawIslandW / 2 + 3}
-                text-anchor="middle"
-                class="fill-[var(--text-primary)] font-mono-num text-[9px] font-semibold"
-              >
-                ISLAND ({formatMm(result.input.islandLengthMm, unitSystem)} × {formatMm(result.input.islandWidthMm, unitSystem)})
-              </text>
-            {/if}
-
-            <!-- Main Dimension Label -->
-            <text
-              x={planSvg.ox + planSvg.drawMain / 2}
-              y={planSvg.oy - 8}
-              text-anchor="middle"
-              class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
-            >
-              Main Run: {formatMm(result.input.mainRunMm, unitSystem)} (Depth {formatMm(result.input.depthMm, unitSystem)})
-            </text>
+          <!-- Right Wing (U) -->
+          {#if result.input.layout === "u_shape"}
+            <rect
+              x={planSvg.ox + planSvg.drawMain - planSvg.drawDepth}
+              y={planSvg.oy + planSvg.drawDepth}
+              width={planSvg.drawDepth}
+              height={Math.max(4, planSvg.drawRight - planSvg.drawDepth)}
+              fill="var(--bg-surface)"
+              stroke="var(--text-primary)"
+              stroke-width="1.8"
+            />
             {#if result.input.includeBacksplash}
-              <text
-                x={270}
-                y={212}
-                text-anchor="middle"
-                class="fill-[var(--accent-brass)] font-mono-num text-[9.5px]"
-              >
-                Highlighted walls = {formatLinear(result.backsplashWallRunM, unitSystem)} backsplash run × {formatMm(result.input.backsplashHeightMm, unitSystem)} high
-              </text>
+              <line
+                x1={planSvg.ox + planSvg.drawMain}
+                y1={planSvg.oy}
+                x2={planSvg.ox + planSvg.drawMain}
+                y2={planSvg.oy + planSvg.drawRight}
+                stroke="var(--accent-brass)"
+                stroke-width="3.5"
+              />
             {/if}
-          </svg>
-        </div>
+          {/if}
+
+          <!-- Sink Cutout Preview -->
+          {#if result.input.sinkCutouts > 0}
+            <rect
+              x={planSvg.sinkX}
+              y={planSvg.sinkY}
+              width={planSvg.sinkW}
+              height={planSvg.sinkH}
+              rx="3"
+              fill="var(--bg-subtle)"
+              stroke="var(--accent-brass)"
+              stroke-dasharray="3 2"
+              stroke-width="1.2"
+            />
+            <text
+              x={planSvg.sinkX + planSvg.sinkW / 2}
+              y={planSvg.sinkY + planSvg.sinkH / 2 + 3}
+              text-anchor="middle"
+              class="fill-[var(--text-secondary)] font-mono-num text-[8px]"
+            >
+              SINK
+            </text>
+          {/if}
+
+          <!-- Island -->
+          {#if result.input.includeIsland}
+            <rect
+              x={planSvg.islandX}
+              y={planSvg.islandY}
+              width={planSvg.drawIslandL}
+              height={planSvg.drawIslandW}
+              fill="var(--accent-brass)"
+              fill-opacity="0.1"
+              stroke="var(--text-primary)"
+              stroke-width="1.8"
+            />
+            <text
+              x={planSvg.islandX + planSvg.drawIslandL / 2}
+              y={planSvg.islandY + planSvg.drawIslandW / 2 + 3}
+              text-anchor="middle"
+              class="fill-[var(--text-primary)] font-mono-num text-[9px] font-semibold"
+            >
+              ISLAND ({formatMm(result.input.islandLengthMm, unitSystem)} × {formatMm(result.input.islandWidthMm, unitSystem)})
+            </text>
+          {/if}
+
+          <!-- Main Dimension Label -->
+          <text
+            x={planSvg.ox + planSvg.drawMain / 2}
+            y={planSvg.oy - 8}
+            text-anchor="middle"
+            class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
+          >
+            Main Run: {formatMm(result.input.mainRunMm, unitSystem)} (Depth {formatMm(result.input.depthMm, unitSystem)})
+          </text>
+          {#if result.input.includeBacksplash}
+            <text
+              x={270}
+              y={212}
+              text-anchor="middle"
+              class="fill-[var(--accent-brass)] font-mono-num text-[9.5px]"
+            >
+              Highlighted walls = {formatLinear(result.backsplashWallRunM, unitSystem)} backsplash run × {formatMm(result.input.backsplashHeightMm, unitSystem)} high
+            </text>
+          {/if}
+        </svg>
       </div>
+    {/if}
+  </div>
+
+  <!-- Left Bottom Column: Scenarios & Material Schedule -->
+  <section id="estimate" class="studio-output space-y-5">
 
       <!-- 3-Scenario Cards -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -558,6 +606,57 @@
             </div>
           </div>
         {/if}
+      </div>
+
+      <!-- Fabrication, Edge Profile & Substrate -->
+      <div class="space-y-2.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Edge Profile &amp; Installation Supplies
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          {#each ([
+            ["eased", "Eased / Flat"],
+            ["bullnose", "Bullnose"],
+            ["mitered_waterfall", "Mitered Waterfall"],
+          ] as Array<[CountertopEdgeProfile, string]>) as [prof, label]}
+            <button
+              type="button"
+              onclick={() => (input.edgeProfile = prof)}
+              class="rounded-lg border px-2.5 py-1 text-xs font-medium {(input.edgeProfile ?? 'eased') === prof
+                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+                : 'border-[var(--border-structural)] text-[var(--text-secondary)]'}"
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+        <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeFabricationFees ?? !result.preset.isLinearWorktop}
+            onchange={(e) => (input.includeFabricationFees = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Include CNC Edge Polish &amp; Cutout Fabrication
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeSubstrate ?? false}
+            onchange={(e) => (input.includeSubstrate = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Include 3/4" (18 mm) Plywood Sub-Top
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeSealer ?? (result.preset.material === "granite" || result.preset.material === "butcher_block")}
+            onchange={(e) => (input.includeSealer = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Include Penetrating Stone Sealer / Oil
+        </label>
       </div>
 
       <!-- Primary Actions -->

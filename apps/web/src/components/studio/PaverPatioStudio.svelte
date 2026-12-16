@@ -423,8 +423,8 @@
             <Grid2x2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
             Pavers Required ({result.activeScenario.label})
           </div>
-          <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
-            {result.activeScenario.purchasePavers.toLocaleString("en-US")}
+          <div class="font-mono-num mt-0.5 flex flex-wrap items-baseline gap-x-2 text-3xl font-bold text-[var(--accent-brass)]">
+            <span>{result.activeScenario.purchasePavers.toLocaleString("en-US")}</span>
             <span class="text-base font-semibold text-[var(--text-primary)]">
               pavers · {result.activeScenario.purchasePacks} packs
             </span>

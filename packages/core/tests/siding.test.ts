@@ -42,6 +42,26 @@ describe("computeSiding", () => {
     const res = computeSiding(createDefaultSidingInput("eu", "metric"));
     expect(res.materials.some((m) => m.name.includes("Timber"))).toBe(true);
     expect(res.materials.some((m) => m.id === "siding-starter")).toBe(true);
+    expect(res.materials.some((m) => m.id === "siding-furring")).toBe(true);
     expect(res.input.wallLengthMm).toBe(10_000);
+  });
+
+  it("adds ventilated furring strips, continuous rigid foam, butyl tape, and caulk when enabled", () => {
+    const base = createDefaultSidingInput("us");
+    const res = computeSiding({
+      ...base,
+      includeFurringStrips: true,
+      includeRigidFoam: true,
+      includeFlashingTape: true,
+      includeCaulk: true,
+    });
+    expect(res.furringStripsCount).toBeGreaterThan(50);
+    expect(res.rigidFoamSheets).toBeGreaterThan(20);
+    expect(res.flashingTapeRolls).toBeGreaterThan(1);
+    expect(res.caulkTubes).toBeGreaterThan(2);
+    expect(res.materials.some((m) => m.id === "siding-furring")).toBe(true);
+    expect(res.materials.some((m) => m.id === "siding-rigid-foam")).toBe(true);
+    expect(res.materials.some((m) => m.id === "siding-flashing-tape")).toBe(true);
+    expect(res.materials.some((m) => m.id === "siding-caulk")).toBe(true);
   });
 });

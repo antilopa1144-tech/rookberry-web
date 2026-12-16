@@ -26,6 +26,10 @@ export interface FenceCalculatorInput {
   gateWidthMm: number;
   bagsPerPost: 2 | 3;
   scenario: ScenarioId;
+  includeGravelBase?: boolean;
+  includePostCaps?: boolean;
+  includeKickboard?: boolean;
+  includeStain?: boolean;
 }
 
 export interface FenceCalculatorResult {
@@ -37,6 +41,10 @@ export interface FenceCalculatorResult {
   railCount: number;
   picketCount: number;
   concreteBags: number;
+  gravelBags: number;
+  postCapsCount: number;
+  kickboardPieces: number;
+  stainTins: number;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
 }
@@ -120,6 +128,10 @@ export function createDefaultFenceInput(
     gateWidthMm: isUs ? 42 * MM_PER_INCH : 1000,
     bagsPerPost: 2,
     scenario: "recommended",
+    includeGravelBase: true,
+    includePostCaps: true,
+    includeKickboard: false,
+    includeStain: false,
   };
 }
 
@@ -135,6 +147,10 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
   const picketGapMm = clamp(raw.picketGapMm, 0, 150);
   const gateCount = Math.round(clamp(raw.gateCount, 0, 6));
   const gateWidthMm = clamp(raw.gateWidthMm, 600, 4_000);
+  const includeGravelBase = raw.includeGravelBase ?? true;
+  const includePostCaps = raw.includePostCaps ?? true;
+  const includeKickboard = raw.includeKickboard ?? false;
+  const includeStain = raw.includeStain ?? false;
 
   const totalRunMm = runs.reduce((sum, r) => sum + r.lengthMm, 0);
   const netFencedMm = Math.max(0, totalRunMm - gateCount * gateWidthMm);
@@ -158,6 +174,21 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
   }
   const picketCount = raw.style === "post-and-rail" ? 0 : Math.ceil(basePickets * wasteMult);
   const concreteBags = postCount * raw.bagsPerPost;
+  const gravelBags = includeGravelBase ? Math.ceil(postCount * 0.5) : 0;
+  const postCapsCount = includePostCaps ? postCount : 0;
+  const kickboardStockMm = isUs ? 8 * MM_PER_FOOT : 2400;
+  const kickboardPieces = includeKickboard ? Math.max(1, Math.ceil((netFencedMm * 1.05) / kickboardStockMm)) : 0;
+  const styleSurfaceMult =
+    raw.style === "shadowbox"
+      ? 1.35
+      : raw.style === "spaced"
+        ? 0.8
+        : raw.style === "post-and-rail"
+          ? 0.25
+          : 1.0;
+  const doubleFaceAreaM2 = ((netFencedMm * fenceHeightMm) / 1_000_000) * 2 * styleSurfaceMult;
+  const stainCoverageM2 = isUs ? 23 : 30;
+  const stainTins = includeStain ? Math.max(1, Math.ceil(doubleFaceAreaM2 / stainCoverageM2)) : 0;
 
   const materials: MaterialLineItem[] = [
     {
@@ -215,6 +246,66 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     });
   }
 
+  if (includeGravelBase && gravelBags > 0) {
+    materials.push({
+      id: "fence-gravel",
+      category: "framing",
+      name: isUs ? "3/4\" Crushed Drainage Gravel (0.5 cu ft bag)" : "10–20 mm Crushed Drainage Shingle (20 kg bag)",
+      subtitle: `${formatMm(100, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} drainage pocket below every post to prevent end-grain rot`,
+      exactQtyLabel: `${(postCount * 0.5).toFixed(1)} bags`,
+      purchaseCount: gravelBags,
+      purchaseUnitLabel: gravelBags === 1 ? "bag" : "bags",
+      packSizeLabel: isUs ? "50 lb drainage bag" : "20 kg bag",
+      defaultUnitPrice: 6.2,
+      affiliateQuery: "crushed drainage gravel bag",
+    });
+  }
+
+  if (includePostCaps && postCapsCount > 0) {
+    materials.push({
+      id: "fence-post-caps",
+      category: "fasteners",
+      name: isUs ? "4×4 Pyramid Pressure-Treated / Metal Post Caps" : "100×100 mm Weather-Shedding Post Caps",
+      subtitle: "Protects exposed vertical post end-grain from moisture",
+      exactQtyLabel: `${postCapsCount} caps`,
+      purchaseCount: postCapsCount,
+      purchaseUnitLabel: postCapsCount === 1 ? "cap" : "caps",
+      packSizeLabel: isUs ? "Fits 3.5×3.5\" nominal 4×4" : "Fits 100×100 mm post",
+      defaultUnitPrice: 5.5,
+      affiliateQuery: "4x4 pyramid fence post cap",
+    });
+  }
+
+  if (includeKickboard && kickboardPieces > 0) {
+    materials.push({
+      id: "fence-kickboard",
+      category: "framing",
+      name: isUs ? "2×6 Ground-Contact Rot Kickboard (8')" : "22×150 mm Treated Gravel Board (2.4 m)",
+      subtitle: "Sits along grade to lift fence pickets clear of soil moisture (+5%)",
+      exactQtyLabel: formatLinear(netFencedMm / 1000, raw.unitSystem),
+      purchaseCount: kickboardPieces,
+      purchaseUnitLabel: kickboardPieces === 1 ? "board" : "boards",
+      packSizeLabel: isUs ? "8 ft treated board" : "2.4 m gravel board",
+      defaultUnitPrice: 12.5,
+      affiliateQuery: "pressure treated fence gravel rot board",
+    });
+  }
+
+  if (includeStain && stainTins > 0) {
+    materials.push({
+      id: "fence-stain",
+      category: "finishing",
+      name: isUs ? "Exterior Semi-Transparent Wood Stain & Sealer (1 gal)" : "Exterior Timber Fence Preserver & Stain (5 L)",
+      subtitle: `Both fence faces (${doubleFaceAreaM2.toFixed(1)} m² total painted area)`,
+      exactQtyLabel: `${doubleFaceAreaM2.toFixed(1)} m²`,
+      purchaseCount: stainTins,
+      purchaseUnitLabel: stainTins === 1 ? (isUs ? "gal" : "tin") : isUs ? "gals" : "tins",
+      packSizeLabel: isUs ? "1 US gal (~250 sq ft)" : "5 L tin (~30 m²)",
+      defaultUnitPrice: 44,
+      affiliateQuery: "exterior cedar fence stain sealer",
+    });
+  }
+
   if (gateCount > 0) {
     materials.push({
       id: "fence-gates",
@@ -227,6 +318,18 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       packSizeLabel: "2 hinges + latch",
       defaultUnitPrice: 34,
       affiliateQuery: "heavy duty fence gate hardware kit",
+    });
+    materials.push({
+      id: "fence-gate-brace",
+      category: "fasteners",
+      name: "Anti-Sag Steel Gate Frame & Turnbuckle Brace Kit",
+      subtitle: "Prevents gate latch drop over time",
+      exactQtyLabel: `${gateCount} brace kit${gateCount > 1 ? "s" : ""}`,
+      purchaseCount: gateCount,
+      purchaseUnitLabel: gateCount === 1 ? "kit" : "kits",
+      packSizeLabel: "Corner brackets + cable brace",
+      defaultUnitPrice: 29,
+      affiliateQuery: "anti sag gate kit diagonal brace",
     });
   }
 
@@ -252,19 +355,32 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       result: `${bayCount} bays · ${postCount} posts`,
     },
     {
-      step: "2. Post hole concrete",
-      formula: `${postCount} posts × ${raw.bagsPerPost} bags/post`,
-      result: `${concreteBags} bags`,
+      step: "2. Post hole concrete & drainage",
+      formula: `${postCount} posts × ${raw.bagsPerPost} concrete bags${includeGravelBase ? ` + ceil(${postCount} × 0.5) gravel bags` : ""}`,
+      result: `${concreteBags} concrete bags${includeGravelBase ? ` + ${gravelBags} gravel bags` : ""}`,
     },
     {
-      step: "3. Fence pickets",
+      step: "3. Fence pickets & extras",
       formula: `${formatLinear(netFencedMm / 1000, raw.unitSystem)} (${raw.style}) + ${SCENARIOS[raw.scenario].wastePercent}% buffer`,
-      result: `${picketCount} pickets`,
+      result: `${picketCount} pickets${includeKickboard ? ` · ${kickboardPieces} rot boards` : ""}${includeStain ? ` · ${stainTins} stain ${isUs ? "gal" : "tins"}` : ""}`,
     },
   ];
 
   return {
-    input: { ...raw, runs, fenceHeightMm, postSpacingMm, picketWidthMm, picketGapMm, gateCount, gateWidthMm },
+    input: {
+      ...raw,
+      runs,
+      fenceHeightMm,
+      postSpacingMm,
+      picketWidthMm,
+      picketGapMm,
+      gateCount,
+      gateWidthMm,
+      includeGravelBase,
+      includePostCaps,
+      includeKickboard,
+      includeStain,
+    },
     totalRunMm,
     netFencedMm,
     postCount,
@@ -272,6 +388,10 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     railCount,
     picketCount,
     concreteBags,
+    gravelBags,
+    postCapsCount,
+    kickboardPieces,
+    stainTins,
     materials,
     mathProof,
   };

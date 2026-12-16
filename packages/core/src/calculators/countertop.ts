@@ -4,6 +4,7 @@ import { formatArea, formatLinear, formatMm } from "../units/dimension";
 
 export type CountertopLayout = "straight" | "l_shape" | "u_shape";
 export type CountertopMaterialType = "quartz" | "granite" | "butcher_block" | "laminate";
+export type CountertopEdgeProfile = "eased" | "bullnose" | "mitered_waterfall";
 
 export interface CountertopPreset {
   id: string;
@@ -169,6 +170,10 @@ export interface CountertopInput {
   backsplashHeightMm: number;
   backsplashBoxCoverageM2: number;
   wasteMode: ScenarioId;
+  edgeProfile?: CountertopEdgeProfile;
+  includeFabricationFees?: boolean;
+  includeSealer?: boolean;
+  includeSubstrate?: boolean;
 }
 
 export interface CountertopResult {
@@ -183,6 +188,9 @@ export interface CountertopResult {
   backsplashAreaM2: number;
   backsplashBoxes: number;
   siliconeTubes: number;
+  seamCount: number;
+  substrateSheets: number;
+  sealerBottles: number;
   scenarios: Record<ScenarioId, CountertopScenario>;
   activeScenario: CountertopScenario;
   slabsToOrder: number;
@@ -223,6 +231,10 @@ export function createDefaultCountertopInput(
     backsplashHeightMm: market === "us" ? 457 : 450, // 18" or 450 mm
     backsplashBoxCoverageM2: market === "us" ? 0.929 : 1.0, // 10 sq ft or 1.0 m²
     wasteMode: "recommended",
+    edgeProfile: "eased",
+    includeFabricationFees: !preset.isLinearWorktop,
+    includeSealer: preset.material === "granite" || preset.material === "butcher_block",
+    includeSubstrate: false,
   };
 }
 
@@ -246,6 +258,11 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
   const cooktopCutouts = Math.round(clamp(raw.cooktopCutouts, 0, 2));
   const backsplashHeightMm = clamp(raw.backsplashHeightMm, 100, 1500);
   const backsplashBoxCoverageM2 = clamp(raw.backsplashBoxCoverageM2, 0.25, 4);
+  const edgeProfile: CountertopEdgeProfile = raw.edgeProfile ?? "eased";
+  const includeFabricationFees = raw.includeFabricationFees ?? !preset.isLinearWorktop;
+  const includeSealer =
+    raw.includeSealer ?? (preset.material === "granite" || preset.material === "butcher_block");
+  const includeSubstrate = raw.includeSubstrate ?? false;
 
   const input: CountertopInput = {
     ...raw,
@@ -260,6 +277,10 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     cooktopCutouts,
     backsplashHeightMm,
     backsplashBoxCoverageM2,
+    edgeProfile,
+    includeFabricationFees,
+    includeSealer,
+    includeSubstrate,
   };
 
   // Net countertop run area without double-counting inside corners
@@ -367,6 +388,17 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     : 0;
 
   const siliconeTubes = Math.max(1, Math.ceil((backsplashWallRunM + sinkCutouts * 2.5) / 8));
+  const baseLayoutSeams = input.layout === "u_shape" ? 2 : input.layout === "l_shape" ? 1 : 0;
+  const extraSpanSeams =
+    (mainRunMm > preset.slabLengthMm ? 1 : 0) +
+    (leftWingMm > preset.slabLengthMm ? 1 : 0) +
+    (rightWingMm > preset.slabLengthMm ? 1 : 0);
+  const seamCount = baseLayoutSeams + extraSpanSeams;
+  const substrateSheetM2 = raw.marketStandard === "us" ? 2.97 : 2.88;
+  const substrateSheets = includeSubstrate
+    ? Math.max(1, Math.ceil((totalSurfaceAreaM2 * 1.1) / substrateSheetM2))
+    : 0;
+  const sealerBottles = includeSealer ? Math.max(1, Math.ceil(totalSurfaceAreaM2 / 10)) : 0;
   const isUs = raw.marketStandard === "us";
 
   const materials: CountertopMaterialItem[] = [
@@ -381,6 +413,87 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       defaultUnitPrice: preset.defaultPricePerSlab,
     },
   ];
+
+  if (includeFabricationFees && !preset.isLinearWorktop) {
+    const edgeRatePerM = edgeProfile === "mitered_waterfall" ? 95 : edgeProfile === "bullnose" ? 68 : 48;
+    const edgeUnits = Math.max(1, Math.ceil(polishedEdgeM));
+    const profileTitle =
+      edgeProfile === "mitered_waterfall"
+        ? "CNC Mitered Waterfall & Polished Edge Fabrication"
+        : edgeProfile === "bullnose"
+          ? "CNC Full-Bullnose Edge Profiling & Polish"
+          : "CNC Eased Edge Profiling & Polish";
+    materials.push({
+      id: "countertop-edge-fab",
+      name: profileTitle,
+      category: "Fabrication",
+      exactQtyLabel: formatLinear(polishedEdgeM, input.unitSystem),
+      purchaseCount: edgeUnits,
+      purchaseUnitLabel: "m",
+      packSizeLabel: "Finished linear meter",
+      defaultUnitPrice: edgeRatePerM,
+    });
+
+    const totalCutouts = sinkCutouts + cooktopCutouts;
+    if (totalCutouts > 0) {
+      materials.push({
+        id: "countertop-cutout-fab",
+        name: "CNC Undermount Sink & Cooktop Cutout Fabrication",
+        category: "Fabrication",
+        exactQtyLabel: `${sinkCutouts} sink · ${cooktopCutouts} cooktop`,
+        purchaseCount: totalCutouts,
+        purchaseUnitLabel: totalCutouts === 1 ? "cutout" : "cutouts",
+        packSizeLabel: "Includes inner polish & rod slots",
+        defaultUnitPrice: isUs ? 195 : 165,
+      });
+    }
+  }
+
+  if (seamCount > 0) {
+    materials.push({
+      id: "countertop-seams",
+      name: preset.isLinearWorktop
+        ? "Titebond Countertop T-Bolts & Seam Sealant Kit"
+        : "Gorilla Grips / Seam Setter Epoxy & Color Tint Kit",
+      category: "Installation Supplies",
+      exactQtyLabel: `${seamCount} joint${seamCount === 1 ? "" : "s"} (${input.layout.replace("_", "-")})`,
+      purchaseCount: seamCount,
+      purchaseUnitLabel: seamCount === 1 ? "kit" : "kits",
+      packSizeLabel: "1 joint hardware + cartridge",
+      defaultUnitPrice: isUs ? 38 : 32,
+    });
+  }
+
+  if (includeSubstrate && substrateSheets > 0) {
+    materials.push({
+      id: "countertop-substrate",
+      name: isUs
+        ? '3/4" Cabinet-Grade Plywood Sub-Top (4\' × 8\')'
+        : "18 mm Moisture-Resistant Plywood Sub-Top (1200×2400 mm)",
+      category: "Substrate",
+      exactQtyLabel: `${formatArea(totalSurfaceAreaM2 * 1.1, input.unitSystem)} (+10% rip cuts)`,
+      purchaseCount: substrateSheets,
+      purchaseUnitLabel: substrateSheets === 1 ? "sheet" : "sheets",
+      packSizeLabel: isUs ? "4×8 ft (32 sq ft)" : "2.88 m² sheet",
+      defaultUnitPrice: isUs ? 62 : 54,
+    });
+  }
+
+  if (includeSealer && sealerBottles > 0) {
+    materials.push({
+      id: "countertop-sealer",
+      name:
+        preset.material === "butcher_block"
+          ? "Food-Safe Mineral Oil & Beeswax Wood Conditioner (16 oz)"
+          : "Penetrating Fluoropolymer Stone Sealer (1 Qt / 1 L)",
+      category: "Installation Supplies",
+      exactQtyLabel: formatArea(totalSurfaceAreaM2, input.unitSystem),
+      purchaseCount: sealerBottles,
+      purchaseUnitLabel: sealerBottles === 1 ? "bottle" : "bottles",
+      packSizeLabel: "~10 m² (105 sq ft) coverage",
+      defaultUnitPrice: isUs ? 32 : 28,
+    });
+  }
 
   if (input.includeBacksplash && backsplashBoxes > 0) {
     materials.push({
@@ -443,6 +556,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
           `Backsplash Area: ${formatLinear(backsplashWallRunM, input.unitSystem)} wall run × ${formatMm(backsplashHeightMm, input.unitSystem)} height = ${formatArea(backsplashAreaM2, input.unitSystem)} → ${backsplashBoxes} tile box${backsplashBoxes === 1 ? "" : "es"} (+12% outlet cuts).`,
         ]
       : []),
+    `Seam & Layer Spec: ${seamCount} corner/span seam${seamCount === 1 ? "" : "s"}, ${edgeProfile.replace("_", " ")} edge profile${includeSubstrate ? `, ${substrateSheets} plywood sub-top sheet(s)` : ""}${includeSealer ? `, ${sealerBottles} sealer/oil bottle(s)` : ""}.`,
   ];
 
   return {
@@ -457,6 +571,9 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     backsplashAreaM2,
     backsplashBoxes,
     siliconeTubes,
+    seamCount,
+    substrateSheets,
+    sealerBottles,
     scenarios,
     activeScenario,
     slabsToOrder,

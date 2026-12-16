@@ -32,10 +32,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import FenceCutaway3D from "./FenceCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<FenceCalculatorInput>(createDefaultFenceInput("us"));
+  let diagramTab = $state<"2d-elevation" | "3d-cutaway">("2d-elevation");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -166,41 +168,82 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- 2D Fence Bay Elevation Preview -->
-  <div id="plan" class="studio-canvas space-y-2.5 p-4 sm:p-5">
-    <h3 class="text-sm font-semibold text-[var(--text-primary)]">2D Typical Bay Elevation (Post + Footing + Rails)</h3>
-    <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-      <svg viewBox="0 0 600 185" class="h-40 w-full" role="img" aria-label="2D fence bay elevation">
-        <!-- Ground line -->
-        <line x1="20" y1="128" x2="580" y2="128" stroke="#166534" stroke-width="2" stroke-dasharray="6 4" />
-        <!-- Concrete post footings -->
-        <rect x="65" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
-        <rect x="495" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
-        <!-- Pickets -->
-        {#if input.style !== "post-and-rail"}
-          {#each Array.from({ length: input.style === "spaced" ? 13 : 20 }) as _, idx}
-            {@const px = 98 + idx * (input.style === "spaced" ? 31 : 20)}
-            <rect
-              x={px}
-              y="26"
-              width={input.style === "spaced" ? 20 : 19}
-              height="98"
-              class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
-              stroke-width="1"
-            />
-          {/each}
-        {/if}
-        <!-- Horizontal rails -->
-        <rect x="88" y="38" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-        {#if input.railsPerBay === 3}
-          <rect x="88" y="74" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-        {/if}
-        <rect x="88" y="110" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
-        <!-- Posts -->
-        <rect x="76" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
-        <rect x="506" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
-      </svg>
+  <!-- 2D Fence Bay Elevation Preview or 3D Footing & Rail Cutaway -->
+  <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-sm font-semibold text-[var(--text-primary)]">
+        {diagramTab === "3d-cutaway" ? "3D Footing, Rail & Picket Cutaway" : "2D Typical Bay Elevation (Post + Footing + Rails)"}
+      </h3>
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-elevation")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-elevation'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Elevation
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-cutaway")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Cutaway
+        </button>
+      </div>
     </div>
+
+    {#if diagramTab === "3d-cutaway"}
+      <FenceCutaway3D
+        style={result.input.style}
+        fenceHeightMm={result.input.fenceHeightMm}
+        postSpacingMm={result.input.postSpacingMm}
+        picketWidthMm={result.input.picketWidthMm}
+        picketGapMm={result.input.picketGapMm}
+        railsPerBay={result.input.railsPerBay}
+        gateCount={result.input.gateCount}
+        gateWidthMm={result.input.gateWidthMm}
+        includeGravelBase={result.input.includeGravelBase ?? true}
+        includePostCaps={result.input.includePostCaps ?? true}
+        includeKickboard={result.input.includeKickboard ?? false}
+      />
+    {:else}
+      <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
+        <svg viewBox="0 0 600 185" class="h-40 w-full" role="img" aria-label="2D fence bay elevation">
+          <!-- Ground line -->
+          <line x1="20" y1="128" x2="580" y2="128" stroke="#166534" stroke-width="2" stroke-dasharray="6 4" />
+          <!-- Concrete post footings -->
+          <rect x="65" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
+          <rect x="495" y="128" width="40" height="46" rx="4" class="fill-[var(--bg-subtle)] stroke-[var(--border-strong)]" stroke-width="1.5" />
+          <!-- Pickets -->
+          {#if input.style !== "post-and-rail"}
+            {#each Array.from({ length: input.style === "spaced" ? 13 : 20 }) as _, idx}
+              {@const px = 98 + idx * (input.style === "spaced" ? 31 : 20)}
+              <rect
+                x={px}
+                y="26"
+                width={input.style === "spaced" ? 20 : 19}
+                height="98"
+                class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"
+                stroke-width="1"
+              />
+            {/each}
+          {/if}
+          <!-- Horizontal rails -->
+          <rect x="88" y="38" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+          {#if input.railsPerBay === 3}
+            <rect x="88" y="74" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+          {/if}
+          <rect x="88" y="110" width="424" height="8" class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]" stroke-width="1" />
+          <!-- Posts -->
+          <rect x="76" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
+          <rect x="506" y="20" width="18" height="145" class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]" stroke-width="1.5" />
+        </svg>
+      </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Fence builder inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -278,6 +321,48 @@
           <option value={2}>2 bags (Standard 24"–30")</option>
           <option value={3}>3 bags (Frost / High Wind)</option>
         </select>
+      </label>
+    </div>
+
+    <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+        Footing Protection &amp; Finish Extras
+      </div>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeGravelBase ?? true}
+          onchange={(e) => (input.includeGravelBase = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Crushed Gravel Post Drainage Base (~4" / 100 mm)
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includePostCaps ?? true}
+          onchange={(e) => (input.includePostCaps = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Pyramid / Flat Weather Post Caps
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeKickboard ?? false}
+          onchange={(e) => (input.includeKickboard = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Bottom Pressure-Treated Kickboard (Rot Board)
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeStain ?? false}
+          onchange={(e) => (input.includeStain = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Exterior Wood Stain / Sealer (Both Faces)
       </label>
     </div>
   </section>

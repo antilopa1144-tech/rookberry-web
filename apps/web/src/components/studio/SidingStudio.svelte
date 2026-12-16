@@ -32,10 +32,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import SidingCutaway3D from "./SidingCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<SidingInput>(createDefaultSidingInput("us"));
+  let diagramTab = $state<"2d-elevation" | "3d-cutaway">("2d-elevation");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -169,103 +171,140 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- 2D Facade Elevation -->
+  <!-- 2D Facade Elevation or 3D Wall Cladding Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          2D Facade &amp; Gable Elevation Diagram
+          {diagramTab === "3d-cutaway" ? "3D Exterior Cladding & Envelope Cutaway" : "2D Facade & Gable Elevation Diagram"}
         </h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
           Gross {formatArea(result.grossAreaM2, unitSystem)} − Openings {formatArea(result.openingsAreaM2, unitSystem)} = Net {formatArea(result.netAreaM2, unitSystem)}
         </p>
       </div>
-      <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
-        {result.squaresUs} US Squares
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
+          {result.squaresUs} US Squares
+        </span>
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "2d-elevation")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-elevation'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            2D Elevation
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "3d-cutaway")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Cutaway
+          </button>
+        </div>
+      </div>
     </div>
 
-    <svg
-      viewBox={`-500 -400 ${svgW + 1000} ${svgTotalH + 850}`}
-      class="h-64 w-full"
-      role="img"
-      aria-label="House facade and gable siding diagram"
-    >
-      <!-- Gable Triangle -->
-      {#if result.input.gableCount > 0 && svgGableH > 0}
-        <polygon
-          points={`0,${svgGableH} ${svgW / 2},0 ${svgW},${svgGableH}`}
-          class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]"
-          stroke-width={Math.max(35, svgW * 0.005)}
-        />
-      {/if}
-
-      <!-- Main Wall Facade -->
-      <rect
-        x="0"
-        y={svgGableH}
-        width={svgW}
-        height={svgWallH}
-        class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-        stroke-width={Math.max(40, svgW * 0.006)}
+    {#if diagramTab === "3d-cutaway"}
+      <SidingCutaway3D
+        materialType={result.input.materialType}
+        wallLengthMm={result.input.wallLengthMm}
+        wallHeightMm={result.input.wallHeightMm}
+        gableHeightMm={result.input.gableHeightMm}
+        gableCount={result.input.gableCount}
+        windowCount={result.input.windowCount}
+        doorCount={result.input.doorCount}
+        includeFurringStrips={result.input.includeFurringStrips ?? false}
+        includeRigidFoam={result.input.includeRigidFoam ?? false}
+        includeFlashingTape={result.input.includeFlashingTape ?? true}
       />
+    {:else}
+      <svg
+        viewBox={`-500 -400 ${svgW + 1000} ${svgTotalH + 850}`}
+        class="h-64 w-full"
+        role="img"
+        aria-label="House facade and gable siding diagram"
+      >
+        <!-- Gable Triangle -->
+        {#if result.input.gableCount > 0 && svgGableH > 0}
+          <polygon
+            points={`0,${svgGableH} ${svgW / 2},0 ${svgW},${svgGableH}`}
+            class="fill-[var(--accent-brass-soft)] stroke-[var(--accent-blueprint)]"
+            stroke-width={Math.max(35, svgW * 0.005)}
+          />
+        {/if}
 
-      <!-- Horizontal Siding Course Lines -->
-      {#each Array.from({ length: 12 }, (_, i) => i + 1) as course}
-        {@const cy = svgGableH + (svgWallH / 13) * course}
+        <!-- Main Wall Facade -->
+        <rect
+          x="0"
+          y={svgGableH}
+          width={svgW}
+          height={svgWallH}
+          class="fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
+          stroke-width={Math.max(40, svgW * 0.006)}
+        />
+
+        <!-- Horizontal Siding Course Lines -->
+        {#each Array.from({ length: 12 }, (_, i) => i + 1) as course}
+          {@const cy = svgGableH + (svgWallH / 13) * course}
+          <line
+            x1="0"
+            y1={cy}
+            x2={svgW}
+            y2={cy}
+            stroke="currentColor"
+            stroke-opacity="0.18"
+            stroke-width={Math.max(12, svgW * 0.002)}
+          />
+        {/each}
+
+        <!-- Starter Strip (bottom amber edge) -->
         <line
           x1="0"
-          y1={cy}
+          y1={svgTotalH}
           x2={svgW}
-          y2={cy}
-          stroke="currentColor"
-          stroke-opacity="0.18"
-          stroke-width={Math.max(12, svgW * 0.002)}
+          y2={svgTotalH}
+          stroke="#f59e0b"
+          stroke-width={Math.max(55, svgW * 0.008)}
         />
-      {/each}
 
-      <!-- Starter Strip (bottom amber edge) -->
-      <line
-        x1="0"
-        y1={svgTotalH}
-        x2={svgW}
-        y2={svgTotalH}
-        stroke="#f59e0b"
-        stroke-width={Math.max(55, svgW * 0.008)}
-      />
+        <!-- Sample Window & Door Openings on Front Elevation -->
+        {#if result.input.doorCount > 0}
+          <rect
+            x={svgW * 0.18}
+            y={svgTotalH - Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
+            width={Math.min(svgW * 0.16, result.input.doorWidthMm)}
+            height={Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
+            class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
+            stroke-width={Math.max(25, svgW * 0.004)}
+          />
+        {/if}
+        {#if result.input.windowCount > 0}
+          <rect
+            x={svgW * 0.56}
+            y={svgGableH + svgWallH * 0.28}
+            width={Math.min(svgW * 0.18, result.input.windowWidthMm)}
+            height={Math.min(svgWallH * 0.45, result.input.windowHeightMm)}
+            class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
+            stroke-width={Math.max(25, svgW * 0.004)}
+          />
+        {/if}
 
-      <!-- Sample Window & Door Openings on Front Elevation -->
-      {#if result.input.doorCount > 0}
-        <rect
-          x={svgW * 0.18}
-          y={svgTotalH - Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
-          width={Math.min(svgW * 0.16, result.input.doorWidthMm)}
-          height={Math.min(svgWallH * 0.85, result.input.doorHeightMm)}
-          class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
-          stroke-width={Math.max(25, svgW * 0.004)}
-        />
-      {/if}
-      {#if result.input.windowCount > 0}
-        <rect
-          x={svgW * 0.56}
-          y={svgGableH + svgWallH * 0.28}
-          width={Math.min(svgW * 0.18, result.input.windowWidthMm)}
-          height={Math.min(svgWallH * 0.45, result.input.windowHeightMm)}
-          class="fill-[var(--bg-surface)] stroke-[var(--accent-brass)]"
-          stroke-width={Math.max(25, svgW * 0.004)}
-        />
-      {/if}
-
-      <text
-        x={svgW / 2}
-        y={svgTotalH + 340}
-        text-anchor="middle"
-        font-size={Math.max(220, svgW * 0.032)}
-        class="fill-[var(--text-secondary)] font-mono-num"
-      >
-        Wall {formatMm(result.input.wallLengthMm, unitSystem)} × {formatMm(result.input.wallHeightMm, unitSystem)} ({result.input.wallCount} walls)
-      </text>
-    </svg>
+        <text
+          x={svgW / 2}
+          y={svgTotalH + 340}
+          text-anchor="middle"
+          font-size={Math.max(220, svgW * 0.032)}
+          class="fill-[var(--text-secondary)] font-mono-num"
+        >
+          Wall {formatMm(result.input.wallLengthMm, unitSystem)} × {formatMm(result.input.wallHeightMm, unitSystem)} ({result.input.wallCount} walls)
+        </text>
+      </svg>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Siding calculator inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -378,6 +417,48 @@
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
         In Corners
         <input type="number" min={0} max={24} bind:value={input.insideCorners} class="field-input font-mono-num px-2.5 py-1.5 text-sm" />
+      </label>
+    </div>
+
+    <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3">
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+        Rainscreen, Insulation &amp; Weather Envelope
+      </div>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeFurringStrips ?? false}
+          onchange={(e) => (input.includeFurringStrips = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Ventilated Rainscreen Furring Strips (16" / 400 mm O.C.)
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeRigidFoam ?? false}
+          onchange={(e) => (input.includeRigidFoam = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Continuous Exterior Rigid Foam Sheathing (1" / 25 mm)
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeFlashingTape ?? true}
+          onchange={(e) => (input.includeFlashingTape = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Window/Door Butyl Flashing &amp; Housewrap Seam Tape
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeCaulk ?? true}
+          onchange={(e) => (input.includeCaulk = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Color-Matched Exterior Perimeter Caulk
       </label>
     </div>
   </section>

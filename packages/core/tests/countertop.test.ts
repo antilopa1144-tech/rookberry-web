@@ -34,5 +34,25 @@ describe("computeCountertop", () => {
     expect(res.backsplashBoxes).toBe(0);
     expect(res.slabsToOrder).toBeGreaterThanOrEqual(2);
     expect(res.materials.some((m) => m.id === "backsplash-tile")).toBe(false);
+    expect(res.seamCount).toBe(2);
+    expect(res.materials.some((m) => m.id === "countertop-seams")).toBe(true);
+  });
+
+  it("handles edge profile fabrication, plywood substrate, and sealer options", () => {
+    const base = createDefaultCountertopInput("us", "imperial_frac");
+    const res = computeCountertop({
+      ...base,
+      edgeProfile: "mitered_waterfall",
+      includeFabricationFees: true,
+      includeSubstrate: true,
+      includeSealer: true,
+    });
+
+    expect(res.substrateSheets).toBeGreaterThanOrEqual(2);
+    expect(res.sealerBottles).toBeGreaterThanOrEqual(1);
+    expect(res.materials.some((m) => m.id === "countertop-edge-fab")).toBe(true);
+    expect(res.materials.some((m) => m.id === "countertop-cutout-fab")).toBe(true);
+    expect(res.materials.some((m) => m.id === "countertop-substrate")).toBe(true);
+    expect(res.materials.some((m) => m.id === "countertop-sealer")).toBe(true);
   });
 });

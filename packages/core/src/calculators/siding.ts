@@ -28,6 +28,10 @@ export interface SidingInput {
   outsideCorners: number;
   insideCorners: number;
   scenario: ScenarioId;
+  includeFurringStrips?: boolean;
+  includeRigidFoam?: boolean;
+  includeFlashingTape?: boolean;
+  includeCaulk?: boolean;
 }
 
 export interface SidingPreset {
@@ -60,6 +64,10 @@ export interface SidingResult {
   squaresUs: number;
   perimeterRunM: number;
   trimRunM: number;
+  furringStripsCount: number;
+  rigidFoamSheets: number;
+  flashingTapeRolls: number;
+  caulkTubes: number;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
 }
@@ -221,6 +229,10 @@ export function createDefaultSidingInput(
     outsideCorners: p.outsideCorners,
     insideCorners: p.insideCorners,
     scenario: "recommended",
+    includeFurringStrips: marketStandard !== "us" || p.materialType === "timber-cladding",
+    includeRigidFoam: false,
+    includeFlashingTape: true,
+    includeCaulk: true,
   };
 }
 
@@ -241,6 +253,11 @@ export function computeSiding(raw: SidingInput): SidingResult {
   const doorHeightMm = clamp(raw.doorHeightMm, 1000, 4000);
   const outsideCorners = clamp(Math.round(raw.outsideCorners), 0, 24);
   const insideCorners = clamp(Math.round(raw.insideCorners), 0, 24);
+  const includeFurringStrips =
+    raw.includeFurringStrips ?? (raw.marketStandard !== "us" || raw.materialType === "timber-cladding");
+  const includeRigidFoam = raw.includeRigidFoam ?? false;
+  const includeFlashingTape = raw.includeFlashingTape ?? true;
+  const includeCaulk = raw.includeCaulk ?? true;
 
   const wallAreaM2 = (wallLengthMm * wallHeightMm * wallCount) / 1_000_000;
   const gableAreaM2 = (0.5 * gableWidthMm * gableHeightMm * gableCount) / 1_000_000;
@@ -333,6 +350,43 @@ export function computeSiding(raw: SidingInput): SidingResult {
     affiliateQuery: isUs ? "tyvek housewrap 9x100" : "breathable facade membrane roll",
   });
 
+  // Optional ventilated rainscreen furring strips / battens @ 400 mm (16") O.C.
+  const battenLenM = (grossAreaM2 / 0.4) * 1.1;
+  const battenStickM = isUs ? 8 * 0.3048 : 2.4;
+  const furringStripsCount = includeFurringStrips ? Math.max(1, Math.ceil(battenLenM / battenStickM)) : 0;
+  if (includeFurringStrips && furringStripsCount > 0) {
+    materials.push({
+      id: "siding-furring",
+      category: "framing",
+      name: isUs ? "1×3 Treated Rainscreen Furring Strips (8')" : "25×50 mm Treated Ventilated Battens (2.4 m)",
+      subtitle: "Vertical 400 mm (16\" O.C.) air-gap drainage cavity (+10%)",
+      exactQtyLabel: formatLinear(battenLenM, raw.unitSystem),
+      purchaseCount: furringStripsCount,
+      purchaseUnitLabel: furringStripsCount === 1 ? "batten" : "battens",
+      packSizeLabel: isUs ? "8 ft treated strip" : "2.4 m treated batten",
+      defaultUnitPrice: 4.5,
+      affiliateQuery: "treated furring strips rainscreen battens",
+    });
+  }
+
+  // Optional 25 mm / 1" continuous exterior rigid foam sheathing
+  const foamSheetM2 = isUs ? 2.97 : 2.88;
+  const rigidFoamSheets = includeRigidFoam ? Math.max(1, Math.ceil((netAreaM2 * 1.08) / foamSheetM2)) : 0;
+  if (includeRigidFoam && rigidFoamSheets > 0) {
+    materials.push({
+      id: "siding-rigid-foam",
+      category: "sheets",
+      name: isUs ? "1\" Continuous Rigid XPS Foam Board (4' × 8')" : "25 mm Continuous Exterior PIR / XPS Board (1200×2400 mm)",
+      subtitle: "Breaks thermal bridging across wall studs (+8% waste)",
+      exactQtyLabel: formatArea(netAreaM2 * 1.08, raw.unitSystem),
+      purchaseCount: rigidFoamSheets,
+      purchaseUnitLabel: rigidFoamSheets === 1 ? "sheet" : "sheets",
+      packSizeLabel: isUs ? "32 sq ft board" : "2.88 m² board",
+      defaultUnitPrice: isUs ? 28 : 24,
+      affiliateQuery: "1 inch rigid xps foam sheathing 4x8",
+    });
+  }
+
   // Starter strip
   const starterStickM = isUs ? 12 * 0.3048 : 3.0;
   const starterSticks = Math.max(1, Math.ceil((perimeterRunM * 1.05) / starterStickM));
@@ -407,6 +461,43 @@ export function computeSiding(raw: SidingInput): SidingResult {
     affiliateQuery: "stainless siding nails box",
   });
 
+  // Optional butyl window/door flashing & housewrap seam tape
+  const flashingNeededM = trimRunM * 1.15 + grossAreaM2 * 0.45;
+  const tapeRollM = isUs ? 75 * 0.3048 : 25;
+  const flashingTapeRolls = includeFlashingTape ? Math.max(1, Math.ceil(flashingNeededM / tapeRollM)) : 0;
+  if (includeFlashingTape && flashingTapeRolls > 0) {
+    materials.push({
+      id: "siding-flashing-tape",
+      category: "fasteners",
+      name: isUs ? "Butyl Window/Door Flashing & Seam Tape (4\" × 75')" : "EPDM / Butyl Window Flashing & Seam Tape (100 mm × 25 m)",
+      subtitle: "Seals opening flanges and housewrap horizontal laps",
+      exactQtyLabel: formatLinear(flashingNeededM, raw.unitSystem),
+      purchaseCount: flashingTapeRolls,
+      purchaseUnitLabel: flashingTapeRolls === 1 ? "roll" : "rolls",
+      packSizeLabel: isUs ? "75 ft butyl roll" : "25 m tape roll",
+      defaultUnitPrice: 26,
+      affiliateQuery: "butyl window flashing tape housewrap seam tape",
+    });
+  }
+
+  // Optional color-matched exterior caulk
+  const caulkRunM = trimRunM + cornerTotalM;
+  const caulkTubes = includeCaulk && caulkRunM > 0 ? Math.max(1, Math.ceil(caulkRunM / 9)) : 0;
+  if (includeCaulk && caulkTubes > 0) {
+    materials.push({
+      id: "siding-caulk",
+      category: "finishing",
+      name: isUs ? "Paintable Exterior Elastomeric / Urethane Caulk (10.1 oz)" : "Exterior MS-Polymer Facade Sealant (310 ml)",
+      subtitle: "Seals trim butt joints, corners & window casings",
+      exactQtyLabel: formatLinear(caulkRunM, raw.unitSystem),
+      purchaseCount: caulkTubes,
+      purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
+      packSizeLabel: isUs ? "10.1 oz tube (~30 LF)" : "310 ml tube (~9 m)",
+      defaultUnitPrice: 8.5,
+      affiliateQuery: "exterior polyurethane siding caulk",
+    });
+  }
+
   const mathProof: MathProofStep[] = [
     {
       step: "1. Rectangular wall facade",
@@ -422,6 +513,11 @@ export function computeSiding(raw: SidingInput): SidingResult {
       step: "3. Net clad area (minus openings)",
       formula: `${formatArea(grossAreaM2, raw.unitSystem)} - ${formatArea(openingsAreaM2, raw.unitSystem)}`,
       result: `${formatArea(netAreaM2, raw.unitSystem)} (${round(squaresUs, 2)} US squares)`,
+    },
+    {
+      step: "4. Rainscreen, insulation & flashing envelope",
+      formula: `${includeFurringStrips ? `${furringStripsCount} battens` : "direct-to-sheathing"}${includeRigidFoam ? ` + ${rigidFoamSheets} foam sheets` : ""}`,
+      result: `${includeFlashingTape ? `${flashingTapeRolls} tape rolls` : "no tape"}${includeCaulk ? ` · ${caulkTubes} caulk tubes` : ""}`,
     },
   ];
 
@@ -442,6 +538,10 @@ export function computeSiding(raw: SidingInput): SidingResult {
       doorHeightMm,
       outsideCorners,
       insideCorners,
+      includeFurringStrips,
+      includeRigidFoam,
+      includeFlashingTape,
+      includeCaulk,
     },
     wallAreaM2: round(wallAreaM2, 2),
     gableAreaM2: round(gableAreaM2, 2),
@@ -451,6 +551,10 @@ export function computeSiding(raw: SidingInput): SidingResult {
     squaresUs: round(squaresUs, 2),
     perimeterRunM: round(perimeterRunM, 2),
     trimRunM: round(trimRunM, 2),
+    furringStripsCount,
+    rigidFoamSheets,
+    flashingTapeRolls,
+    caulkTubes,
     materials,
     mathProof,
   };
