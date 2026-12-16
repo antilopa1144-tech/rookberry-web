@@ -527,12 +527,13 @@
       flyToPreset("cutaway", true);
 
       resizeObserver = new ResizeObserver(() => {
-        if (!containerEl || !renderer || !camera) return;
+        if (!containerEl || !renderer || !camera || !scene) return;
         const cw = Math.max(260, containerEl.clientWidth);
         const ch = Math.max(280, containerEl.clientHeight);
         camera.aspect = cw / ch;
         camera.updateProjectionMatrix();
         renderer.setSize(cw, ch);
+        renderer.render(scene, camera);
       });
       resizeObserver.observe(containerEl);
 
@@ -755,7 +756,7 @@
       <div class="pointer-events-auto inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/92 px-3 py-1 text-[var(--text-primary)] backdrop-blur-xs">
         <span>{input.joinery === "dado" ? "Dado Groove" : input.joinery === "top_over" ? "Top/Bot Over" : "Butt Joint"}</span>
         <span>·</span>
-        <span>{input.shelfCount} shelves/bay</span>
+        <span>{input.shelfCount} {input.shelfCount === 1 ? "shelf" : "shelves"}/bay</span>
         {#if input.includeDoors}
           <span>·</span>
           <span>{input.doorCount} overlay door{input.doorCount === 1 ? "" : "s"}</span>

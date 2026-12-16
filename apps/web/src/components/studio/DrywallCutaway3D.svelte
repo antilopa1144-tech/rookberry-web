@@ -270,18 +270,18 @@
       dioramaRoot.add(endSt);
     }
 
-    // 3. Acoustic Cavity Mineral Wool Batts (recessed behind left 48% when cutaway on)
+    // 3. Acoustic Cavity Mineral Wool Batts (steps out into 78% of wall when cutaway on -> visible between boards & studs!)
     if (includeInsulation) {
-      const insFrac = cutawayEnabled ? 0.48 : 1.0;
+      const insFrac = cutawayEnabled ? 0.78 : 1.0;
       const insW = L * insFrac;
-      const ins = new THREE.Mesh(new THREE.BoxGeometry(insW, H - tTrack * 2.2, D * 0.8), woolMat);
+      const ins = new THREE.Mesh(new THREE.BoxGeometry(insW, H - tTrack * 2.3, D * 0.78), woolMat);
       ins.position.set(-L / 2 + insW / 2, wallBottomY + H / 2, 0);
       ins.castShadow = true;
       dioramaRoot.add(ins);
     }
 
-    // 4. Primary Gypsum Layer via InstancedMesh from exact placements (stepped back on right when cutaway on)
-    const maxCutX1 = cutawayEnabled ? L * 0.64 : L;
+    // 4. Primary Gypsum Layer via InstancedMesh from exact placements (stepped back at 60% when cutaway on)
+    const maxCutX1 = cutawayEnabled ? L * 0.6 : L;
     const zLayer1 = D / 2 + boardT / 2;
 
     const visPieces: Array<{ cx: number; cy: number; w: number; h: number; whole: boolean; seed: number }> = [];
@@ -549,12 +549,13 @@
       flyToPreset("cutaway", true);
 
       resizeObserver = new ResizeObserver(() => {
-        if (!containerEl || !renderer || !camera) return;
+        if (!containerEl || !renderer || !camera || !scene) return;
         const cw = Math.max(260, containerEl.clientWidth);
         const ch = Math.max(280, containerEl.clientHeight);
         camera.aspect = cw / ch;
         camera.updateProjectionMatrix();
         renderer.setSize(cw, ch);
+        renderer.render(scene, camera);
       });
       resizeObserver.observe(containerEl);
 
@@ -793,7 +794,7 @@
         {/if}
       </div>
 
-      <span class="hidden rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[10px] text-[var(--text-secondary)] backdrop-blur-xs sm:inline">
+      <span class="hidden rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[10px] text-[var(--text-secondary)] backdrop-blur-xs lg:inline">
         Drag to orbit · Scroll to zoom
       </span>
     </div>

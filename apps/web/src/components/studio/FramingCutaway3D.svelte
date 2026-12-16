@@ -448,9 +448,10 @@
         const w = sp.x1 - sp.x0;
         const h = sp.y1 - sp.y0;
         if (w < 0.03 || h < 0.03) continue;
-        // Trim slightly back from studs if cavity batt so stud faces read crisply
-        const adjW = inFillBaysOnly ? Math.max(0.02, w - 0.01) : w;
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(adjW, h, thickness), mat);
+        // Trim slightly back from studs & sills if cavity batt so stud faces and window sills read cleanly
+        const adjW = inFillBaysOnly ? Math.max(0.02, w - 0.012) : w;
+        const adjH = inFillBaysOnly ? Math.max(0.02, h - 0.016) : h;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(adjW, adjH, thickness), mat);
         mesh.position.set((sp.x0 + sp.x1) / 2, (sp.y0 + sp.y1) / 2, zCenter);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -634,12 +635,13 @@
       flyToPreset("cutaway", true);
 
       resizeObserver = new ResizeObserver(() => {
-        if (!containerEl || !renderer || !camera) return;
+        if (!containerEl || !renderer || !camera || !scene) return;
         const cw = Math.max(260, containerEl.clientWidth);
         const ch = Math.max(280, containerEl.clientHeight);
         camera.aspect = cw / ch;
         camera.updateProjectionMatrix();
         renderer.setSize(cw, ch);
+        renderer.render(scene, camera);
       });
       resizeObserver.observe(containerEl);
 
