@@ -240,6 +240,17 @@ export interface FlooringInput {
   wasteMode: ScenarioId;
 }
 
+export interface FlooringPiece {
+  id: number;
+  cxMm: number;
+  cyMm: number;
+  lengthMm: number;
+  widthMm: number;
+  rotationRad: number;
+  whole: boolean;
+  rowIndex: number;
+}
+
 export interface FlooringResult {
   input: FlooringInput;
   preset: FlooringPreset;
@@ -248,6 +259,9 @@ export interface FlooringResult {
   coursesCount: number;
   lastRowWidthMm: number;
   narrowRipWarning: boolean;
+  pieces: FlooringPiece[];
+  wholePiecesCount: number;
+  cutPiecesCount: number;
   scenarios: Record<ScenarioId, FlooringScenario>;
   activeScenario: FlooringScenario;
   boxesToOrder: number;
@@ -263,6 +277,208 @@ export interface FlooringResult {
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
+  const MAX_PIECES = 2400;
+  const gap = Math.max(0, input.expansionGapMm);
+  const L = input.roomLengthMm;
+  const W = input.roomWidthMm;
+  const minX = gap;
+  const maxX = Math.max(minX + 100, L - gap);
+  const minY = gap;
+  const maxY = Math.max(minY + 100, W - gap);
+
+  const isL = input.roomShape === "l_shape" && input.cutoutLengthMm > 0 && input.cutoutWidthMm > 0;
+  const cutX = L - input.cutoutLengthMm;
+  const cutY = W - input.cutoutWidthMm;
+
+  const insideRoom = (x: number, y: number): boolean => {
+    if (x < minX - 0.5 || x > maxX + 0.5 || y < minY - 0.5 || y > maxY + 0.5) return false;
+    if (isL && x > cutX + 0.5 && y > cutY + 0.5) return false;
+    return true;
+  };
+
+  const pieces: FlooringPiece[] = [];
+  let id = 0;
+
+  if (input.pattern === "diagonal" || input.pattern === "herringbone") {
+    const pLen = input.pattern === "herringbone" ? Math.min(input.plankLengthMm, 620) : input.plankLengthMm;
+    const pWid = input.pattern === "herringbone" ? Math.min(input.plankWidthMm, 130) : input.plankWidthMm;
+    const diagSpan = Math.hypot(L, W);
+    const cx0 = L / 2;
+    const cy0 = W / 2;
+    const angle45 = Math.PI / 4;
+    const cosA = Math.cos(angle45);
+    const sinA = Math.sin(angle45);
+
+    if (input.pattern === "diagonal") {
+      let row = 0;
+      for (let v = -diagSpan / 2; v <= diagSpan / 2 && pieces.length < MAX_PIECES; v += pWid) {
+        const stagger = ((row * 37) % 100) / 100 * pLen;
+        for (let u = -diagSpan / 2 - stagger; u <= diagSpan / 2 && pieces.length < MAX_PIECES; u += pLen) {
+          const uMid = u + pLen / 2;
+          const vMid = v + pWid / 2;
+          const rx = cx0 + uMid * cosA - vMid * sinA;
+          const ry = cy0 + uMid * sinA + vMid * cosA;
+          if (!insideRoom(rx, ry)) continue;
+          // Check all 4 corners to classify whole vs cut
+          const corners = [
+            [u, v],
+            [u + pLen, v],
+            [u + pLen, v + pWid],
+            [u, v + pWid],
+          ];
+          const allInside = corners.every(([cu, cv]) =>
+            insideRoom(cx0 + cu! * cosA - cv! * sinA, cy0 + cu! * sinA + cv! * cosA),
+          );
+          pieces.push({
+            id: id++,
+            cxMm: rx,
+            cyMm: ry,
+            lengthMm: pLen,
+            widthMm: pWid,
+            rotationRad: angle45,
+            whole: allInside,
+            rowIndex: row,
+          });
+        }
+        row += 1;
+      }
+      return pieces;
+    }
+
+    // Classic 90-degree interlocking Herringbone rotated 45 degrees in room space
+    const step = pWid;
+    const ratio = Math.max(3, Math.round(pLen / pWid));
+    const effLen = ratio * step;
+    const cols = Math.ceil(diagSpan / step) + 2;
+    for (let i = -Math.floor(cols / 2); i <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; i += 1) {
+      for (let j = -Math.floor(cols / 2); j <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; j += ratio) {
+        // Horizontal block A in local herringbone grid
+        const uA = (j + (i % ratio)) * step + effLen / 2;
+        const vA = i * step + step / 2;
+        const rxA = cx0 + uA * cosA - vA * sinA;
+        const ryA = cy0 + uA * sinA + vA * cosA;
+        if (insideRoom(rxA, ryA)) {
+          const whole =
+            insideRoom(rxA - (effLen * 0.45) * cosA, ryA - (effLen * 0.45) * sinA) &&
+            insideRoom(rxA + (effLen * 0.45) * cosA, ryA + (effLen * 0.45) * sinA);
+          pieces.push({
+            id: id++,
+            cxMm: rxA,
+            cyMm: ryA,
+            lengthMm: effLen,
+            widthMm: step,
+            rotationRad: angle45,
+            whole,
+            rowIndex: i,
+          });
+        }
+        // Perpendicular block B
+        const uB = (j + (i % ratio)) * step + step / 2;
+        const vB = (i + 1) * step + effLen / 2;
+        const rxB = cx0 + uB * cosA - vB * sinA;
+        const ryB = cy0 + uB * sinA + vB * cosA;
+        if (insideRoom(rxB, ryB) && pieces.length < MAX_PIECES) {
+          const whole =
+            insideRoom(rxB + (effLen * 0.45) * sinA, ryB - (effLen * 0.45) * cosA) &&
+            insideRoom(rxB - (effLen * 0.45) * sinA, ryB + (effLen * 0.45) * cosA);
+          pieces.push({
+            id: id++,
+            cxMm: rxB,
+            cyMm: ryB,
+            lengthMm: effLen,
+            widthMm: step,
+            rotationRad: -angle45,
+            whole,
+            rowIndex: i,
+          });
+        }
+      }
+    }
+    return pieces;
+  }
+
+  // Orthogonal staggered rows: random, third, half (lengthwise or widthwise)
+  const lengthwise = input.layDirection === "lengthwise";
+  const pLen = input.plankLengthMm;
+  const pWid = input.plankWidthMm;
+  const runStart = lengthwise ? minX : minY;
+  const runEnd = lengthwise ? maxX : maxY;
+  const acrossStart = lengthwise ? minY : minX;
+  const acrossEnd = lengthwise ? maxY : maxX;
+
+  let rowIdx = 0;
+  let runningOffset = 0;
+
+  for (let a0 = acrossStart; a0 < acrossEnd - 0.5 && pieces.length < MAX_PIECES; a0 += pWid) {
+    const a1 = Math.min(acrossEnd, a0 + pWid);
+    const segW = a1 - a0;
+    const widthClipped = segW < pWid - 1.5;
+
+    let stagger = 0;
+    if (input.pattern === "half") {
+      stagger = (rowIdx % 2) * (pLen * 0.5);
+    } else if (input.pattern === "third") {
+      stagger = (rowIdx % 3) * (pLen / 3);
+    } else {
+      // Realistic installer running-offcut stagger keeping end joints >= 300 mm apart
+      stagger = runningOffset;
+      const remainder = (runEnd - runStart + stagger) % pLen;
+      runningOffset = remainder >= 300 && remainder <= pLen - 300
+        ? remainder
+        : ((rowIdx + 1) * 387) % Math.max(300, Math.round(pLen - 250));
+    }
+
+    for (let r0 = runStart - stagger; r0 < runEnd - 0.5 && pieces.length < MAX_PIECES; r0 += pLen) {
+      const clippedR0 = Math.max(runStart, r0);
+      const clippedR1 = Math.min(runEnd, r0 + pLen);
+      if (clippedR1 - clippedR0 < 15) continue;
+
+      const x0 = lengthwise ? clippedR0 : a0;
+      const x1 = lengthwise ? clippedR1 : a1;
+      const y0 = lengthwise ? a0 : clippedR0;
+      const y1 = lengthwise ? a1 : clippedR1;
+
+      if (isL && x1 > cutX && y1 > cutY) {
+        // Plank overlaps L-shape cutout: clip cleanly or skip if fully inside notch
+        if (x0 >= cutX && y0 >= cutY) continue;
+        const subX1 = y0 >= cutY ? Math.min(x1, cutX) : x1;
+        const subY1 = x0 >= cutX ? Math.min(y1, cutY) : y1;
+        const finalW = subX1 - x0;
+        const finalH = subY1 - y0;
+        if (finalW < 15 || finalH < 15) continue;
+        pieces.push({
+          id: id++,
+          cxMm: (x0 + subX1) / 2,
+          cyMm: (y0 + subY1) / 2,
+          lengthMm: lengthwise ? finalW : finalH,
+          widthMm: lengthwise ? finalH : finalW,
+          rotationRad: lengthwise ? 0 : Math.PI / 2,
+          whole: false,
+          rowIndex: rowIdx,
+        });
+        continue;
+      }
+
+      const segLen = clippedR1 - clippedR0;
+      const lenClipped = segLen < pLen - 1.5;
+      pieces.push({
+        id: id++,
+        cxMm: (x0 + x1) / 2,
+        cyMm: (y0 + y1) / 2,
+        lengthMm: segLen,
+        widthMm: segW,
+        rotationRad: lengthwise ? 0 : Math.PI / 2,
+        whole: !lenClipped && !widthClipped,
+        rowIndex: rowIdx,
+      });
+    }
+    rowIdx += 1;
+  }
+
+  return pieces;
 }
 
 export function getFlooringPresetsForMarket(market: MarketStandard): FlooringPreset[] {
@@ -483,6 +699,10 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     }`,
   ];
 
+  const pieces = generateFlooringPieces(input);
+  const wholePiecesCount = pieces.filter((p) => p.whole).length;
+  const cutPiecesCount = pieces.length - wholePiecesCount;
+
   return {
     input,
     preset,
@@ -491,6 +711,9 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     coursesCount,
     lastRowWidthMm,
     narrowRipWarning,
+    pieces,
+    wholePiecesCount,
+    cutPiecesCount,
     scenarios,
     activeScenario,
     boxesToOrder,

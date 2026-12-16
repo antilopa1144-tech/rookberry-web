@@ -28,11 +28,13 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import FloorCutaway3D from "./FloorCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<FlooringInput>(createDefaultFlooringInput("us", "imperial_frac"));
   let roomLabel = $state("Living Room");
+  let viewMode = $state<"2d" | "3d">("2d");
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let addedMessage = $state<string | null>(null);
   let shareCopied = $state(false);
@@ -217,18 +219,62 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
           <div>
             <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
-              2D Plank Layout Preview
+              {viewMode === "3d" ? "3D Architectural Floor Cutaway" : "2D Plank Layout Preview"}
             </div>
             <div class="text-sm font-semibold text-[var(--text-primary)]">
               {result.preset.shortLabel} · {FLOORING_PATTERN_WASTE[result.input.pattern].label}
             </div>
           </div>
-          <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {formatArea(result.netAreaM2, unitSystem)} net · {result.coursesCount} rows
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono-num text-xs text-[var(--text-secondary)]">
+              {formatArea(result.netAreaM2, unitSystem)} · {result.wholePiecesCount} full / {result.cutPiecesCount} cut
+            </span>
+            <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onclick={() => (viewMode = "2d")}
+                style="min-height:28px"
+                class="rounded-full px-3 py-1 transition-colors {viewMode === '2d'
+                  ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              >
+                2D Plan
+              </button>
+              <button
+                type="button"
+                onclick={() => (viewMode = "3d")}
+                style="min-height:28px"
+                class="rounded-full px-3 py-1 transition-colors {viewMode === '3d'
+                  ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              >
+                3D Cutaway
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="bg-[var(--bg-subtle)]/40 p-4">
+        {#if viewMode === "3d"}
+          <div class="p-3">
+            <FloorCutaway3D
+              surfaceMode="wood"
+              roomLengthMm={result.input.roomLengthMm}
+              roomWidthMm={result.input.roomWidthMm}
+              roomShape={result.input.roomShape}
+              cutoutLengthMm={result.input.cutoutLengthMm}
+              cutoutWidthMm={result.input.cutoutWidthMm}
+              pieces={result.pieces}
+              jointGapMm={1.8}
+              finishThicknessMm={result.preset.material === "lvp"
+                ? 7.5
+                : result.preset.material === "hardwood"
+                  ? 19
+                  : 12}
+              includeUnderlayment={result.input.includeUnderlayment}
+            />
+          </div>
+        {:else}
+          <div class="bg-[var(--bg-subtle)]/40 p-4">
           <svg
             viewBox="0 0 540 220"
             class="h-auto w-full"
@@ -305,6 +351,7 @@
             </text>
           </svg>
         </div>
+        {/if}
 
         {#if result.narrowRipWarning}
           <div class="flex items-start gap-2 border-t border-[var(--border-structural)] bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">

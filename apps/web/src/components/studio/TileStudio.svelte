@@ -34,6 +34,7 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import FloorCutaway3D, { type FloorCutawayPiece } from "./FloorCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
@@ -160,6 +161,28 @@
     }
   });
 
+  const tile3dPieces = $derived.by<FloorCutawayPiece[]>(() => {
+    if (result.diagonalPreview) {
+      const sideMm = result.diagonalPreview.halfDiagMm * Math.SQRT2;
+      return result.diagonalPreview.cells.map((d) => ({
+        cxMm: d.cx,
+        cyMm: d.cy,
+        lengthMm: sideMm,
+        widthMm: sideMm,
+        rotationRad: Math.PI / 4,
+        whole: d.whole,
+      }));
+    }
+    return result.previewCells.map((c) => ({
+      cxMm: c.xMm + c.widthMm / 2,
+      cyMm: c.yMm + c.heightMm / 2,
+      lengthMm: c.widthMm,
+      widthMm: c.heightMm,
+      rotationRad: 0,
+      whole: c.whole,
+    }));
+  });
+
   $effect(() => {
     const currentMarket = regionStore.marketStandard;
     if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
@@ -200,18 +223,24 @@
             ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
             : 'text-[var(--text-secondary)]'}"
         >
-          3D Tilt View
+          3D Cutaway
         </button>
       </div>
     </div>
 
+    {#if viewMode === "iso"}
+      <FloorCutaway3D
+        surfaceMode="tile"
+        roomLengthMm={input.roomLengthMm}
+        roomWidthMm={input.roomWidthMm}
+        pieces={tile3dPieces}
+        jointGapMm={input.groutWidthMm}
+        finishThicknessMm={result.tilePreset.tileThicknessMm}
+        includeUnderlayment={true}
+      />
+    {:else}
     <div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-      <div
-        class="transition-transform duration-300"
-        style={viewMode === "iso"
-          ? "transform: perspective(900px) rotateX(48deg) rotateZ(-18deg) scale(0.84);"
-          : ""}
-      >
+      <div>
         {#if result.diagonalPreview}
           <svg
             viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
@@ -280,6 +309,7 @@
         {/if}
       </div>
     </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Tile calculator inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">

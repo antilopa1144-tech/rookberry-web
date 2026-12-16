@@ -21,6 +21,10 @@ describe("computeFlooring", () => {
     );
     expect(res.transitionStrips).toBe(2);
     expect(res.quarterRoundSticks).toBeGreaterThan(0);
+    expect(res.pieces.length).toBeGreaterThan(40);
+    expect(res.wholePiecesCount).toBeGreaterThan(0);
+    expect(res.cutPiecesCount).toBeGreaterThan(0);
+    expect(res.wholePiecesCount + res.cutPiecesCount).toBe(res.pieces.length);
     expect(res.proofSteps.length).toBeGreaterThanOrEqual(4);
   });
 
