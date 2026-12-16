@@ -21,20 +21,28 @@
   } from "@lucide/svelte";
   import {
     computeProjectQuote,
+    createQuoteRevisionSnapshot,
     DEFAULT_QUOTE_TAX,
+    diffQuoteRevisions,
+    formatMinorMoney,
     REGION_PRESETS,
     type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import {
+    deletePriceBookEntry,
     ensureActiveProject,
+    exportPriceBookCsv,
     exportWorkspaceBackupJson,
     getDb,
     getStoredActiveProjectId,
+    importPriceBookCsv,
     importWorkspaceBackupJson,
+    listPriceBookEntries,
     savePriceBookEntry,
     setActiveProjectId,
     type StoredBomItem,
+    type StoredPriceBookEntry,
     type StoredProject,
     type StoredQuoteRevision,
     type StoredQuoteSettings,
@@ -79,6 +87,9 @@
   let lastQuoteProjectId = $state<string>("");
   let quoteRevisions = $state<StoredQuoteRevision[]>([]);
   let priceBookCount = $state(0);
+  let priceBookEntries = $state<StoredPriceBookEntry[]>([]);
+  let priceBookOpen = $state(false);
+  let priceBookCsvInput = $state<HTMLInputElement | null>(null);
 
   // AI Pre-Order Sanity Check & AI Scope Drafter state
   let sanityLoading = $state(false);
@@ -263,6 +274,9 @@
   const mixedCurrencyItems = $derived(
     items.filter((i) => i.marketStandard && i.marketStandard !== projectMarket),
   );
+  const unpricedItemsCount = $derived(
+    items.filter((i) => i.unitPrice <= 0 && i.purchaseCount > 0).length,
+  );
   const totalCost = $derived(
     items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice, 0),
   );
@@ -302,6 +316,45 @@
     }),
   );
 
+  const liveVsLatestDiff = $derived.by(() => {
+    if (quoteRevisions.length === 0) return null;
+    const latest = quoteRevisions[0]!;
+    const prevSnap = createQuoteRevisionSnapshot({
+      id: latest.id,
+      projectId: latest.projectId,
+      revNumber: latest.revNumber,
+      quoteNumber: latest.quoteNumber,
+      marketStandard: latest.marketStandard,
+      currencyCode: latest.currencyCode,
+      createdAtIso: new Date(latest.createdAt).toISOString(),
+      grandTotal: latest.grandTotal,
+      lines: latest.lines,
+    });
+    const liveSnap = createQuoteRevisionSnapshot({
+      id: "live",
+      projectId: activeProjectId || "live",
+      revNumber: latest.revNumber + 1,
+      quoteNumber: quoteSettings.quoteNumber,
+      marketStandard: projectMarket,
+      currencyCode,
+      grandTotal: quote.grandTotal,
+      lines: quote.lines.map((l) => ({
+        id: l.id,
+        room: l.room,
+        name: l.name,
+        quantity: l.quantity,
+        unitLabel: l.unitLabel,
+        baseUnitPrice: l.baseUnitPrice,
+        clientUnitPrice: l.clientUnitPrice,
+        clientLineTotal: l.clientLineTotal,
+      })),
+    });
+    return {
+      againstRev: latest.revNumber,
+      diff: diffQuoteRevisions(prevSnap, liveSnap),
+    };
+  });
+
   async function refreshAll() {
     const db = getDb();
     if (!db) return;
@@ -337,9 +390,11 @@
         .equals(activeProjectId)
         .sortBy("revNumber");
       quoteRevisions = revs.reverse().slice(0, 8);
-      priceBookCount = await db.priceBook.where("marketStandard").equals(projectMarket).count();
+      priceBookEntries = await listPriceBookEntries(projectMarket);
+      priceBookCount = priceBookEntries.length;
     } catch {
       quoteRevisions = [];
+      priceBookEntries = [];
     }
   }
 
@@ -608,7 +663,51 @@
       taxLabel: taxMeta.label,
       paperFormat,
       currencySymbol,
+      mode: "client_quote",
+      shareUrl: typeof window !== "undefined" ? window.location.origin + "/projects" : undefined,
     });
+  }
+
+  async function exportShopOrderPdf() {
+    await downloadClientQuotePdf({
+      projectName: activeProject?.name ?? "Shop Order",
+      quote,
+      settings: quoteSettings,
+      taxLabel: taxMeta.label,
+      paperFormat,
+      currencySymbol,
+      mode: "shop_order",
+    });
+  }
+
+  async function handleExportPriceBookCsv() {
+    const csv = await exportPriceBookCsv(projectMarket);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rookberry-pricebook-${projectMarket}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    backupStatus = `Exported ${priceBookCount} ${projectMarket.toUpperCase()} Price Book entry/entries`;
+    setTimeout(() => (backupStatus = null), 2600);
+  }
+
+  async function handleImportPriceBookCsv(event: Event) {
+    const el = event.currentTarget as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = "";
+    if (!file) return;
+    const text = await file.text();
+    const res = await importPriceBookCsv(projectMarket, text);
+    await refreshAll();
+    backupStatus = `Imported ${res.imported} ${projectMarket.toUpperCase()} price(s) into Price Book`;
+    setTimeout(() => (backupStatus = null), 3000);
+  }
+
+  async function removePriceBookRow(id: string) {
+    await deletePriceBookEntry(id);
+    await refreshAll();
   }
 
   async function handleExportBackup() {
@@ -739,6 +838,15 @@
         {#if activeTab === "quote"}
           <button
             type="button"
+            onclick={exportShopOrderPdf}
+            disabled={items.length === 0}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+            Shop Order PDF
+          </button>
+          <button
+            type="button"
             onclick={exportClientQuotePdf}
             disabled={items.length === 0 && quote.laborTotal === 0}
             class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-40"
@@ -759,6 +867,12 @@
         {/if}
       </div>
     </div>
+
+    {#if unpricedItemsCount > 0}
+      <p role="alert" class="rounded-lg border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+        DRAFT — {unpricedItemsCount} unpriced item(s) ({currencySymbol}0.00). Enter supplier unit prices below or import a Price Book CSV before sending a Client Proposal.
+      </p>
+    {/if}
 
     {#if mixedCurrencyItems.length > 0}
       <p role="alert" class="rounded-lg border border-[var(--status-waste)] bg-[var(--status-waste-soft)] px-3 py-2 text-xs font-medium text-[var(--status-waste)]">
@@ -893,13 +1007,23 @@
                 {groupByRoom ? `Grouped by Room (${bomRoomGroups.length})` : "Flat List"}
               </button>
             {/if}
-            {#if priceBookCount > 0}
-              <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
-                Price Book: {priceBookCount} saved
-              </span>
-            {/if}
+            <button
+              type="button"
+              onclick={() => (priceBookOpen = !priceBookOpen)}
+              class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+            >
+              Price Book ({priceBookCount})
+            </button>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              bind:this={priceBookCsvInput}
+              type="file"
+              accept=".csv,text/csv"
+              onchange={handleImportPriceBookCsv}
+              class="hidden"
+              aria-label="Import Price Book CSV"
+            />
             <button
               type="button"
               onclick={() => (priceScanOpen = !priceScanOpen)}
@@ -934,6 +1058,66 @@
             </button>
           </div>
         </div>
+
+        {#if priceBookOpen}
+          <div class="space-y-3 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 px-4 py-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-semibold text-[var(--text-primary)]">
+                  Saved {projectMarket.toUpperCase()} Price Book ({currencyCode})
+                </span>
+                <p class="text-[11px] text-[var(--text-secondary)]">
+                  Matches material names automatically when new takeoffs are added. Format: Name, UnitPrice, UnitLabel.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onclick={() => priceBookCsvInput?.click()}
+                  class="inline-flex items-center gap-1 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+                >
+                  <Upload class="h-3 w-3" />
+                  Import Price Book CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={priceBookEntries.length === 0}
+                  onclick={handleExportPriceBookCsv}
+                  class="inline-flex items-center gap-1 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-40"
+                >
+                  <Download class="h-3 w-3" />
+                  Export Price Book CSV
+                </button>
+              </div>
+            </div>
+            {#if priceBookEntries.length === 0}
+              <p class="text-[11px] text-[var(--text-secondary)]">
+                No saved prices yet for {projectMarket.toUpperCase()}. Edit any BOM item price or import a CSV to save rates locally.
+              </p>
+            {:else}
+              <div class="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                {#each priceBookEntries as entry (entry.id)}
+                  <div class="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+                    <div class="min-w-0">
+                      <div class="truncate font-medium text-[var(--text-primary)]">{entry.name}</div>
+                      <div class="font-mono-num text-[11px] text-[var(--text-secondary)]">
+                        {currencySymbol}{entry.unitPrice.toFixed(2)} / {entry.unitLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onclick={() => removePriceBookRow(entry.id)}
+                      aria-label={`Remove ${entry.name} from price book`}
+                      class="rounded p-1 text-[var(--text-secondary)] hover:text-red-500"
+                    >
+                      <Trash2 class="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         {#if priceScanOpen}
           <div class="space-y-3 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 px-4 py-3.5">
@@ -1485,21 +1669,32 @@
               </div>
             </div>
             {#if quoteRevisions.length > 0}
-              <div class="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/35 px-3.5 py-2 text-[11px]">
-                <span class="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
-                  <History class="h-3 w-3" />
-                  Saved Revisions:
-                </span>
-                {#each quoteRevisions as rev (rev.id)}
-                  <button
-                    type="button"
-                    onclick={() => restoreQuoteRevision(rev)}
-                    class="font-mono-num rounded-md border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
-                    title={`Saved ${new Date(rev.createdAt).toLocaleDateString()} — ${rev.itemCount} lines`}
-                  >
-                    Rev #{rev.revNumber} · {currencySymbol}{rev.grandTotal.toFixed(0)}
-                  </button>
-                {/each}
+              <div class="space-y-1.5 border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/35 px-3.5 py-2 text-[11px]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
+                    <History class="h-3 w-3" />
+                    Saved Revisions:
+                  </span>
+                  {#each quoteRevisions as rev (rev.id)}
+                    <button
+                      type="button"
+                      onclick={() => restoreQuoteRevision(rev)}
+                      class="font-mono-num rounded-md border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+                      title={`Saved ${new Date(rev.createdAt).toLocaleDateString()} — ${rev.itemCount} lines`}
+                    >
+                      Rev #{rev.revNumber} · {currencySymbol}{rev.grandTotal.toFixed(0)}
+                    </button>
+                  {/each}
+                </div>
+                {#if liveVsLatestDiff && (liveVsLatestDiff.diff.added.length > 0 || liveVsLatestDiff.diff.removed.length > 0 || liveVsLatestDiff.diff.changed.length > 0 || liveVsLatestDiff.diff.grandTotalDeltaMinor !== 0)}
+                  <div class="font-mono-num text-[var(--text-secondary)]">
+                    Live vs Rev #{liveVsLatestDiff.againstRev}:
+                    +{liveVsLatestDiff.diff.added.length} added · -{liveVsLatestDiff.diff.removed.length} removed · ~{liveVsLatestDiff.diff.changed.length} changed ·
+                    <strong class="text-[var(--text-primary)]">
+                      {liveVsLatestDiff.diff.grandTotalDeltaMinor >= 0 ? "+" : ""}{formatMinorMoney(liveVsLatestDiff.diff.grandTotalDeltaMinor, currencySymbol)}
+                    </strong>
+                  </div>
+                {/if}
               </div>
             {/if}
             <div class="divide-y divide-[var(--border-structural)] text-xs">

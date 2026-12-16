@@ -47,15 +47,15 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
 
 - [x] **Wave 9 — Shared 3D Architectural Engine (`three-studio.ts`) & `CutawayHudBar.svelte`**:
   - Extract shared WebGL setup, PMREM environment, `PCFSoftShadowMap`, theme observer, synchronous `ResizeObserver`, resource disposal, and accessible HUD bar across all 3D cutaways.
-- [ ] **Wave 10 — Unified Project & Revision Model (`project-model.ts` + Dexie v2)**:
+- [x] **Wave 10 — Unified Project & Revision Model (`project-model.ts` + Dexie v2)**:
   - `Project → Zone → Opening → TakeoffLine → QuoteRevision` with immutable snapshots, project-locked currency (`USD` / `GBP` / `EUR`), minor-unit money, and revision history.
-- [ ] **Wave 11 — Room Quote 2.0 (1 Measurement → 8 Trades + Multi-Room Rollup)**:
+- [x] **Wave 11 — Room Quote 2.0 (1 Measurement → 8 Trades + Multi-Room Rollup)**:
   - Expand `RoomTakeoffWorkspace.svelte` so one room measurement feeds Framing, Drywall, Paint, Flooring, Tile, Trim, Insulation, and Lighting into one consolidated BOM & quote.
-- [ ] **Wave 12 — Custom Pricebooks, Markup Rules & Trade Templates**:
+- [x] **Wave 12 — Custom Pricebooks, Markup Rules & Trade Templates**:
   - User-editable unit pricing, labor rates, VAT/sales tax %, overhead & profit %, supplier CSV pricebook import/export, and full JSON workspace backup/restore.
-- [ ] **Wave 13 — Branded Field PDF Engine 2.0 + Unicode Fonts**:
+- [x] **Wave 13 — Branded Field PDF Engine 2.0 + Unicode Fonts**:
   - Embed Unicode font via `@pdf-lib/fontkit`, unified Field-Manual/Job-Ticket PDF layout, company branding header, Client Quote vs Shop Order mode, `DRAFT` watermark for unpriced lines, and interactive `?s=` QR link.
-- [ ] **Wave 14 — Single-Snapshot Document Parity & `@media print`**:
+- [x] **Wave 14 — Single-Snapshot Document Parity & `@media print`**:
   - Ensure identical snapshot math and pricing across UI, Project BOM, CSV export, PDF quote, and `?s=` share URLs, plus clean `@media print` job-ticket stylesheets.
 
 ---

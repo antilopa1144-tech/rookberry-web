@@ -318,7 +318,7 @@
               ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
               : 'border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 text-[var(--text-secondary)]'}"
           >
-            {sc.label} (+{sc.wastePercent}%)
+            {sc.label}
           </button>
         {/each}
       </div>
@@ -331,7 +331,7 @@
           </div>
           <div class="font-mono-num mt-0.5 flex flex-wrap items-baseline gap-x-2 text-3xl font-bold text-[var(--accent-brass)]">
             <span>{result.gutterPieces}</span>
-            <span class="text-base font-semibold text-[var(--text-primary)]">
+            <span class="text-base font-semibold tracking-normal text-[var(--text-primary)]">
               lengths · {result.recommendedDownspouts} downspouts
             </span>
           </div>

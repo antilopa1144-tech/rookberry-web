@@ -11,9 +11,21 @@ import {
 import { computePaint, createDefaultPaintInput } from "./paint";
 import { computeTile, createDefaultTileInput, type TilePattern } from "../layouts/tile";
 import { computeBaseboardTrim, createDefaultBaseboardTrimInput } from "./baseboard-trim";
+import { computeFraming, createDefaultFramingInput, type FramingOpeningInput } from "./framing";
+import { computeInsulation, createDefaultInsulationInput } from "./insulation";
+import { computeFlooring, createDefaultFlooringInput } from "./flooring";
+import { computeLighting, createDefaultLightingInput } from "../layouts/lighting";
 
 export type RoomProjectShape = "rect" | "l-shape";
-export type RoomTradeId = "drywall" | "paint" | "tile" | "baseboard";
+export type RoomTradeId =
+  | "framing"
+  | "drywall"
+  | "insulation"
+  | "paint"
+  | "flooring"
+  | "tile"
+  | "baseboard"
+  | "lighting";
 
 export interface RoomProjectInput {
   roomName: string;
@@ -221,10 +233,14 @@ export function createDefaultRoomProjectInput(
     windowWidthMm: isUs ? 36 * MM_PER_INCH : 1200,
     windowHeightMm: isUs ? 48 * MM_PER_INCH : 1200,
     trades: {
+      framing: false,
       drywall: true,
+      insulation: false,
       paint: true,
+      flooring: false,
       tile: true,
       baseboard: true,
+      lighting: false,
     },
     drywallIncludeCeiling: false,
     drywallIncludeFraming: false,
@@ -266,8 +282,20 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
   const windowWidthMm = clamp(raw.windowWidthMm, 400, 4000);
   const windowHeightMm = clamp(raw.windowHeightMm, 400, ceilingHeightMm);
 
+  const tradesEnabled: Record<RoomTradeId, boolean> = {
+    framing: Boolean(raw.trades?.framing),
+    drywall: Boolean(raw.trades?.drywall),
+    insulation: Boolean(raw.trades?.insulation),
+    paint: Boolean(raw.trades?.paint),
+    flooring: Boolean(raw.trades?.flooring),
+    tile: Boolean(raw.trades?.tile),
+    baseboard: Boolean(raw.trades?.baseboard),
+    lighting: Boolean(raw.trades?.lighting),
+  };
+
   const normalized: RoomProjectInput = {
     ...raw,
+    trades: tradesEnabled,
     roomLengthMm,
     roomWidthMm,
     ceilingHeightMm,
@@ -307,7 +335,59 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
 
   const trades: RoomTradeTakeoff[] = [];
 
-  // 1. Drywall
+  // 1. Wall Framing
+  const totalWallPerimMm = Math.min(30_000, Math.round(perimeterM * 1000));
+  const framingOpenings: FramingOpeningInput[] = [];
+  let cursorMm = 450;
+  for (let i = 0; i < Math.min(doorCount, 4); i++) {
+    if (cursorMm + doorWidthMm + 250 <= totalWallPerimMm) {
+      framingOpenings.push({
+        id: `rp-fr-door-${i}`,
+        kind: "door",
+        offsetMm: cursorMm,
+        widthMm: doorWidthMm,
+        heightMm: Math.min(doorHeightMm, ceilingHeightMm - 250),
+        sillHeightMm: 0,
+      });
+      cursorMm += doorWidthMm + 450;
+    }
+  }
+  for (let i = 0; i < Math.min(windowCount, 4); i++) {
+    if (cursorMm + windowWidthMm + 250 <= totalWallPerimMm) {
+      framingOpenings.push({
+        id: `rp-fr-win-${i}`,
+        kind: "window",
+        offsetMm: cursorMm,
+        widthMm: windowWidthMm,
+        heightMm: Math.min(windowHeightMm, ceilingHeightMm - 500),
+        sillHeightMm: Math.min(850, Math.max(200, Math.round(ceilingHeightMm * 0.3))),
+      });
+      cursorMm += windowWidthMm + 450;
+    }
+  }
+  const framingInput = {
+    ...createDefaultFramingInput(market, unitSystem),
+    wallLengthMm: totalWallPerimMm,
+    wallHeightMm: ceilingHeightMm,
+    openings: framingOpenings,
+    includeInsulation: false,
+    scenario: raw.scenario,
+  };
+  const framingRes = computeFraming(framingInput);
+  const framingMaterials = framingRes.materials.map((m) => ({ ...m, id: `rp-framing-${m.id}` }));
+  trades.push({
+    id: "framing",
+    title: "Wall Stud Framing & Sheathing",
+    badge: `${framingInput.studSize} @ ${Math.round(framingInput.studSpacingMm)} mm`,
+    enabled: tradesEnabled.framing,
+    headlineMetric: `${framingRes.totalStudSticks} studs`,
+    summary: `Perimeter ${formatLinear(totalWallPerimMm / 1000, unitSystem)} · ${framingRes.platePieces} plates + ${framingRes.sheathingSheets} sheathing`,
+    deepLinkHref: `/calculators/wall-framing-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: framingInput }))}`,
+    materials: framingMaterials,
+    estimatedCost: round2(framingMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
+  });
+
+  // 2. Drywall
   const drywallOpenings: DrywallOpeningInput[] = [];
   if (doorCount > 0) {
     drywallOpenings.push({
@@ -355,7 +435,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     id: "drywall",
     title: market === "uk" ? "Plasterboard & Drylining" : "Drywall & Finishing",
     badge: "Walls & Ceiling",
-    enabled: raw.trades.drywall,
+    enabled: tradesEnabled.drywall,
     headlineMetric: `${drywallRes.activeScenario.purchaseSheets} ${drywallRes.activeScenario.purchaseSheets === 1 ? "sheet" : "sheets"}`,
     summary: `Coverage ${formatArea(drywallRes.geometry.totalCoverageAreaM2, unitSystem)} · ${drywallInput.scope === "room-and-ceiling" ? "Walls + Ceiling" : "Walls only"}`,
     deepLinkHref: `/calculators/drywall-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: drywallInput }))}`,
@@ -365,7 +445,30 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     ),
   });
 
-  // 2. Paint & Primer
+  // 3. Thermal & Acoustic Insulation
+  const insInput = {
+    ...createDefaultInsulationInput(market, unitSystem),
+    application: "wall" as const,
+    areaLengthMm: Math.round(perimeterM * 1000),
+    areaWidthMm: ceilingHeightMm,
+    openingsAreaM2,
+    scenario: raw.scenario,
+  };
+  const insRes = computeInsulation(insInput);
+  const insMaterials = insRes.materials.map((m) => ({ ...m, id: `rp-ins-${m.id}` }));
+  trades.push({
+    id: "insulation",
+    title: "Wall & Cavity Insulation",
+    badge: `R-${insRes.rValueUs} / U=${insRes.uValueWm2K}`,
+    enabled: tradesEnabled.insulation,
+    headlineMetric: `${insRes.activeScenario.purchasePacks} ${insRes.spec.packUnitLabel}s`,
+    summary: `Net walls ${formatArea(netWallAreaM2, unitSystem)} · ${insRes.spec.shortLabel}`,
+    deepLinkHref: `/calculators/insulation-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: insInput }))}`,
+    materials: insMaterials,
+    estimatedCost: round2(insMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
+  });
+
+  // 4. Paint & Primer
   const paintInput = {
     ...createDefaultPaintInput(market, unitSystem),
     roomLengthMm,
@@ -385,7 +488,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     id: "paint",
     title: "Paint & Primer",
     badge: `${raw.paintCoats} Coats`,
-    enabled: raw.trades.paint,
+    enabled: tradesEnabled.paint,
     headlineMetric: paintRes.wallPaintPlan.displayName || "1 can",
     summary: `Net walls ${formatArea(paintRes.netWallAreaM2, unitSystem)}${raw.paintIncludeCeiling ? ` + ceiling ${formatArea(ceilingAreaM2, unitSystem)}` : ""}`,
     deepLinkHref: `/calculators/paint-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: paintInput }))}`,
@@ -395,7 +498,43 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     ),
   });
 
-  // 3. Floor Tile (uses exact L-shape net floor area when roomShape === "l-shape")
+  // 5. LVP / Hardwood / Laminate Flooring
+  const floorInput = {
+    ...createDefaultFlooringInput(market, unitSystem),
+    roomShape: roomShape === "l-shape" ? ("l_shape" as const) : ("rect" as const),
+    roomLengthMm,
+    roomWidthMm,
+    cutoutLengthMm,
+    cutoutWidthMm,
+    doorwayCount: doorCount,
+    wasteMode: raw.scenario,
+  };
+  const floorRes = computeFlooring(floorInput);
+  const floorMaterials: MaterialLineItem[] = floorRes.materials.map((m) => ({
+    id: `rp-floor-${m.id}`,
+    category: m.category === "fasteners" ? "fasteners" : m.category === "finishing" ? "finishing" : "sheets",
+    name: m.name,
+    subtitle: m.packSizeLabel,
+    exactQtyLabel: m.exactQtyLabel,
+    purchaseCount: m.purchaseCount,
+    purchaseUnitLabel: m.purchaseUnitLabel,
+    packSizeLabel: m.packSizeLabel,
+    defaultUnitPrice: m.defaultUnitPrice,
+    affiliateQuery: m.name,
+  }));
+  trades.push({
+    id: "flooring",
+    title: "Hardwood / LVP Flooring",
+    badge: floorRes.preset.shortLabel,
+    enabled: tradesEnabled.flooring,
+    headlineMetric: `${floorRes.boxesToOrder} ${floorRes.boxesToOrder === 1 ? "box" : "boxes"}`,
+    summary: `Floor ${formatArea(floorAreaM2, unitSystem)} · ${floorRes.underlaymentRolls} underlay rolls + trims`,
+    deepLinkHref: `/calculators/flooring-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: floorInput }))}`,
+    materials: floorMaterials,
+    estimatedCost: round2(floorMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
+  });
+
+  // 6. Floor Tile (uses exact L-shape net floor area when roomShape === "l-shape")
   const effectiveTileLengthMm =
     roomShape === "l-shape"
       ? Math.max(600, Math.round((floorAreaM2 * 1_000_000) / roomWidthMm))
@@ -413,7 +552,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     id: "tile",
     title: "Floor Tile & Setting Materials",
     badge: raw.tilePattern,
-    enabled: raw.trades.tile,
+    enabled: tradesEnabled.tile,
     headlineMetric: `${tileRes.activeScenario.purchaseBoxes} ${tileRes.activeScenario.purchaseBoxes === 1 ? "box" : "boxes"}`,
     summary: `Floor ${formatArea(floorAreaM2, unitSystem)} · ${tileRes.activeScenario.purchaseTiles} tiles + adhesive & grout`,
     deepLinkHref: `/calculators/tile-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: tileInput }))}`,
@@ -423,7 +562,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     ),
   });
 
-  // 4. Baseboard & Door Casing Trim
+  // 7. Baseboard & Door Casing Trim
   const trimInput = {
     ...createDefaultBaseboardTrimInput(market, unitSystem),
     roomShape,
@@ -443,7 +582,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     id: "baseboard",
     title: market === "uk" ? "Skirting Board & Architrave" : "Baseboard & Door Casing",
     badge: `${trimRes.insideCorners} in / ${trimRes.outsideCorners} out`,
-    enabled: raw.trades.baseboard,
+    enabled: tradesEnabled.baseboard,
     headlineMetric: `${trimRes.materials[0]?.purchaseCount ?? 0} ${trimRes.materials[0]?.purchaseUnitLabel ?? "sticks"}`,
     summary: `Net run ${formatLinear(trimRes.netLinearM, unitSystem)} · 1D cut list optimized`,
     deepLinkHref: `/calculators/baseboard-trim-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: trimInput }))}`,
@@ -451,6 +590,27 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     estimatedCost: round2(
       trimMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0),
     ),
+  });
+
+  // 8. Recessed Lighting Layout
+  const lightInput = {
+    ...createDefaultLightingInput(market, unitSystem),
+    roomLengthMm,
+    roomWidthMm,
+    ceilingHeightMm,
+  };
+  const lightRes = computeLighting(lightInput);
+  const lightMaterials = lightRes.materials.map((m) => ({ ...m, id: `rp-light-${m.id}` }));
+  trades.push({
+    id: "lighting",
+    title: "Recessed Ceiling Lighting",
+    badge: `${lightRes.columns}×${lightRes.rows} grid`,
+    enabled: tradesEnabled.lighting,
+    headlineMetric: `${lightRes.actualCount} fixtures`,
+    summary: `Target ${lightRes.targetLux} lx · ~${lightRes.achievedLux} lx achieved + dimmer & cable`,
+    deepLinkHref: `/tools/lighting-layout-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: lightInput }))}`,
+    materials: lightMaterials,
+    estimatedCost: round2(lightMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
   });
 
   const combinedMaterials = trades.filter((t) => t.enabled).flatMap((t) => t.materials);

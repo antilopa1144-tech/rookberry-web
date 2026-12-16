@@ -679,9 +679,22 @@ export async function downloadClientQuotePdf(options: {
   taxLabel: string;
   paperFormat: PaperFormat;
   currencySymbol: string;
+  mode?: "client_quote" | "shop_order";
+  shareUrl?: string;
 }) {
   const { PDFDocument, rgb } = await import("pdf-lib");
-  const { projectName, quote, settings, taxLabel, paperFormat, currencySymbol } = options;
+  const {
+    projectName,
+    quote,
+    settings,
+    taxLabel,
+    paperFormat,
+    currencySymbol,
+    mode = "client_quote",
+    shareUrl,
+  } = options;
+  const isShopOrder = mode === "shop_order";
+  const hasUnpricedItems = quote.lines.some((l) => l.baseUnitPrice <= 0 && l.quantity > 0);
 
   const doc = await PDFDocument.create();
   const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
@@ -737,13 +750,25 @@ export async function downloadClientQuotePdf(options: {
     }
   }
 
-  page.drawText(pdfText("CLIENT PROPOSAL & JOB TICKET", unicode), {
-    x: headerTextX,
-    y: y - 16,
-    size: 8,
-    font: mono,
-    color: sienna,
-  });
+  page.drawText(
+    pdfText(isShopOrder ? "SHOP ORDER & MATERIAL PICKUP TICKET" : "CLIENT PROPOSAL & JOB TICKET", unicode),
+    {
+      x: headerTextX,
+      y: y - 16,
+      size: 8,
+      font: mono,
+      color: sienna,
+    },
+  );
+  if (!isShopOrder && hasUnpricedItems) {
+    page.drawText(pdfText("DRAFT - UNPRICED ITEMS", unicode), {
+      x: headerTextX + 165,
+      y: y - 16,
+      size: 7.5,
+      font: fontBold,
+      color: rgb(0.75, 0.22, 0.12),
+    });
+  }
   page.drawText(pdfText(issuer, unicode), {
     x: headerTextX,
     y: y - 36,
@@ -797,31 +822,39 @@ export async function downloadClientQuotePdf(options: {
       height: 20,
       color: rgb(0.933, 0.918, 0.886),
     });
-    page.drawText("Description", { x: margin + 8, y: y + 1, size: 8.5, font: fontBold, color: ink });
+    page.drawText(isShopOrder ? "[ ] Material Item & Pack Spec" : "Description", {
+      x: margin + 8,
+      y: y + 1,
+      size: 8.5,
+      font: fontBold,
+      color: ink,
+    });
     const qtyH = "Qty";
     page.drawText(qtyH, {
-      x: colQtyRight - fontBold.widthOfTextAtSize(qtyH, 8.5),
+      x: (isShopOrder ? colAmtRight : colQtyRight) - fontBold.widthOfTextAtSize(qtyH, 8.5),
       y: y + 1,
       size: 8.5,
       font: fontBold,
       color: ink,
     });
-    const unitH = "Unit Price";
-    page.drawText(unitH, {
-      x: colUnitRight - fontBold.widthOfTextAtSize(unitH, 8.5),
-      y: y + 1,
-      size: 8.5,
-      font: fontBold,
-      color: ink,
-    });
-    const amtH = "Amount";
-    page.drawText(amtH, {
-      x: colAmtRight - fontBold.widthOfTextAtSize(amtH, 8.5),
-      y: y + 1,
-      size: 8.5,
-      font: fontBold,
-      color: ink,
-    });
+    if (!isShopOrder) {
+      const unitH = "Unit Price";
+      page.drawText(unitH, {
+        x: colUnitRight - fontBold.widthOfTextAtSize(unitH, 8.5),
+        y: y + 1,
+        size: 8.5,
+        font: fontBold,
+        color: ink,
+      });
+      const amtH = "Amount";
+      page.drawText(amtH, {
+        x: colAmtRight - fontBold.widthOfTextAtSize(amtH, 8.5),
+        y: y + 1,
+        size: 8.5,
+        font: fontBold,
+        color: ink,
+      });
+    }
     y -= 22;
   };
   drawTableHeader();
@@ -852,7 +885,7 @@ export async function downloadClientQuotePdf(options: {
         font: fontBold,
         color: sienna,
       });
-      const subStr = fmtMoney(grp.clientSubtotal);
+      const subStr = isShopOrder ? `${grp.lines.length} items` : fmtMoney(grp.clientSubtotal);
       page.drawText(subStr, {
         x: colAmtRight - mono.widthOfTextAtSize(subStr, 8.5),
         y: y + 1,
@@ -878,43 +911,45 @@ export async function downloadClientQuotePdf(options: {
           color: paperSubtle,
         });
       }
-      page.drawText(pdfText(line.name.slice(0, 52), unicode), {
+      page.drawText(pdfText(`${isShopOrder ? "[ ] " : ""}${line.name}`.slice(0, isShopOrder ? 64 : 52), unicode), {
         x: margin + 8,
         y,
         size: 9,
         font,
         color: bodyInk,
       });
-      const qtyStr = pdfText(`${line.quantity} ${line.unitLabel}`.slice(0, 14), unicode);
+      const qtyStr = pdfText(`${line.quantity} ${line.unitLabel}`.slice(0, 16), unicode);
       page.drawText(qtyStr, {
-        x: colQtyRight - mono.widthOfTextAtSize(qtyStr, 8.5),
+        x: (isShopOrder ? colAmtRight : colQtyRight) - mono.widthOfTextAtSize(qtyStr, 8.5),
         y,
         size: 8.5,
         font: mono,
-        color: muted,
+        color: isShopOrder ? ink : muted,
       });
-      const unitStr = fmtMoney(line.clientUnitPrice);
-      page.drawText(unitStr, {
-        x: colUnitRight - mono.widthOfTextAtSize(unitStr, 8.5),
-        y,
-        size: 8.5,
-        font: mono,
-        color: muted,
-      });
-      const amtStr = fmtMoney(line.clientLineTotal);
-      page.drawText(amtStr, {
-        x: colAmtRight - mono.widthOfTextAtSize(amtStr, 9),
-        y,
-        size: 9,
-        font: mono,
-        color: ink,
-      });
+      if (!isShopOrder) {
+        const unitStr = fmtMoney(line.clientUnitPrice);
+        page.drawText(unitStr, {
+          x: colUnitRight - mono.widthOfTextAtSize(unitStr, 8.5),
+          y,
+          size: 8.5,
+          font: mono,
+          color: muted,
+        });
+        const amtStr = fmtMoney(line.clientLineTotal);
+        page.drawText(amtStr, {
+          x: colAmtRight - mono.widthOfTextAtSize(amtStr, 9),
+          y,
+          size: 9,
+          font: mono,
+          color: ink,
+        });
+      }
       y -= 16;
       rowIdx += 1;
     }
   }
 
-  if (quote.laborTotal > 0) {
+  if (!isShopOrder && quote.laborTotal > 0) {
     if (y < 115) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 46;
@@ -950,92 +985,106 @@ export async function downloadClientQuotePdf(options: {
     y -= 18;
   }
 
-  // Totals block (right-aligned card)
-  if (y < 150) {
-    page = doc.addPage([pageW, pageH]);
-    y = pageH - 46;
-  }
-  y -= 8;
-  const totalsW = 228;
-  const totalsLeft = pageW - margin - totalsW;
-  page.drawRectangle({
-    x: totalsLeft,
-    y: y - 58,
-    width: totalsW,
-    height: 66,
-    color: paper,
-    borderColor: hairline,
-    borderWidth: 0.6,
-  });
-
-  const subStr = fmtMoney(quote.preTaxSubtotal);
-  page.drawText("Subtotal", { x: totalsLeft + 12, y: y - 10, size: 9, font, color: muted });
-  page.drawText(subStr, {
-    x: colAmtRight - mono.widthOfTextAtSize(subStr, 9),
-    y: y - 10,
-    size: 9,
-    font: mono,
-    color: bodyInk,
-  });
-
-  const taxStr = fmtMoney(quote.taxAmount);
-  page.drawText(pdfText(`${taxLabel} (${quote.input.taxPercent}%)`, unicode), {
-    x: totalsLeft + 12,
-    y: y - 26,
-    size: 9,
-    font,
-    color: muted,
-  });
-  page.drawText(taxStr, {
-    x: colAmtRight - mono.widthOfTextAtSize(taxStr, 9),
-    y: y - 26,
-    size: 9,
-    font: mono,
-    color: bodyInk,
-  });
-
-  page.drawLine({
-    start: { x: totalsLeft + 10, y: y - 35 },
-    end: { x: pageW - margin - 6, y: y - 35 },
-    thickness: 0.6,
-    color: hairline,
-  });
-
-  const totalStr = fmtMoney(quote.grandTotal);
-  page.drawText("TOTAL ESTIMATE", {
-    x: totalsLeft + 12,
-    y: y - 50,
-    size: 10,
-    font: fontBold,
-    color: ink,
-  });
-  page.drawText(totalStr, {
-    x: colAmtRight - fontBold.widthOfTextAtSize(totalStr, 12.5),
-    y: y - 50,
-    size: 12.5,
-    font: fontBold,
-    color: sienna,
-  });
-
-  y -= 80;
-  if (settings.notes.trim()) {
-    const wrappedNotes = wrapPdfText(settings.notes.trim(), font, 8.5, contentW, unicode).slice(0, 8);
-    if (y - wrappedNotes.length * 12 < 78) {
+  if (!isShopOrder) {
+    // Totals block (right-aligned card)
+    if (y < 150) {
       page = doc.addPage([pageW, pageH]);
       y = pageH - 46;
     }
-    page.drawText("Scope & Terms", { x: margin, y, size: 9.5, font: fontBold, color: ink });
-    y -= 13;
-    for (const nLine of wrappedNotes) {
-      page.drawText(nLine, { x: margin, y, size: 8.5, font, color: muted });
-      y -= 11.5;
+    y -= 8;
+    const totalsW = 228;
+    const totalsLeft = pageW - margin - totalsW;
+    page.drawRectangle({
+      x: totalsLeft,
+      y: y - 58,
+      width: totalsW,
+      height: 66,
+      color: paper,
+      borderColor: hairline,
+      borderWidth: 0.6,
+    });
+
+    const subStr = fmtMoney(quote.preTaxSubtotal);
+    page.drawText("Subtotal", { x: totalsLeft + 12, y: y - 10, size: 9, font, color: muted });
+    page.drawText(subStr, {
+      x: colAmtRight - mono.widthOfTextAtSize(subStr, 9),
+      y: y - 10,
+      size: 9,
+      font: mono,
+      color: bodyInk,
+    });
+
+    const taxStr = fmtMoney(quote.taxAmount);
+    page.drawText(pdfText(`${taxLabel} (${quote.input.taxPercent}%)`, unicode), {
+      x: totalsLeft + 12,
+      y: y - 26,
+      size: 9,
+      font,
+      color: muted,
+    });
+    page.drawText(taxStr, {
+      x: colAmtRight - mono.widthOfTextAtSize(taxStr, 9),
+      y: y - 26,
+      size: 9,
+      font: mono,
+      color: bodyInk,
+    });
+
+    page.drawLine({
+      start: { x: totalsLeft + 10, y: y - 35 },
+      end: { x: pageW - margin - 6, y: y - 35 },
+      thickness: 0.6,
+      color: hairline,
+    });
+
+    const totalStr = fmtMoney(quote.grandTotal);
+    page.drawText("TOTAL ESTIMATE", {
+      x: totalsLeft + 12,
+      y: y - 50,
+      size: 10,
+      font: fontBold,
+      color: ink,
+    });
+    page.drawText(totalStr, {
+      x: colAmtRight - fontBold.widthOfTextAtSize(totalStr, 12.5),
+      y: y - 50,
+      size: 12.5,
+      font: fontBold,
+      color: sienna,
+    });
+
+    y -= 80;
+    if (settings.notes.trim()) {
+      const wrappedNotes = wrapPdfText(settings.notes.trim(), font, 8.5, contentW, unicode).slice(0, 8);
+      if (y - wrappedNotes.length * 12 < 78) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 46;
+      }
+      page.drawText("Scope & Terms", { x: margin, y, size: 9.5, font: fontBold, color: ink });
+      y -= 13;
+      for (const nLine of wrappedNotes) {
+        page.drawText(nLine, { x: margin, y, size: 8.5, font, color: muted });
+        y -= 11.5;
+      }
+      y -= 14;
     }
-    y -= 14;
+  } else {
+    y -= 16;
   }
 
-  if (y < 68) {
+  if (y < 76) {
     page = doc.addPage([pageW, pageH]);
     y = pageH - 46;
+  }
+  if (shareUrl) {
+    page.drawText(pdfText(`Interactive project link: ${shareUrl.slice(0, 92)}`, unicode), {
+      x: margin,
+      y: Math.max(60, y),
+      size: 7.5,
+      font: mono,
+      color: muted,
+    });
+    y -= 14;
   }
   page.drawLine({
     start: { x: margin, y: y + 4 },
@@ -1044,21 +1093,26 @@ export async function downloadClientQuotePdf(options: {
     color: hairline,
   });
   y -= 16;
-  page.drawText("Client Acceptance Signature: ___________________________    Date: _______________", {
-    x: margin,
-    y: Math.max(46, y),
-    size: 9,
-    font,
-    color: muted,
-  });
+  page.drawText(
+    isShopOrder
+      ? "Picked / Verified By: _______________________________    Date: _______________"
+      : "Client Acceptance Signature: ___________________________    Date: _______________",
+    {
+      x: margin,
+      y: Math.max(46, y),
+      size: 9,
+      font,
+      color: muted,
+    },
+  );
 
   const bytes = await saveBrandedPdf(doc, {
     headerMark: false,
-    footerLabel: `Estimate prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
+    footerLabel: `${isShopOrder ? "Shop pickup list" : "Estimate"} prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
     font,
     unicode,
   });
-  triggerPdfDownload(bytes, "rookberry-client-quote.pdf");
+  triggerPdfDownload(bytes, isShopOrder ? "rookberry-shop-order.pdf" : "rookberry-client-quote.pdf");
 }
 
 async function appendMaterialChecklistToPdf(

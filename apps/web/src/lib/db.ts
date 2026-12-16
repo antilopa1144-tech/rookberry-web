@@ -211,6 +211,90 @@ export async function savePriceBookEntry(params: {
   }
 }
 
+export async function listPriceBookEntries(
+  marketStandard: MarketStandard,
+): Promise<StoredPriceBookEntry[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    return await db.priceBook.where("marketStandard").equals(marketStandard).reverse().sortBy("updatedAt");
+  } catch {
+    return [];
+  }
+}
+
+export async function deletePriceBookEntry(id: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  try {
+    await db.priceBook.delete(id);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function exportPriceBookCsv(marketStandard: MarketStandard): Promise<string> {
+  const entries = await listPriceBookEntries(marketStandard);
+  const header = "Name,UnitPrice,UnitLabel,Currency";
+  const rows = entries.map((e) => [
+    `"${e.name.replace(/"/g, '""')}"`,
+    e.unitPrice.toFixed(2),
+    `"${e.unitLabel.replace(/"/g, '""')}"`,
+    e.currencyCode,
+  ].join(","));
+  return [header, ...rows].join("\n");
+}
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+export async function importPriceBookCsv(
+  marketStandard: MarketStandard,
+  csvText: string,
+): Promise<{ imported: number }> {
+  const db = getDb();
+  if (!db) return { imported: 0 };
+  const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let imported = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]!);
+    if (i === 0 && cols[0]?.toLowerCase() === "name") continue;
+    const name = cols[0] ?? "";
+    const price = Number(String(cols[1] ?? "").replace(/[^0-9.-]/g, ""));
+    const unitLabel = cols[2] || "unit";
+    if (!name || !Number.isFinite(price) || price < 0) continue;
+    await savePriceBookEntry({
+      marketStandard,
+      name,
+      unitPrice: price,
+      unitLabel,
+    });
+    imported += 1;
+  }
+  return { imported };
+}
+
 let dbInstance: RookberryDatabase | null = null;
 let dbUnavailable = false;
 

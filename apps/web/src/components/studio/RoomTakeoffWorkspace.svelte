@@ -11,9 +11,11 @@
     ImagePlus,
     Loader2,
     Mic,
+    Plus,
     RotateCcw,
     Share2,
     Square,
+    Trash2,
     Wand2,
   } from "@lucide/svelte";
   import {
@@ -45,6 +47,8 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
 
+  let rooms = $state<RoomProjectInput[]>([createDefaultRoomProjectInput("us")]);
+  let activeRoomIndex = $state(0);
   let input = $state<RoomProjectInput>(createDefaultRoomProjectInput("us"));
   let customPrices = $state<Record<string, number>>({});
   let shareCopied = $state(false);
@@ -52,6 +56,37 @@
   let creatingQuote = $state(false);
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
+
+  function cloneRoomInput(src: RoomProjectInput): RoomProjectInput {
+    return { ...src, trades: { ...src.trades } };
+  }
+
+  function switchRoomTab(idx: number) {
+    if (idx === activeRoomIndex || idx < 0 || idx >= rooms.length) return;
+    rooms[activeRoomIndex] = cloneRoomInput(input);
+    activeRoomIndex = idx;
+    input = cloneRoomInput(rooms[idx]!);
+  }
+
+  function addRoomTab() {
+    rooms[activeRoomIndex] = cloneRoomInput(input);
+    const nextIdx = rooms.length + 1;
+    const newRoom = createDefaultRoomProjectInput(market, unitSystem);
+    newRoom.roomName = `Room ${nextIdx}`;
+    newRoom.trades = { ...input.trades };
+    rooms = [...rooms, newRoom];
+    activeRoomIndex = rooms.length - 1;
+    input = cloneRoomInput(newRoom);
+  }
+
+  function removeRoomTab(idx: number) {
+    if (rooms.length <= 1) return;
+    rooms[activeRoomIndex] = cloneRoomInput(input);
+    const nextRooms = rooms.filter((_, i) => i !== idx);
+    rooms = nextRooms;
+    activeRoomIndex = Math.min(activeRoomIndex, nextRooms.length - 1);
+    input = cloneRoomInput(nextRooms[activeRoomIndex]!);
+  }
 
   // Jobsite Notes, Voice & Floor-Plan Photo AI Intake
   let notesInput = $state("");
@@ -237,6 +272,34 @@
 
   const result = $derived(computeRoomProject(effectiveInput));
 
+  const allRoomsResults = $derived(
+    rooms.map((r, idx) =>
+      idx === activeRoomIndex
+        ? result
+        : computeRoomProject({ ...r, marketStandard: market, unitSystem }),
+    ),
+  );
+
+  const multiRoomFloorAreaM2 = $derived(
+    allRoomsResults.reduce((s, r) => s + r.geometry.floorAreaM2, 0),
+  );
+
+  const multiRoomMaterialCount = $derived(
+    allRoomsResults.reduce((s, r) => s + r.combinedMaterials.length, 0),
+  );
+
+  const multiRoomEstimatedCost = $derived(
+    allRoomsResults.reduce(
+      (sum, r) =>
+        sum +
+        r.combinedMaterials.reduce((rs, item) => {
+          const price = customPrices[item.id] ?? item.defaultUnitPrice;
+          return rs + item.purchaseCount * price;
+        }, 0),
+      0,
+    ),
+  );
+
   const activeTrades = $derived(result.trades.filter((t) => t.enabled));
 
   const tradeCost = (tradeId: RoomTradeId) => {
@@ -327,29 +390,33 @@
   }
 
   function buildBomRows() {
-    const cleanRoom = (input.roomName || "Room").trim().slice(0, 48) || "Room";
-    return result.combinedMaterials.map((item) => ({
-      room: cleanRoom,
-      name: item.name,
-      category: item.category,
-      purchaseCount: item.purchaseCount,
-      purchaseUnitLabel: item.purchaseUnitLabel,
-      packSizeLabel: item.packSizeLabel,
-      exactLabel: item.exactQtyLabel,
-      unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
-    }));
+    return allRoomsResults.flatMap((roomRes, idx) => {
+      const fallback = `Room ${idx + 1}`;
+      const cleanRoom = (roomRes.input.roomName || fallback).trim().slice(0, 48) || fallback;
+      return roomRes.combinedMaterials.map((item) => ({
+        room: cleanRoom,
+        name: item.name,
+        category: item.category,
+        purchaseCount: item.purchaseCount,
+        purchaseUnitLabel: item.purchaseUnitLabel,
+        packSizeLabel: item.packSizeLabel,
+        exactLabel: item.exactQtyLabel,
+        unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+      }));
+    });
   }
 
   async function handleAddToProject() {
-    if (result.combinedMaterials.length === 0) return;
+    const rows = buildBomRows();
+    if (rows.length === 0) return;
     const { totalCount, persisted } = await addItemsToActiveProject(
       market,
       "room-takeoff",
-      buildBomRows(),
+      rows,
     );
     if (persisted) {
       regionStore.setBomCount(totalCount);
-      addedMessage = `Added ${result.combinedMaterials.length} items`;
+      addedMessage = `Added ${rows.length} items`;
       trackFunnelEvent("bom_added", { tool: "room-takeoff", market });
     } else {
       addedMessage = "Storage blocked";
@@ -358,7 +425,8 @@
   }
 
   async function handleCreateProjectAndQuote() {
-    if (result.combinedMaterials.length === 0 || creatingQuote) return;
+    const rows = buildBomRows();
+    if (rows.length === 0 || creatingQuote) return;
     creatingQuote = true;
     try {
       const db = getDb();
@@ -426,7 +494,10 @@
     const currentMarket = regionStore.marketStandard;
     if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
       lastMarketSynced = currentMarket;
-      input = createDefaultRoomProjectInput(currentMarket, regionStore.unitSystem);
+      const fresh = createDefaultRoomProjectInput(currentMarket, regionStore.unitSystem);
+      rooms = [cloneRoomInput(fresh)];
+      activeRoomIndex = 0;
+      input = fresh;
       customPrices = {};
     }
   });
@@ -435,8 +506,48 @@
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
 
-  <!-- Shared 2D Architectural Room Floor Plan -->
+  <!-- Shared 2D Architectural Room Floor Plan + Multi-Room Tab Bar -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-structural)] pb-2.5">
+      {#each rooms as rm, idx (idx)}
+        {@const tabName = idx === activeRoomIndex ? (input.roomName || `Room ${idx + 1}`) : (rm.roomName || `Room ${idx + 1}`)}
+        <div class="inline-flex items-center rounded-full border text-xs font-semibold {idx === activeRoomIndex
+          ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)]'
+          : 'border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'}">
+          <button
+            type="button"
+            onclick={() => switchRoomTab(idx)}
+            class="px-3 py-1 whitespace-nowrap"
+          >
+            {tabName}
+          </button>
+          {#if rooms.length > 1}
+            <button
+              type="button"
+              onclick={() => removeRoomTab(idx)}
+              aria-label={`Remove ${tabName}`}
+              class="pr-2.5 opacity-75 hover:opacity-100"
+            >
+              <Trash2 class="h-3 w-3" />
+            </button>
+          {/if}
+        </div>
+      {/each}
+      <button
+        type="button"
+        onclick={addRoomTab}
+        class="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--accent-brass)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)] hover:bg-[var(--accent-brass-soft)]"
+      >
+        <Plus class="h-3 w-3" />
+        Add Room
+      </button>
+      {#if rooms.length > 1}
+        <span class="font-mono-num ml-auto text-[11px] font-semibold text-[var(--text-secondary)]">
+          {rooms.length} Rooms Rollup: {formatArea(multiRoomFloorAreaM2, unitSystem)} · {multiRoomMaterialCount} lines · {currencySymbol}{multiRoomEstimatedCost.toFixed(0)}
+        </span>
+      {/if}
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
@@ -447,7 +558,7 @@
         </p>
       </div>
       <span class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--field)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-brass)]">
-        {activeTrades.length} of 4 trades linked
+        {activeTrades.length} of 8 trades linked
       </span>
     </div>
 
@@ -513,9 +624,9 @@
   <!-- RIGHT CONTROLS: One Room Measurement + 4 Trade Toggles -->
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Shared room measurement inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
-      <h2 class="text-base font-semibold text-[var(--text-primary)]">Measure Once, Price 4 Trades</h2>
+      <h2 class="text-base font-semibold text-[var(--text-primary)]">Measure Once, Price Up to 8 Trades</h2>
       <p class="text-xs text-[var(--text-secondary)]">
-        Every dimension and opening feeds Drywall, Paint, Tile, and Baseboard simultaneously — no re-entering room sizes.
+        One measurement drives Framing, Drywall, Insulation, Paint, Flooring, Tile, Trim, and Lighting across multi-room quotes.
       </p>
     </div>
 
@@ -750,10 +861,36 @@
     <!-- Connected Trades Scope -->
     <div class="space-y-2.5 border-t border-[var(--border-structural)] pt-4">
       <span class="block text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-        Included Trades (4-in-1 Scope)
+        Included Trades (8-in-1 Scope)
       </span>
 
       <div class="space-y-2">
+        <!-- Framing -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.framing} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Wall Stud Framing &amp; Sheathing
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.framing ? `${currencySymbol}${tradeCost("framing").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+        </div>
+
+        <!-- Insulation -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.insulation} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Wall &amp; Cavity Insulation
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.insulation ? `${currencySymbol}${tradeCost("insulation").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+        </div>
+
         <!-- Drywall -->
         <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
           <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
@@ -812,6 +949,19 @@
           {/if}
         </div>
 
+        <!-- Hardwood / LVP Flooring -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.flooring} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Hardwood / LVP Flooring
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.flooring ? `${currencySymbol}${tradeCost("flooring").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+        </div>
+
         <!-- Floor Tile -->
         <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
           <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
@@ -862,6 +1012,19 @@
             </div>
           {/if}
         </div>
+
+        <!-- Recessed Ceiling Lighting -->
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--field)] p-3">
+          <label class="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <span class="inline-flex items-center gap-2">
+              <input type="checkbox" bind:checked={input.trades.lighting} class="h-4 w-4 accent-[var(--accent-brass)]" />
+              Recessed Ceiling Lighting
+            </span>
+            <span class="font-mono-num text-xs text-[var(--accent-brass)]">
+              {input.trades.lighting ? `${currencySymbol}${tradeCost("lighting").toFixed(0)}` : "Off"}
+            </span>
+          </label>
+        </div>
       </div>
     </div>
   </section>
@@ -892,6 +1055,9 @@
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
             {result.combinedMaterials.length} purchase lines · Floor {formatArea(result.geometry.floorAreaM2, unitSystem)} · Walls {formatArea(result.geometry.netWallAreaM2, unitSystem)}
+            {#if rooms.length > 1}
+              · All {rooms.length} Rooms: <strong class="text-[var(--text-primary)]">{currencySymbol}{multiRoomEstimatedCost.toFixed(0)}</strong>
+            {/if}
           </div>
         </div>
 
