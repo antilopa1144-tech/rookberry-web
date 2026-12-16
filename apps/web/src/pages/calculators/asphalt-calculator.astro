@@ -1,0 +1,63 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import AsphaltStudio from "../../components/studio/AsphaltStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/calculators/asphalt-calculator`;
+
+const faqs = [
+  {
+    q: "How thick should a residential asphalt driveway be laid?",
+    a: "Most residential driveways use 2 to 3 inches (50–75 mm) of compacted hot-mix surface course over at least 6 inches (150 mm) of compacted crushed stone road base.",
+  },
+  {
+    q: "How many tons does 1 cubic meter or cubic yard of compacted asphalt weigh?",
+    a: "Standard compacted hot-mix asphalt weighs approximately 2,350 kg/m³ (146.7 lb/cu ft or ~2.0 tons per cubic yard).",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Asphalt & Driveway Paving Pro",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Asphalt Driveway Tonnage & Road Base Calculator — ${SITE_CONFIG.name}`}
+  description="Calculate compacted hot-mix asphalt tonnage (US short tons & metric tonnes), binder lifts, crushed stone sub-base, geotextile fabric, tack coat, and dump truck loads."
+  canonicalPath="/calculators/asphalt-calculator"
+  discipline="Paving & Sitework"
+  heading="Asphalt & Driveway Paving Pro"
+  subtitle="Estimate hot-mix asphalt wearing & binder tonnage alongside compacted crushed stone sub-base, separation geotextile, tack coat, and tri-axle truck loads."
+  jsonLd={jsonLd}
+>
+  <AsphaltStudio client:load />
+
+  <section slot="below-fold" class="surface-card p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {faqs.map((faq) => (
+        <div>
+          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</WorkspaceLayout>

@@ -252,6 +252,33 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     badge: "Trim + Cut List",
     keywords: ["baseboard", "skirting", "crown", "molding", "trim", "casing", "miter", "coving", "sockelleiste"],
   },
+  {
+    id: "masonry",
+    href: "/calculators/brick-block-calculator",
+    category: "structural",
+    title: "Brick & CMU Block Masonry Pro",
+    shortDesc: "Courses, wythes, running/Flemish/English bonds, premix mortar bags, wall ties, steel lintels, and frost footing concrete.",
+    badge: "Masonry + 3D",
+    keywords: ["brick", "cmu", "block", "masonry", "mortar", "lintel", "wythe", "flemish", "poroton", "klinker"],
+  },
+  {
+    id: "asphalt",
+    href: "/calculators/asphalt-calculator",
+    category: "exterior",
+    title: "Asphalt & Driveway Paving Pro",
+    shortDesc: "Hot-mix wearing & binder tonnage (US short tons & metric tonnes), crushed stone sub-base, tack coat, geotextile, and truck loads.",
+    badge: "Paving + 3D",
+    keywords: ["asphalt", "driveway", "blacktop", "tarmac", "bitumen", "tonnage", "paving", "sub-base", "geotextile"],
+  },
+  {
+    id: "gutter",
+    href: "/calculators/gutter-calculator",
+    category: "exterior",
+    title: "Gutter & Downspout Drainage Pro",
+    shortDesc: "Stormwater catchment flow sizing (L/s), 5\"/6\" K-style & half-round profiles, downspout drops, fascia hangers, and leaf guards.",
+    badge: "Drainage",
+    keywords: ["gutter", "downspout", "rainwater", "drainage", "k-style", "half-round", "dachrinne", "canalón", "rynna"],
+  },
 ];
 
 export type HubLocale = "de" | "es" | "pl";
@@ -285,7 +312,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Berechne exakte Mengen, optimiere Verschnitt mit Sägeblattbreite (mm) und erstelle komplette Einkaufslisten für OBI, Hornbach oder Bauhaus — ohne Anmeldung, inkl. A4-PDF-Export. Hinweis: Die Rechner-Oberfläche startet auf Englisch mit voreingestellten EU-Metrik-Standards (mm / EUR / A4).",
     metricBadge: "EU-Metrik Standard · DIN & mm · A4 PDF",
     openToolCta: "Studio öffnen",
-    toolsHeading: "Alle 23 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
+    toolsHeading: "Alle 26 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
     toolSummaries: {
       "ai-takeoff": { title: "KI-Projektkalkulator (AI Takeoff)", desc: "Projektbeschreibung eingeben und sofort komplette Stücklisten über mehrere Gewerke erhalten." },
       "room-takeoff": { title: "Komplett-Raumkalkulator (4 Gewerke → 1 Angebot)", desc: "Ein Raum-Aufmaß für Trockenbau, Wandfarbe, Fliesen und Sockelleisten in einer gemeinsamen Stückliste." },
@@ -310,6 +337,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       hvac: { title: "Klimaanlage & Wärmepumpe (kW / BTU)", desc: "Kühllastberechnung nach Raumgröße, Klima, Fenstern und Ausrichtung inkl. Absicherung." },
       siding: { title: "Fassadenverkleidung & Stülpschalung", desc: "Fassade + Giebel inkl. Holz-/Faserzementschalung, Fassadenbahn, Starter und Eckprofilen." },
       "baseboard-trim": { title: "Sockelleisten, Stuck & Zuschnittplan", desc: "Umfang inkl. Türabzug, L-Raum-Gehrungen, Acryl und optimierter 1D-Zuschnittliste." },
+      masonry: { title: "Mauerwerk, Klinker & Poroton-Rechner", desc: "Schichten, Mörtelsäcke, Maueranker, Stürze und Streifenfundament inkl. 3D-Schnitt." },
+      asphalt: { title: "Asphalt, Zufahrt & Tragschicht", desc: "Tonnengewicht (Deck- & Tragschicht), Schotterunterbau, Vlies und LKW-Fuhren." },
+      gutter: { title: "Dachrinne & Fallrohr (Regenabfluss)", desc: "Abflussleistung (L/s), Profilgröße, Fallrohranzahl, Rinneisen und Ecken." },
     },
     faqHeading: "Häufige Fragen (Deutschland & EU)",
     faqs: [
@@ -335,7 +365,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Calcula materiales exactos con margen de desperdicio, optimiza cortes en milímetros y exporta tu lista de compra para Leroy Merlin, Bricomart u Obramat en PDF A4. Nota: la interfaz de los estudios se abre en inglés con medidas métricas europeas (mm / EUR / A4).",
     metricBadge: "Estándar Métrico EU · mm / m² / m³ · PDF A4",
     openToolCta: "Abrir estudio",
-    toolsHeading: "Los 23 estudios interactivos (preconfigurados en métrico)",
+    toolsHeading: "Los 26 estudios interactivos (preconfigurados en métrico)",
     toolSummaries: {
       "ai-takeoff": { title: "Presupuesto IA por Descripción", desc: "Describe tu reforma y obtén al instante mediciones combinadas y enlaces preconfigurados." },
       "room-takeoff": { title: "Estudio Integral de Estancia (4 Partidas → 1 Presupuesto)", desc: "Mide la estancia una sola vez para calcular pladur, pintura, suelo y rodapié en una sola lista." },
@@ -360,6 +390,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       hvac: { title: "Climatización y Split (kW / Frigorías)", desc: "Carga térmica por clima, altura, ventanas y orientación con equipo recomendado." },
       siding: { title: "Revestimiento de Fachadas y Lamas", desc: "Cálculo de lamas de madera o fibrocemento con piñones, lámina impermeable y remates." },
       "baseboard-trim": { title: "Rodapiés, Molduras y Despiece 1D", desc: "Perímetro recto o en L con descuento de puertas, ingletes y lista optimizada de cortes." },
+      masonry: { title: "Ladrillo, Bloque y Mortero", desc: "Hiladas, sacos de mortero, llaves de atado, cargaderos metálicos y zapata corrida." },
+      asphalt: { title: "Asfalto, Aglomerado y Sub-base", desc: "Toneladas por espesor compactado, grava, geotextil separador y camiones." },
+      gutter: { title: "Canalones y Bajantes Pluviales", desc: "Caudal por lluvia (L/s), perfil K5/K6/semicircular, bajantes, ganchos y esquinas." },
     },
     faqHeading: "Preguntas frecuentes",
     faqs: [
@@ -381,7 +414,7 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Policz dokładne ilości materiałów z zapasem, zoptymalizuj cięcie w milimetrach i wygeneruj listę zakupów do Castorama, Leroy Merlin lub Obi w PDF A4. Uwaga: interfejs kalkulatorów otwiera się po angielsku z europejskimi ustawieniami metrycznymi (mm / EUR / A4).",
     metricBadge: "Standard Metryczny EU · mm / m² / m³ · PDF A4",
     openToolCta: "Otwórz narzędzie",
-    toolsHeading: "Wszystkie 23 interaktywne kalkulatory (tryb metryczny)",
+    toolsHeading: "Wszystkie 26 interaktywne kalkulatory (tryb metryczny)",
     toolSummaries: {
       "ai-takeoff": { title: "Asystent Kosztorysu AI", desc: "Opisz remont własnymi słowami i wygeneruj zbiorczą listę materiałów jednym kliknięciem." },
       "room-takeoff": { title: "Kompleksowy Kosztorys Pokoju (4 Branże → 1 Wycena)", desc: "Jeden pomiar pokoju zasila jednocześnie płyty G-K, farbę, płytki i listwy przypodłogowe." },
@@ -406,6 +439,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       hvac: { title: "Klimatyzacja i Pompa Ciepła (kW / BTU)", desc: "Dobór mocy chłodniczej względem metrażu, nasłonecznienia, klimatu i okien." },
       siding: { title: "Elewacja, Szalówka i Obróbki", desc: "Obliczenie deski elewacyjnej lub włóknocementu ze szczytami, membraną i narożnikami." },
       "baseboard-trim": { title: "Listwy Przypodłogowe i Sztukateria", desc: "Obwód prosty lub w kształcie L z odjęciem drzwi, kątami 45° i listą cięć 1D." },
+      masonry: { title: "Cegła, Pustaki i Zaprawa Murarska", desc: "Liczba warstw, worki zaprawy, kotwy, nadproża stalowe i ława fundamentowa 3D." },
+      asphalt: { title: "Asfalt, Podjazd i Podbudowa", desc: "Tonaż masy bitumicznej, kruszywo drogowe, geowłóknina i kursy wywrotek." },
+      gutter: { title: "Rynny i Rury Spustowe (Odwodnienie)", desc: "Przepływ deszczówki (L/s), dobór profilu, rur spustowych, haków i narożników." },
     },
     faqHeading: "Często zadawane pytania",
     faqs: [

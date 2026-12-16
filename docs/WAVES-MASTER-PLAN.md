@@ -36,7 +36,7 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - 2D Sheet Cut Pro (`comparePanelGrainRotation` live grain-lock vs rotation sheet savings pill).
   - 1D Linear Cut Pro (miter kerf extra allowance + `salvageableOffcutList` inventory badges ≥ 300 mm).
   - Board Foot Pro (`computeBoardFootSpeciesWeight` species dry weight `kg`/`lb` + S4S planing reserve).
-- [ ] **Wave 8 — High-Demand Construction Expansion (26+ Tools)**:
+- [x] **Wave 8 — High-Demand Construction Expansion (26+ Tools)**:
   - Brick & CMU Block Masonry Pro + 3D wall/footing cutaway (`/calculators/brick-block-calculator`).
   - Asphalt & Driveway Paving Pro + 3D compacted sub-base cutaway (`/calculators/asphalt-calculator`).
   - Gutter & Downspout Drainage Pro (`/calculators/gutter-calculator`).
@@ -45,7 +45,7 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
 
 ## Phase B — Unified Contractor Workflow, Project Model & Pro PDFs (Waves 9–14)
 
-- [ ] **Wave 9 — Shared 3D Architectural Engine (`three-studio.ts`) & `CutawayHudBar.svelte`**:
+- [x] **Wave 9 — Shared 3D Architectural Engine (`three-studio.ts`) & `CutawayHudBar.svelte`**:
   - Extract shared WebGL setup, PMREM environment, `PCFSoftShadowMap`, theme observer, synchronous `ResizeObserver`, resource disposal, and accessible HUD bar across all 3D cutaways.
 - [ ] **Wave 10 — Unified Project & Revision Model (`project-model.ts` + Dexie v2)**:
   - `Project → Zone → Opening → TakeoffLine → QuoteRevision` with immutable snapshots, project-locked currency (`USD` / `GBP` / `EUR`), minor-unit money, and revision history.

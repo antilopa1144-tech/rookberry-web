@@ -7,17 +7,21 @@ import {
   formatWeight,
   SITE_CONFIG,
   type AiTakeoffResult,
+  type AsphaltResult,
   type BaseboardTrimResult,
   type ConcreteCalculatorResult,
+  type CountertopResult,
   type DeckCalculatorResult,
   type DrywallCalculatorResult,
   type FenceCalculatorResult,
   type FramingCalculatorResult,
+  type GutterResult,
   type HvacCalculatorResult,
   type InsulationCalculatorResult,
   type LandscapeCalculatorResult,
   type LightingCalculatorResult,
   type LinearCutLayoutResult,
+  type MasonryResult,
   type MaterialLineItem,
   type PaintCalculatorResult,
   type PanelCutResult,
@@ -1738,6 +1742,86 @@ export async function downloadHvacPdf(options: {
     subtitle: `Area: ${formatArea(result.areaM2, result.input.unitSystem)} | Peak Load: ${result.adjustedBtuPerHr} BTU/h (${result.adjustedKw} kW) | Recommended Unit: ${result.activeScenario.equipmentLabel}`,
     filename: "rookberry-hvac-sizing.pdf",
     materials: applyCustomPrices(result.materials, customPrices),
+    paperFormat: options.paperFormat,
+    currencySymbol: options.currencySymbol,
+  });
+}
+
+export async function downloadMasonryPdf(options: {
+  result: MasonryResult;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  customPrices?: Record<string, number>;
+}) {
+  const { result, customPrices } = options;
+  await downloadSimpleChecklistPdf({
+    title: "Brick & CMU Block Masonry Takeoff",
+    subtitle: `Net Wall: ${formatArea(result.netAreaM2, result.input.unitSystem)} (${result.courses} courses · ${result.wythes} wythe) | Units: ${result.unitsPurchase} | Mortar: ${result.mortarBags} bags`,
+    filename: "rookberry-masonry-takeoff.pdf",
+    materials: applyCustomPrices(result.materials, customPrices),
+    paperFormat: options.paperFormat,
+    currencySymbol: options.currencySymbol,
+  });
+}
+
+export async function downloadAsphaltPdf(options: {
+  result: AsphaltResult;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  customPrices?: Record<string, number>;
+}) {
+  const { result, customPrices } = options;
+  await downloadSimpleChecklistPdf({
+    title: "Asphalt & Driveway Paving Takeoff",
+    subtitle: `Area: ${formatArea(result.areaM2, result.input.unitSystem)} | Asphalt: ${result.input.marketStandard === "us" ? `${result.purchaseShortTonsUs} US tons` : `${result.purchaseTonnesMetric} t`} | Base: ${formatVolume(result.gravelBaseVolumeM3, result.input.unitSystem)}`,
+    filename: "rookberry-asphalt-paving.pdf",
+    materials: applyCustomPrices(result.materials, customPrices),
+    paperFormat: options.paperFormat,
+    currencySymbol: options.currencySymbol,
+  });
+}
+
+export async function downloadGutterPdf(options: {
+  result: GutterResult;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  customPrices?: Record<string, number>;
+}) {
+  const { result, customPrices } = options;
+  await downloadSimpleChecklistPdf({
+    title: "Gutter & Downspout Drainage Takeoff",
+    subtitle: `Eaves Run: ${formatLinear(result.totalGutterRunM, result.input.unitSystem)} | Catchment: ${formatArea(result.catchmentAreaM2, result.input.unitSystem)} | Peak Flow: ${result.peakFlowLps.toFixed(2)} L/s | Downspouts: ${result.recommendedDownspouts}`,
+    filename: "rookberry-gutter-drainage.pdf",
+    materials: applyCustomPrices(result.materials, customPrices),
+    paperFormat: options.paperFormat,
+    currencySymbol: options.currencySymbol,
+  });
+}
+
+export async function downloadCountertopPdf(options: {
+  result: CountertopResult;
+  paperFormat: PaperFormat;
+  currencySymbol: string;
+  customPrices?: Record<string, number>;
+}) {
+  const { result, customPrices } = options;
+  const mappedMaterials: MaterialLineItem[] = result.materials.map((m) => ({
+    id: m.id,
+    category: m.category === "fasteners" ? "fasteners" : m.category === "finishing" ? "finishing" : "sheets",
+    name: m.name,
+    subtitle: m.packSizeLabel,
+    exactQtyLabel: m.exactQtyLabel,
+    purchaseCount: m.purchaseCount,
+    purchaseUnitLabel: m.purchaseUnitLabel,
+    packSizeLabel: m.packSizeLabel,
+    defaultUnitPrice: m.defaultUnitPrice,
+    affiliateQuery: m.name,
+  }));
+  await downloadSimpleChecklistPdf({
+    title: "Countertop & Slab Fabrication Takeoff",
+    subtitle: `Surface Area: ${formatArea(result.totalSurfaceAreaM2, result.input.unitSystem)} | ${result.slabsToOrder} ${result.activeScenario.unitLabel} | Polished Edge: ${formatLinear(result.polishedEdgeM, result.input.unitSystem)}`,
+    filename: "rookberry-countertop-takeoff.pdf",
+    materials: applyCustomPrices(mappedMaterials, customPrices),
     paperFormat: options.paperFormat,
     currencySymbol: options.currencySymbol,
   });

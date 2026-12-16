@@ -35,5 +35,8 @@ export * from "./calculators/siding";
 export * from "./calculators/flooring";
 export * from "./calculators/wallpaper";
 export * from "./calculators/countertop";
+export * from "./calculators/masonry";
+export * from "./calculators/asphalt";
+export * from "./calculators/gutter";
 export * from "./i18n/catalog";
 export * from "./share/codec";

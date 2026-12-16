@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { Box, Eye, Layers, RotateCcw } from "@lucide/svelte";
   import type { SidingMaterialType } from "@kerfkit/core";
+  import { prefersReducedMotion } from "../../lib/three-studio";
 
   type CladdingTone = "arctic" | "slate" | "cedar";
 
@@ -399,6 +400,7 @@
     if (!threeMod || !camera || !controls) return;
     const T = threeMod;
     cameraPreset = preset;
+    instant = instant || prefersReducedMotion();
     const { W, totalH } = getMetrics();
     const span = Math.max(W, totalH * 1.25);
 
@@ -449,7 +451,7 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.shadowMap.type = T.PCFShadowMap;
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.02;
       containerEl.appendChild(renderer.domElement);
@@ -588,6 +590,7 @@
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
+        aria-pressed={cameraPreset === "cutaway"}
         style="min-height:28px"
         onclick={() => flyToPreset("cutaway")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
@@ -599,6 +602,7 @@
       </button>
       <button
         type="button"
+        aria-pressed={cameraPreset === "facade"}
         style="min-height:28px"
         onclick={() => flyToPreset("facade")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'facade'

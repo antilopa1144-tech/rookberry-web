@@ -259,7 +259,8 @@
         Beam Spread Angle
         <select bind:value={input.beamAngleDeg} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
           <option value={60}>60° Focused</option>
-          <option value={90}>90° Standard Flood</option>
+          <option value={90}>90° Narrow Flood</option>
+          <option value={100}>100° Standard Flood</option>
           <option value={110}>110° Wide Wafer</option>
         </select>
       </label>

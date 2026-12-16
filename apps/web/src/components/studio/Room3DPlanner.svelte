@@ -505,7 +505,7 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       canvasContainer.innerHTML = "";
       canvasContainer.appendChild(renderer.domElement);
 
@@ -960,6 +960,7 @@
         ] as cam (cam.id)}
           <button
             type="button"
+            aria-pressed={viewTab === "3d" && cameraPreset === cam.id}
             onclick={() => applyCameraPreset(cam.id as "iso" | "front" | "top" | "eye")}
             class="rounded-full px-2.5 py-1 transition-colors {viewTab === '3d' && cameraPreset === cam.id
               ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'

@@ -2,6 +2,7 @@ import {
   Box,
   BrickWall,
   Columns3,
+  Droplets,
   Fence,
   FileText,
   Frame,
@@ -52,6 +53,9 @@ const ICON_MAP: Record<string, LucideIconComponent> = {
   hvac: Wind,
   siding: PanelTop,
   "baseboard-trim": Frame,
+  masonry: BrickWall,
+  asphalt: Layers,
+  gutter: Droplets,
 };
 
 export function getToolIcon(id: string): LucideIconComponent {

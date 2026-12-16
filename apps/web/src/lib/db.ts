@@ -52,6 +52,9 @@ export type BomSourceTool =
   | "flooring"
   | "wallpaper"
   | "countertop"
+  | "masonry"
+  | "asphalt"
+  | "gutter"
   | "ai-takeoff"
   | "custom";
 

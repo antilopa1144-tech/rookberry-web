@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { Box, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
+  import { prefersReducedMotion } from "../../lib/three-studio";
 
   export interface FloorCutawayPiece {
     cxMm: number;
@@ -955,6 +956,7 @@
 
   function flyToPreset(preset: "cutaway" | "top", instant = false) {
     cameraPreset = preset;
+    instant = instant || prefersReducedMotion();
     if (!camera || !controls || !threeMod) return;
     const THREE = threeMod;
     const L = Math.max(0.9, roomLengthMm / 1000);
@@ -1029,7 +1031,7 @@
         webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         webgl.setSize(width, height);
         webgl.shadowMap.enabled = true;
-        webgl.shadowMap.type = THREE.PCFSoftShadowMap;
+        webgl.shadowMap.type = THREE.PCFShadowMap;
         webgl.toneMapping = THREE.ACESFilmicToneMapping;
         webgl.toneMappingExposure = 0.96;
         containerEl.appendChild(webgl.domElement);
@@ -1203,6 +1205,7 @@
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
+        aria-pressed={cameraPreset === "cutaway"}
         onclick={() => flyToPreset("cutaway")}
         class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
           ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
@@ -1213,6 +1216,7 @@
       </button>
       <button
         type="button"
+        aria-pressed={cameraPreset === "top"}
         onclick={() => flyToPreset("top")}
         class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'top'
           ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'

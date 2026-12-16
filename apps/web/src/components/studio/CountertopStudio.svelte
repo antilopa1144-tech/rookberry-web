@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import {
     Check,
+    FileDown,
     FolderPlus,
     Share2,
   } from "@lucide/svelte";
@@ -22,6 +23,7 @@
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject } from "../../lib/db";
+  import { downloadCountertopPdf } from "../../lib/pdf-export";
   import { trackFunnelEvent } from "../../lib/analytics";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
@@ -135,6 +137,14 @@
       addedMessage = "Storage blocked";
     }
     setTimeout(() => (addedMessage = null), 2600);
+  }
+
+  async function handleExportPdf() {
+    await downloadCountertopPdf({
+      result,
+      paperFormat: regionStore.config.paperFormat,
+      currencySymbol,
+    });
   }
 
   async function copyShareUrl() {
@@ -673,6 +683,15 @@
             <FolderPlus class="h-4 w-4" />
             Add to Project BOM
           {/if}
+        </button>
+
+        <button
+          type="button"
+          onclick={handleExportPdf}
+          class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+        >
+          <FileDown class="h-3.5 w-3.5" />
+          PDF
         </button>
 
         <button

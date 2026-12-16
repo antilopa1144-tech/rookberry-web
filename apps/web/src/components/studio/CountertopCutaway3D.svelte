@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { Box, Eye, Layers, RotateCcw } from "@lucide/svelte";
+  import { prefersReducedMotion } from "../../lib/three-studio";
   import type {
     CountertopEdgeProfile,
     CountertopLayout,
@@ -417,6 +418,7 @@
     if (!threeMod || !camera || !controls) return;
     const T = threeMod;
     cameraPreset = preset;
+    instant = instant || prefersReducedMotion();
     const { mainM, totalD } = getMetrics();
     const span = Math.max(mainM, totalD);
 
@@ -472,7 +474,7 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.shadowMap.type = T.PCFShadowMap;
       renderer.toneMapping = T.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.04;
       containerEl.appendChild(renderer.domElement);
@@ -618,6 +620,7 @@
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
+        aria-pressed={cameraPreset === "cutaway"}
         style="min-height:28px"
         onclick={() => flyToPreset("cutaway")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
@@ -629,6 +632,7 @@
       </button>
       <button
         type="button"
+        aria-pressed={cameraPreset === "top"}
         style="min-height:28px"
         onclick={() => flyToPreset("top")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'top'

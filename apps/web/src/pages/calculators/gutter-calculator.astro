@@ -1,0 +1,63 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import GutterStudio from "../../components/studio/GutterStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/calculators/gutter-calculator`;
+
+const faqs = [
+  {
+    q: "How many downspouts do I need along a roof eave run?",
+    a: "Standard practice places one downspout per 35–40 ft (10–11 m) of gutter run, or more frequently when catchment flow exceeds 1.4 L/s (~22 GPM) for 5-inch K-style profiles.",
+  },
+  {
+    q: "How far apart should hidden gutter hangers be spaced?",
+    a: "Space hidden fascia screw-in hangers every 24 inches (600 mm) on center, plus extra brackets near mitered corners and downspout drop outlets.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Gutter & Downspout Drainage Pro",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Gutter, Downspout & Roof Runoff Calculator — ${SITE_CONFIG.name}`}
+  description="Size 5-inch, 6-inch K-style, and half-round gutters, downspout drops from storm flow (L/s), hidden fascia hangers, mitered corners, splash blocks, and leaf guards."
+  canonicalPath="/calculators/gutter-calculator"
+  discipline="Roofing & Drainage"
+  heading="Gutter & Downspout Drainage Pro"
+  subtitle="Calculate roof catchment runoff flow, recommended gutter profile and downspout count, stock lengths, 600 mm fascia hangers, corners, and leaf guards."
+  jsonLd={jsonLd}
+>
+  <GutterStudio client:load />
+
+  <section slot="below-fold" class="surface-card p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {faqs.map((faq) => (
+        <div>
+          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</WorkspaceLayout>

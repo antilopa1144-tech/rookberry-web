@@ -1,0 +1,63 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import MasonryStudio from "../../components/studio/MasonryStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/calculators/brick-block-calculator`;
+
+const faqs = [
+  {
+    q: "How many bricks or CMU blocks do I need per square foot or square meter?",
+    a: "Standard US modular bricks require roughly 6.75 bricks per sq ft with a 3/8 inch mortar joint, UK metric bricks take ~60 bricks per m², and 8-inch concrete masonry blocks take ~1.125 blocks per sq ft.",
+  },
+  {
+    q: "How many bags of premix mortar are included per 100 bricks or blocks?",
+    a: "Expect roughly 7–8 bags of 80 lb Type N/S premix mortar per 100 modular bricks, or 8–10 bags per 100 hollow 8-inch CMU blocks including a 15% trowel and head-joint allowance.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Brick & CMU Block Masonry Pro",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Brick, CMU Block & Mortar Calculator — ${SITE_CONFIG.name}`}
+  description="Calculate modular clay bricks, UK facing bricks, 8-inch CMU blocks, DIN Poroton masonry, premix mortar bags, wall ties, lintels, and frost footing concrete."
+  canonicalPath="/calculators/brick-block-calculator"
+  discipline="Masonry & Structural"
+  heading="Brick & CMU Block Masonry Pro"
+  subtitle="Estimate wall courses, modular brick or block counts by bond pattern, premix mortar bags, wall ties, steel lintels, and strip footing concrete in 2D and 3D."
+  jsonLd={jsonLd}
+>
+  <MasonryStudio client:load />
+
+  <section slot="below-fold" class="surface-card p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {faqs.map((faq) => (
+        <div>
+          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</WorkspaceLayout>

@@ -1,0 +1,8 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import AsphaltStudio from "../../components/studio/AsphaltStudio.svelte";
+---
+
+<EmbedLayout title="Asphalt & Driveway Paving Pro" sourcePath="/calculators/asphalt-calculator">
+  <AsphaltStudio embed={true} client:load />
+</EmbedLayout>

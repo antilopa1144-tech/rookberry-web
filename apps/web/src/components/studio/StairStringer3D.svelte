@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { Box, Eye, Layers, RotateCcw } from "@lucide/svelte";
   import type { StairMountType } from "@kerfkit/core";
+  import { prefersReducedMotion } from "../../lib/three-studio";
 
   type StairFinish = "cedar" | "pine" | "composite";
 
@@ -418,6 +419,7 @@
 
   function flyToPreset(preset: "cutaway" | "side", instant = false) {
     cameraPreset = preset;
+    instant = instant || prefersReducedMotion();
     if (!camera || !controls || !threeMod) return;
     const goal = computeCameraGoal(preset);
     if (!goal) return;
@@ -473,7 +475,7 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.96;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -637,6 +639,7 @@
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
+        aria-pressed={cameraPreset === "cutaway"}
         style="min-height:28px"
         onclick={() => flyToPreset("cutaway")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
@@ -648,6 +651,7 @@
       </button>
       <button
         type="button"
+        aria-pressed={cameraPreset === "side"}
         style="min-height:28px"
         onclick={() => flyToPreset("side")}
         class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'side'
