@@ -180,7 +180,17 @@
             </div>
           </div>
           <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {formatArea(result.grossWallAreaM2, unitSystem)} gross
+            {formatArea(result.grossWallAreaM2, unitSystem)} gross · {result.usableRollPercent}% roll efficiency
+          </div>
+        </div>
+
+        <div class="px-4 pt-3">
+          <div class="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)] mb-1">
+            <span>Per-roll usable wall yield ({result.usableRollPercent}%)</span>
+            <span>Pattern/trim margin: {100 - result.usableRollPercent}%</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div class="h-full bg-[var(--accent-brass)] transition-all" style={`width:${result.usableRollPercent}%`}></div>
           </div>
         </div>
 
@@ -495,6 +505,24 @@
         <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
           <input type="checkbox" bind:checked={input.includePrimer} class="h-4 w-4 rounded" />
           <span>Include acrylic wall sizing / primer</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeLiningPaper ?? false}
+            onchange={(e) => (input.includeLiningPaper = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 rounded"
+          />
+          <span>Include Grade 1000 wall lining paper</span>
+        </label>
+        <label class="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeHangKit ?? false}
+            onchange={(e) => (input.includeHangKit = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 rounded"
+          />
+          <span>Include smoother, seam roller &amp; knife kit</span>
         </label>
       </div>
 

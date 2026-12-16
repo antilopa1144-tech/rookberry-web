@@ -5,6 +5,8 @@ import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatArea, formatLiquid, GAL_US_IN_LITERS, MM_PER_FOOT, QT_US_IN_LITERS } from "../units/dimension";
 
 export type SurfaceTexture = "smooth" | "textured" | "porous";
+export type PaintSheen = "matte" | "eggshell" | "satin" | "semi-gloss";
+export type PrimerType = "pva_drywall" | "stain_blocking" | "bonding";
 
 export interface PaintCalculatorInput {
   marketStandard: MarketStandard;
@@ -21,6 +23,9 @@ export interface PaintCalculatorInput {
   includePrimer: boolean;
   includeSupplies: boolean;
   scenario: ScenarioId;
+  sheen?: PaintSheen;
+  primerType?: PrimerType;
+  includeTrimPaint?: boolean;
 }
 
 export interface PaintCalculatorResult {
@@ -103,6 +108,9 @@ export function createDefaultPaintInput(
     includePrimer: false,
     includeSupplies: true,
     scenario: "recommended",
+    sheen: "eggshell",
+    primerType: "pva_drywall",
+    includeTrimPaint: false,
   };
 }
 
@@ -126,6 +134,9 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   const wallHeightMm = clamp(raw.wallHeightMm, 1500, 6_000);
   const doorCount = Math.round(clamp(raw.doorCount, 0, 10));
   const windowCount = Math.round(clamp(raw.windowCount, 0, 15));
+  const sheen: PaintSheen = raw.sheen ?? "eggshell";
+  const primerType: PrimerType = raw.primerType ?? "pva_drywall";
+  const includeTrimPaint = raw.includeTrimPaint ?? false;
 
   const perimeterMm = 2 * (roomLengthMm + roomWidthMm);
   const grossWallM2 = (perimeterMm * wallHeightMm) / 1_000_000;
@@ -149,7 +160,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     {
       id: "paint-walls",
       category: "finishing",
-      name: `Interior Wall Paint (${raw.coats} coat${raw.coats > 1 ? "s" : ""})`,
+      name: `Interior Wall Paint (${sheen} · ${raw.coats} coat${raw.coats > 1 ? "s" : ""})`,
       subtitle: `Packaged: ${wallPaintPlan.displayName} (${formatLiquid(wallPaintPlan.totalVolume, raw.marketStandard)} total · ${SCENARIOS[raw.scenario].label})`,
       exactQtyLabel: formatLiquid(wallPaintLiters, raw.marketStandard),
       purchaseCount: wallPaintPlan.totalContainers,
@@ -200,10 +211,16 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     const primeArea = totalNetWallsM2 + ceilingAreaM2;
     primerLiters = (primeArea / 8.6) * textureMultiplier * wasteMult;
     const primePlan = pickOptimalContainers(primerLiters, containers);
+    const primerLabel =
+      primerType === "stain_blocking"
+        ? "Stain-Blocking Shellac / Oil Primer"
+        : primerType === "bonding"
+          ? "High-Grip Bonding Primer (Gloss / Tile)"
+          : "PVA Drywall Sealer Primer (1 coat)";
     materials.push({
       id: "paint-primer",
       category: "finishing",
-      name: "High-Build Primer / Sealer (1 coat)",
+      name: primerLabel,
       subtitle: `Packaged: ${primePlan.displayName} (${formatLiquid(primePlan.totalVolume, raw.marketStandard)} total)`,
       exactQtyLabel: formatLiquid(primerLiters, raw.marketStandard),
       purchaseCount: primePlan.totalContainers,
@@ -211,6 +228,27 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       packSizeLabel: `${primePlan.displayName} (${formatLiquid(primePlan.totalVolume, raw.marketStandard)})`,
       defaultUnitPrice: estimatePaintUnitPrice(primePlan, isUs, isUs ? 32 : 26),
       affiliateQuery: "drywall primer sealer",
+    });
+  }
+
+  if (includeTrimPaint) {
+    const trimAreaM2 = Math.max(1.5, perimeterMm / 1000 * 0.14 + doorCount * 1.8 + windowCount * 0.6);
+    const trimL = ((trimAreaM2 * 2) / 10) * wasteMult;
+    const trimSmallSize = isUs ? QT_US_IN_LITERS : 1;
+    const trimCans = Math.max(1, Math.ceil(trimL / trimSmallSize));
+    materials.push({
+      id: "paint-trim",
+      category: "finishing",
+      name: isUs
+        ? "Semi-Gloss Urethane Trim & Door Enamel (1 qt)"
+        : "Satin / Gloss Water-Based Woodwork Enamel (1 L)",
+      subtitle: `${doorCount} doors + ${windowCount} window trims + baseboards (2 coats)`,
+      exactQtyLabel: formatLiquid(trimL, raw.marketStandard),
+      purchaseCount: trimCans,
+      purchaseUnitLabel: trimCans === 1 ? (isUs ? "qt" : "tin") : isUs ? "qts" : "tins",
+      packSizeLabel: isUs ? "1 qt can" : "1 L tin",
+      defaultUnitPrice: isUs ? 24 : 22,
+      affiliateQuery: "semi gloss trim door enamel paint",
     });
   }
 
@@ -258,7 +296,17 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   ];
 
   return {
-    input: { ...raw, roomLengthMm, roomWidthMm, wallHeightMm, doorCount, windowCount },
+    input: {
+      ...raw,
+      roomLengthMm,
+      roomWidthMm,
+      wallHeightMm,
+      doorCount,
+      windowCount,
+      sheen,
+      primerType,
+      includeTrimPaint,
+    },
     netWallAreaM2: Math.round(totalNetWallsM2 * 100) / 100,
     accentWallAreaM2: Math.round(accentWallAreaM2 * 100) / 100,
     ceilingAreaM2: Math.round(ceilingAreaM2 * 100) / 100,

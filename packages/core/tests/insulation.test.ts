@@ -66,5 +66,7 @@ describe("Insulation R-Value, Batts & Blown-In Engine", () => {
     const [tight, rec, safe] = res.scenarios;
     expect(tight!.purchasePacks).toBeLessThanOrEqual(rec!.purchasePacks);
     expect(rec!.purchasePacks).toBeLessThanOrEqual(safe!.purchasePacks);
+    expect(res.materials.some((m) => m.id === "insul-air-seal")).toBe(true);
+    expect(res.materials.some((m) => m.id === "insul-baffles")).toBe(true);
   });
 });

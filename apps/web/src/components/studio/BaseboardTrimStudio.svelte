@@ -32,10 +32,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import TrimCutaway3D from "./TrimCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<BaseboardTrimInput>(createDefaultBaseboardTrimInput("us"));
+  let diagramTab = $state<"2d-plan" | "3d-corner">("2d-plan");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -159,23 +161,52 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- 2D Perimeter + 1D Cut Strips -->
+  <!-- 2D Perimeter + 1D Cut Strips or 3D Corner Molding -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          Room Miter Plan &amp; Optimized Cut Sticks
+          {diagramTab === "3d-corner" ? "3D Room Corner, Baseboard & Crown Profile" : "Room Miter Plan & Optimized Cut Sticks"}
         </h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
           Net Run: {formatLinear(result.netLinearM, unitSystem)} · {result.insideCorners} inside / {result.outsideCorners} outside corners
         </p>
       </div>
-      <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
-        {result.cutList.stockCount} Exact Sticks ({result.cutList.wastePercent}% waste)
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-blueprint)]">
+          {result.cutList.stockCount} Exact Sticks ({result.cutList.wastePercent}% waste)
+        </span>
+        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onclick={() => (diagramTab = "2d-plan")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-plan'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            2D Cut Map
+          </button>
+          <button
+            type="button"
+            onclick={() => (diagramTab = "3d-corner")}
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-corner'
+              ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            3D Corner
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    {#if diagramTab === "3d-corner"}
+      <TrimCutaway3D
+        profileType={result.input.profileType}
+        includeDoorCasing={result.input.includeDoorCasing}
+        includeShoeMolding={result.input.includeShoeMolding ?? false}
+      />
+    {:else}
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <!-- SVG Room Perimeter -->
       <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
         <svg
@@ -243,7 +274,8 @@
           {/each}
         </div>
       </div>
-    </div>
+      </div>
+    {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Baseboard & crown inputs">
     <div class="border-b border-[var(--border-structural)] pb-3">
@@ -382,12 +414,43 @@
       </label>
     </div>
 
-    {#if input.profileType !== "crown"}
-      <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-        <input type="checkbox" bind:checked={input.includeDoorCasing} class="accent-[var(--accent-blueprint)]" />
-        Include door casing / architrave trim sets
+    <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3 text-xs">
+      {#if input.profileType !== "crown"}
+        <label class="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+          <input type="checkbox" bind:checked={input.includeDoorCasing} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
+          Include door casing / architrave trim sets
+        </label>
+      {/if}
+      {#if input.profileType === "baseboard"}
+        <label class="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={input.includeShoeMolding ?? false}
+            onchange={(e) => (input.includeShoeMolding = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Add matching Quarter-Round / Shoe Molding
+        </label>
+      {/if}
+      <label class="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeAdhesive ?? true}
+          onchange={(e) => (input.includeAdhesive = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Include Construction Trim Adhesive Tubes
       </label>
-    {/if}
+      <label class="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+        <input
+          type="checkbox"
+          checked={input.includeCaulkAndFiller ?? true}
+          onchange={(e) => (input.includeCaulkAndFiller = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Include Acrylic Caulk &amp; Wood Nail Filler
+      </label>
+    </div>
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Trim perimeter and cut list">

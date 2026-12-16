@@ -40,4 +40,17 @@ describe("computePaint", () => {
     expect(bigWall.defaultUnitPrice).toBeGreaterThan(smallWall.defaultUnitPrice);
     expect(bigWall.subtitle.toLowerCase()).toContain("total");
   });
+
+  it("adds trim enamel and satin/stain-blocking metadata when configured", () => {
+    const res = computePaint({
+      ...createDefaultPaintInput("us"),
+      sheen: "satin",
+      includePrimer: true,
+      primerType: "stain_blocking",
+      includeTrimPaint: true,
+    });
+    expect(res.materials.find((m) => m.id === "paint-walls")?.name).toContain("satin");
+    expect(res.materials.find((m) => m.id === "paint-primer")?.name).toContain("Stain-Blocking");
+    expect(res.materials.some((m) => m.id === "paint-trim")).toBe(true);
+  });
 });

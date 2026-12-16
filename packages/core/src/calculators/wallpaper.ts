@@ -120,6 +120,8 @@ export interface WallpaperInput {
   includePaste: boolean;
   includePrimer: boolean;
   wasteMode: ScenarioId;
+  includeLiningPaper?: boolean;
+  includeHangKit?: boolean;
 }
 
 export interface WallpaperResult {
@@ -134,6 +136,8 @@ export interface WallpaperResult {
   dropsPerRoll: number;
   rollTooShortWarning: boolean;
   patternWastePerDropMm: number;
+  usableRollPercent: number;
+  liningRolls: number;
   scenarios: Record<ScenarioId, WallpaperScenario>;
   activeScenario: WallpaperScenario;
   rollsToOrder: number;
@@ -176,6 +180,8 @@ export function createDefaultWallpaperInput(
     includePaste: true,
     includePrimer: true,
     wasteMode: "recommended",
+    includeLiningPaper: false,
+    includeHangKit: false,
   };
 }
 
@@ -194,6 +200,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
   const trimAllowanceMm = clamp(raw.trimAllowanceMm, 0, 250);
   const doorCount = Math.round(clamp(raw.doorCount, 0, 8));
   const windowCount = Math.round(clamp(raw.windowCount, 0, 12));
+  const includeLiningPaper = raw.includeLiningPaper ?? false;
+  const includeHangKit = raw.includeHangKit ?? false;
 
   const input: WallpaperInput = {
     ...raw,
@@ -207,6 +215,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     trimAllowanceMm,
     doorCount,
     windowCount,
+    includeLiningPaper,
+    includeHangKit,
   };
 
   const totalWallWidthMm =
@@ -242,6 +252,9 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
   const dropsPerRoll = rollTooShortWarning
     ? 1
     : Math.max(1, Math.floor(rollLengthMm / dropCutLengthMm));
+  const usableRollPercent = rollTooShortWarning
+    ? 0
+    : Math.min(100, Math.round(((dropsPerRoll * wallHeightMm) / rollLengthMm) * 100));
 
   const exactRolls = netDrops / dropsPerRoll;
   const baseRolls = Math.max(1, Math.ceil(exactRolls));
@@ -331,6 +344,35 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     });
   }
 
+  const liningRolls = includeLiningPaper ? Math.max(1, Math.ceil((grossWallAreaM2 * 1.1) / 5.3)) : 0;
+  if (includeLiningPaper && liningRolls > 0) {
+    materials.push({
+      id: "wallpaper-lining",
+      name: isUs
+        ? "Heavyweight Wall Liner / Lining Paper (56 sq ft)"
+        : "Grade 1000 Wall Lining Paper (530 mm × 10.05 m)",
+      category: "Adhesive & Prep",
+      exactQtyLabel: formatArea(grossWallAreaM2 * 1.1, input.unitSystem),
+      purchaseCount: liningRolls,
+      purchaseUnitLabel: "rolls",
+      packSizeLabel: "Cross-lined substrate prep",
+      defaultUnitPrice: 14,
+    });
+  }
+
+  if (includeHangKit) {
+    materials.push({
+      id: "wallpaper-kit",
+      name: "Wallpaper Smoother, Seam Roller & Snap-Knife Tool Kit",
+      category: "Tools",
+      exactQtyLabel: "1 kit",
+      purchaseCount: 1,
+      purchaseUnitLabel: "kit",
+      packSizeLabel: "Smoother + seam roller + blades",
+      defaultUnitPrice: 24,
+    });
+  }
+
   const estimatedCost = materials.reduce(
     (sum, m) => sum + m.purchaseCount * m.defaultUnitPrice,
     0,
@@ -370,6 +412,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     dropsPerRoll,
     rollTooShortWarning,
     patternWastePerDropMm,
+    usableRollPercent,
+    liningRolls,
     scenarios,
     activeScenario,
     rollsToOrder,

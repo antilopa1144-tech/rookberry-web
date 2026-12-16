@@ -54,6 +54,9 @@ export interface InsulationCalculatorInput {
   includeVaporBarrier: boolean;
   includeSupplies: boolean;
   scenario: ScenarioId;
+  includeAirSealing?: boolean;
+  includeBaffles?: boolean;
+  includeWireSupports?: boolean;
 }
 
 export interface InsulationScenarioSummary {
@@ -402,6 +405,9 @@ export function createDefaultInsulationInput(
     includeVaporBarrier: room.application === "wall" || room.application === "cathedral_ceiling",
     includeSupplies: true,
     scenario: "recommended",
+    includeAirSealing: true,
+    includeBaffles: room.application === "attic_floor" || room.application === "cathedral_ceiling",
+    includeWireSupports: room.application === "crawlspace",
   };
 }
 
@@ -418,6 +424,12 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
   const openingsAreaM2 = raw.application === "wall" ? clamp(raw.openingsAreaM2, 0, 120) : 0;
   const cavitySpacingMm = clamp(raw.cavitySpacingMm, 300, 1200);
   const cavityDepthMm = clamp(raw.cavityDepthMm, 45, 450);
+  const includeAirSealing = raw.includeAirSealing ?? true;
+  const includeBaffles =
+    raw.includeBaffles ??
+    (raw.application === "attic_floor" || raw.application === "cathedral_ceiling");
+  const includeWireSupports =
+    raw.includeWireSupports ?? raw.application === "crawlspace";
 
   const grossAreaM2 = round((areaLengthMm * areaWidthMm) / 1_000_000, 2);
   const netAreaM2 = round(Math.max(0.5, grossAreaM2 - openingsAreaM2), 2);
@@ -508,7 +520,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       });
     }
 
-    if (spec.method === "batts" && raw.application === "crawlspace") {
+    if (spec.method === "batts" && includeWireSupports) {
       const wireBoxes = Math.max(1, Math.ceil(cavityBayCount / 25));
       materials.push({
         id: "insul-wires",
@@ -535,6 +547,42 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         packSizeLabel: "1,250-pack",
         defaultUnitPrice: 8,
         affiliateQuery: "T50 heavy duty staples insulation",
+      });
+    }
+
+    if (includeAirSealing) {
+      const foamCans = Math.max(1, Math.ceil(netAreaM2 / 25));
+      materials.push({
+        id: "insul-air-seal",
+        category: "finishing",
+        name: isUs
+          ? "Expanding Gap Foam & Acoustic Sealant Pack"
+          : "Intumescent Gap Foam & Air-Tightness Sealant",
+        subtitle: "Seals top/bottom plates, rim joists & wire penetrations",
+        exactQtyLabel: `${foamCans} can${foamCans === 1 ? "" : "s"} + caulk`,
+        purchaseCount: foamCans,
+        purchaseUnitLabel: foamCans === 1 ? "kit" : "kits",
+        packSizeLabel: "16 oz / 500 ml + sealant",
+        defaultUnitPrice: 19,
+        affiliateQuery: "great stuff gap filler insulating foam",
+      });
+    }
+
+    if (includeBaffles && (raw.application === "attic_floor" || raw.application === "cathedral_ceiling")) {
+      const bafflePacks = Math.max(1, Math.ceil(cavityBayCount / 10));
+      materials.push({
+        id: "insul-baffles",
+        category: "framing",
+        name: isUs
+          ? "Rafter Vent Chutes / Eave Baffles (10-Pack)"
+          : "Eaves Ventilation Baffle Trays (10-Pack)",
+        subtitle: `${cavityBayCount} roof rafter bays — preserves soffit airflow`,
+        exactQtyLabel: `${cavityBayCount} chutes`,
+        purchaseCount: bafflePacks,
+        purchaseUnitLabel: bafflePacks === 1 ? "pack" : "packs",
+        packSizeLabel: "10 chutes / pack",
+        defaultUnitPrice: 29,
+        affiliateQuery: "attic insulation rafter vent baffles",
       });
     }
   }
@@ -603,6 +651,9 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       openingsAreaM2,
       cavitySpacingMm,
       cavityDepthMm,
+      includeAirSealing,
+      includeBaffles,
+      includeWireSupports,
     },
     spec,
     grossAreaM2,

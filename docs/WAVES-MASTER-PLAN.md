@@ -22,11 +22,11 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Fence Pro (gravel post drainage base, weather post caps, rot kickboard, exterior stain, gate anti-sag hardware) + `FenceCutaway3D` + Paver Patio KPI spacing polish.
   - Siding & Cladding Pro (ventilated rainscreen furring strips, continuous exterior rigid foam, butyl window/door flashing & seam tape, perimeter caulk) + `SidingCutaway3D`.
   - Countertop & Backsplash Pro (edge profiles incl. mitered waterfall, CNC fabrication fees, plywood sub-top sheets, penetrating sealer/oil, miter seams) + `CountertopCutaway3D`.
-- [ ] **Wave 5 — Interior Finishing & Thermal Envelope (`insulation.ts`, `paint.ts`, `baseboard-trim.ts`, `wallpaper.ts`)**:
-  - Insulation Pro (R-value / U-value climate zone check, vapor retarder, air-sealing cans, baffles/staples) + 3D wall/attic cutaway.
-  - Paint Pro (sheen, primer coat, caulk/spackle/tape/roller kit) + 3D dollhouse room preview.
-  - Baseboard & Crown Trim Pro (inside/outside miter + cope waste, adhesive, brad nails) + 3D room corner cutaway.
-  - Wallpaper Pro (straight vs drop-match pattern repeat, liner paper, paste/sizing) + strip drop waste map.
+- [x] **Wave 5 — Interior Finishing & Thermal Envelope (`insulation.ts`, `paint.ts`, `baseboard-trim.ts`, `wallpaper.ts`)**:
+  - Insulation Pro (air sealing foam/caulk, rafter vent eave baffles, crawlspace support wires) + `InsulationCutaway3D` (via shared `three-studio.ts` & `CutawayHudBar`).
+  - Paint Pro (sheen levels, primer types, doors & trim enamel) + `PaintRoom3D`.
+  - Baseboard & Crown Trim Pro (quarter-round shoe molding, trim adhesive, acrylic caulk + filler) + `TrimCutaway3D`.
+  - Wallpaper Pro (lining paper, hanging tool kit, explicit per-roll efficiency breakdown).
 - [ ] **Wave 6 — MEP & Sitework Engineering (`lighting.ts`, `hvac.ts`, `wire-gauge.ts`, `landscape.ts`)**:
   - Lighting Layout Pro (target lux/fc by room task, spacing-to-mounting ratio, fixture beam overlap) + 3D room cone preview.
   - HVAC BTU Pro (envelope heat loss/gain breakdown: windows, glazing, orientation, duct sizing estimate).

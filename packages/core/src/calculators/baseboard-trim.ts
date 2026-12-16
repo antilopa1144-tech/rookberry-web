@@ -28,6 +28,9 @@ export interface BaseboardTrimInput {
   stockLengthMm: number;
   kerfMm: number;
   scenario: ScenarioId;
+  includeShoeMolding?: boolean;
+  includeAdhesive?: boolean;
+  includeCaulkAndFiller?: boolean;
 }
 
 export interface BaseboardTrimPreset {
@@ -204,6 +207,9 @@ export function createDefaultBaseboardTrimInput(
     stockLengthMm: stock.lengthMm,
     kerfMm: marketStandard === "us" ? 3.175 : 3,
     scenario: "recommended",
+    includeShoeMolding: false,
+    includeAdhesive: true,
+    includeCaulkAndFiller: true,
   };
 }
 
@@ -244,6 +250,9 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
   const extraOutsideCorners = clamp(Math.round(raw.extraOutsideCorners), 0, 20);
   const stockLengthMm = clamp(raw.stockLengthMm, 1000, 6500);
   const kerfMm = clamp(raw.kerfMm, 0, 12);
+  const includeShoeMolding = raw.includeShoeMolding ?? false;
+  const includeAdhesive = raw.includeAdhesive ?? true;
+  const includeCaulkAndFiller = raw.includeCaulkAndFiller ?? true;
 
   // Rectilinear L-shape keeps the same outer perimeter as its bounding box
   const grossPerimeterMm = 2 * (roomLengthMm + roomWidthMm);
@@ -364,20 +373,58 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
     });
   }
 
-  // Painter's acrylic caulk (1 tube per ~10 m of trim joint)
-  const caulkTubes = Math.max(1, Math.ceil((netLinearMm / 1000) / 10));
-  materials.push({
-    id: "trim-caulk",
-    category: "finishing",
-    name: "Paintable Acrylic Latex Caulk",
-    subtitle: "Top wall gap + mitered inside corners",
-    exactQtyLabel: `${caulkTubes * 300} ml`,
-    purchaseCount: caulkTubes,
-    purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
-    packSizeLabel: isUs ? "10.1 oz cartridge" : "300 ml cartridge",
-    defaultUnitPrice: 6,
-    affiliateQuery: "paintable acrylic latex caulk",
-  });
+  // Optional Quarter-Round / Shoe Molding (when profile is baseboard)
+  if (includeShoeMolding && raw.profileType === "baseboard") {
+    const shoeSticks = Math.max(cutList.stockCount, Math.ceil((netLinearMm * 1.1) / stockLengthMm));
+    materials.push({
+      id: "trim-shoe",
+      category: "framing",
+      name: isUs
+        ? `Quarter-Round / Shoe Molding (${formatMm(stockLengthMm, raw.unitSystem)})`
+        : `Floor Expansion Scotia / Quadrant (${formatMm(stockLengthMm, raw.unitSystem, { metricUnit: "m" })})`,
+      subtitle: "Covers floor-to-baseboard expansion gap (+10%)",
+      exactQtyLabel: formatLinear(netLinearMm / 1000, raw.unitSystem),
+      purchaseCount: shoeSticks,
+      purchaseUnitLabel: shoeSticks === 1 ? "stick" : "sticks",
+      packSizeLabel: formatMm(stockLengthMm, raw.unitSystem, { metricUnit: "m" }),
+      defaultUnitPrice: 9,
+      affiliateQuery: "quarter round shoe molding trim",
+    });
+  }
+
+  // Optional construction adhesive
+  if (includeAdhesive) {
+    const adhesiveTubes = Math.max(1, Math.ceil(netLinearMm / 1000 / 12));
+    materials.push({
+      id: "trim-adhesive",
+      category: "finishing",
+      name: isUs ? "Heavy-Duty Trim & Panel Adhesive (10 oz)" : "Grab Adhesive Cartridge (290 ml)",
+      subtitle: "Bonds trim over masonry, metal studs, or uneven plaster",
+      exactQtyLabel: formatLinear(netLinearMm / 1000, raw.unitSystem),
+      purchaseCount: adhesiveTubes,
+      purchaseUnitLabel: adhesiveTubes === 1 ? "tube" : "tubes",
+      packSizeLabel: isUs ? "10 oz cartridge" : "290 ml cartridge",
+      defaultUnitPrice: 7.5,
+      affiliateQuery: "trim panel construction adhesive",
+    });
+  }
+
+  if (includeCaulkAndFiller) {
+    // Painter's acrylic caulk (1 tube per ~10 m of trim joint)
+    const caulkTubes = Math.max(1, Math.ceil(netLinearMm / 1000 / 10));
+    materials.push({
+      id: "trim-caulk",
+      category: "finishing",
+      name: "Paintable Acrylic Latex Caulk + Wood Filler",
+      subtitle: "Top wall gap, miter joints & countersunk nail holes",
+      exactQtyLabel: `${caulkTubes * 300} ml`,
+      purchaseCount: caulkTubes,
+      purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
+      packSizeLabel: isUs ? "10.1 oz cartridge" : "300 ml cartridge",
+      defaultUnitPrice: 6,
+      affiliateQuery: "paintable acrylic latex caulk",
+    });
+  }
 
   // Brad nails (18ga 2" / 50 mm, ~1 nail every 400 mm = 2.5/m)
   const nailsNeeded = Math.max(50, Math.ceil((netLinearMm / 1000) * 3));
@@ -431,6 +478,9 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       extraOutsideCorners,
       stockLengthMm,
       kerfMm,
+      includeShoeMolding,
+      includeAdhesive,
+      includeCaulkAndFiller,
     },
     grossPerimeterM: round(grossPerimeterMm / 1000, 2),
     doorDeductionM: round(doorDeductionMm / 1000, 2),

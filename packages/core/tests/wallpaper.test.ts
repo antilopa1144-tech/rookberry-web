@@ -46,5 +46,17 @@ describe("computeWallpaper", () => {
     expect(accentRes.rollsToOrder).toBeLessThan(roomRes.rollsToOrder);
     expect(accentRes.pasteTubs).toBeGreaterThanOrEqual(1);
     expect(accentRes.primerCans).toBeGreaterThanOrEqual(1);
+    expect(roomRes.usableRollPercent).toBeGreaterThan(40);
+  });
+
+  it("calculates wall lining paper and tool kit when enabled", () => {
+    const res = computeWallpaper({
+      ...createDefaultWallpaperInput("uk", "metric"),
+      includeLiningPaper: true,
+      includeHangKit: true,
+    });
+    expect(res.liningRolls).toBeGreaterThanOrEqual(6);
+    expect(res.materials.some((m) => m.id === "wallpaper-lining")).toBe(true);
+    expect(res.materials.some((m) => m.id === "wallpaper-kit")).toBe(true);
   });
 });

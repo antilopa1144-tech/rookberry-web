@@ -35,10 +35,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import InsulationCutaway3D from "./InsulationCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<InsulationCalculatorInput>(createDefaultInsulationInput("us"));
+  let diagramTab = $state<"2d-section" | "3d-cutaway">("2d-section");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -305,6 +307,26 @@
         <input type="checkbox" bind:checked={input.includeSupplies} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
         Tape &amp; Staples
       </label>
+      <label class="inline-flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={input.includeAirSealing ?? true}
+          onchange={(e) => (input.includeAirSealing = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Expanding Foam &amp; Air Sealing
+      </label>
+      {#if input.application === "attic_floor" || input.application === "cathedral_ceiling"}
+        <label class="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={input.includeBaffles ?? true}
+            onchange={(e) => (input.includeBaffles = (e.currentTarget as HTMLInputElement).checked)}
+            class="h-4 w-4 accent-[var(--accent-blueprint)]"
+          />
+          Rafter Vent Eave Baffles
+        </label>
+      {/if}
     </div>
   </section>
 
@@ -374,51 +396,93 @@
         </div>
       </div>
 
-      <!-- 2D Cross-Section Thermal Blueprint SVG -->
-      <div class="blueprint-grid rounded-xl border border-[var(--border-structural)] p-3 sm:p-4">
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="font-semibold text-[var(--text-primary)]">2D Cavity Cross-Section</span>
-          <span class="font-mono-num text-[var(--text-secondary)]">
-            {result.cavityBayCount} bays @ {formatMm(input.cavitySpacingMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Thick: {formatMm(result.spec.thicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+      <!-- 2D Cross-Section Thermal Blueprint SVG or 3D Thermal Assembly -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-semibold text-[var(--text-primary)]">
+            {diagramTab === "3d-cutaway" ? "3D Thermal Envelope Cutaway" : "2D Cavity Cross-Section"}
           </span>
+          <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              onclick={() => (diagramTab = "2d-section")}
+              class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-section'
+                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            >
+              2D Thermal Section
+            </button>
+            <button
+              type="button"
+              onclick={() => (diagramTab = "3d-cutaway")}
+              class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+                ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            >
+              3D Cutaway
+            </button>
+          </div>
         </div>
 
-        <svg viewBox="0 0 640 130" class="w-full" role="img" aria-label="Cross-section of insulated stud or joist bays">
-          <!-- Back sheathing -->
-          <rect x="30" y="18" width="580" height="8" fill="#D9C3A5" stroke="#8C6D46" stroke-width="1" />
+        {#if diagramTab === "3d-cutaway"}
+          <InsulationCutaway3D
+            application={result.input.application}
+            method={result.spec.method}
+            areaLengthMm={result.input.areaLengthMm}
+            areaWidthMm={result.input.areaWidthMm}
+            cavitySpacingMm={result.input.cavitySpacingMm}
+            cavityDepthMm={result.input.cavityDepthMm}
+            thicknessMm={result.spec.thicknessMm}
+            includeVaporBarrier={result.input.includeVaporBarrier}
+            includeBaffles={result.input.includeBaffles ?? (result.input.application === "attic_floor" || result.input.application === "cathedral_ceiling")}
+          />
+        {:else}
+          <div class="blueprint-grid rounded-xl border border-[var(--border-structural)] p-3 sm:p-4">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-[var(--text-primary)]">2D Cavity Cross-Section</span>
+              <span class="font-mono-num text-[var(--text-secondary)]">
+                {result.cavityBayCount} bays @ {formatMm(input.cavitySpacingMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Thick: {formatMm(result.spec.thicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+              </span>
+            </div>
 
-          <!-- 3 Representative Cavity Bays + Studs -->
-          {#each [0, 1, 2] as bayIdx (bayIdx)}
-            {@const bx = 52 + bayIdx * 184}
-            <!-- Insulation Fill -->
-            <rect x={bx} y="26" width="166" height="62" fill={fillPalette.fill} stroke={fillPalette.stroke} stroke-width="1" />
-            <path d={`M ${bx + 12} 42 Q ${bx + 48} 32 ${bx + 83} 42 T ${bx + 154} 42`} fill="none" stroke={fillPalette.stroke} stroke-opacity="0.45" stroke-width="1.5" />
-            <path d={`M ${bx + 12} 62 Q ${bx + 48} 52 ${bx + 83} 62 T ${bx + 154} 62`} fill="none" stroke={fillPalette.stroke} stroke-opacity="0.45" stroke-width="1.5" />
-            <text x={bx + 83} y="78" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" class="font-mono-num">
-              {fillPalette.label}
-            </text>
-          {/each}
+            <svg viewBox="0 0 640 130" class="w-full" role="img" aria-label="Cross-section of insulated stud or joist bays">
+              <!-- Back sheathing -->
+              <rect x="30" y="18" width="580" height="8" fill="#D9C3A5" stroke="#8C6D46" stroke-width="1" />
 
-          <!-- Framing Studs / Joists -->
-          {#each [0, 1, 2, 3] as studIdx (studIdx)}
-            {@const sx = 30 + studIdx * 184}
-            <rect x={sx} y="26" width="22" height="62" fill="#E6B87D" stroke="#855824" stroke-width="1.2" />
-            <line x1={sx} y1="26" x2={sx + 22} y2="88" stroke="#855824" stroke-opacity="0.45" stroke-width="1" />
-            <line x1={sx + 22} y1="26" x2={sx} y2="88" stroke="#855824" stroke-opacity="0.45" stroke-width="1" />
-          {/each}
+              <!-- 3 Representative Cavity Bays + Studs -->
+              {#each [0, 1, 2] as bayIdx (bayIdx)}
+                {@const bx = 52 + bayIdx * 184}
+                <!-- Insulation Fill -->
+                <rect x={bx} y="26" width="166" height="62" fill={fillPalette.fill} stroke={fillPalette.stroke} stroke-width="1" />
+                <path d={`M ${bx + 12} 42 Q ${bx + 48} 32 ${bx + 83} 42 T ${bx + 154} 42`} fill="none" stroke={fillPalette.stroke} stroke-opacity="0.45" stroke-width="1.5" />
+                <path d={`M ${bx + 12} 62 Q ${bx + 48} 52 ${bx + 83} 62 T ${bx + 154} 62`} fill="none" stroke={fillPalette.stroke} stroke-opacity="0.45" stroke-width="1.5" />
+                <text x={bx + 83} y="78" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" class="font-mono-num">
+                  {fillPalette.label}
+                </text>
+              {/each}
 
-          <!-- Optional Vapor Barrier -->
-          {#if input.includeVaporBarrier}
-            <line x1="30" y1="91" x2="610" y2="91" stroke="#164E9B" stroke-width="3" />
-            <text x="320" y="110" text-anchor="middle" fill="var(--accent-blueprint)" font-size="10" font-weight="600" class="font-mono-num">
-              Continuous Vapor Retarder / Smart Membrane
-            </text>
-          {:else}
-            <text x="320" y="110" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
-              Cavity Depth: {formatMm(input.cavityDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Framing deduction: {Math.round(result.framingFactorUsed * 100)}%
-            </text>
-          {/if}
-        </svg>
+              <!-- Framing Studs / Joists -->
+              {#each [0, 1, 2, 3] as studIdx (studIdx)}
+                {@const sx = 30 + studIdx * 184}
+                <rect x={sx} y="26" width="22" height="62" fill="#E6B87D" stroke="#855824" stroke-width="1.2" />
+                <line x1={sx} y1="26" x2={sx + 22} y2="88" stroke="#855824" stroke-opacity="0.45" stroke-width="1" />
+                <line x1={sx + 22} y1="26" x2={sx} y2="88" stroke="#855824" stroke-opacity="0.45" stroke-width="1" />
+              {/each}
+
+              <!-- Optional Vapor Barrier -->
+              {#if input.includeVaporBarrier}
+                <line x1="30" y1="91" x2="610" y2="91" stroke="#164E9B" stroke-width="3" />
+                <text x="320" y="110" text-anchor="middle" fill="var(--accent-blueprint)" font-size="10" font-weight="600" class="font-mono-num">
+                  Continuous Vapor Retarder / Smart Membrane
+                </text>
+              {:else}
+                <text x="320" y="110" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
+                  Cavity Depth: {formatMm(input.cavityDepthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · Framing deduction: {Math.round(result.framingFactorUsed * 100)}%
+                </text>
+              {/if}
+            </svg>
+          </div>
+        {/if}
       </div>
 
       {#if result.warnings.length > 0}

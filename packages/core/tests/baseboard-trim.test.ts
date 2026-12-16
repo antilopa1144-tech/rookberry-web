@@ -74,5 +74,15 @@ describe("computeBaseboardTrim", () => {
 
     expect(res.netLinearM).toBe(8.4);
     expect(res.cutList.exactLengthM).toBe(8.4);
+    expect(res.materials.some((m) => m.id === "trim-adhesive")).toBe(true);
+  });
+
+  it("adds optional shoe molding when includeShoeMolding is true for baseboard", () => {
+    const res = computeBaseboardTrim({
+      ...createDefaultBaseboardTrimInput("us"),
+      profileType: "baseboard",
+      includeShoeMolding: true,
+    });
+    expect(res.materials.some((m) => m.id === "trim-shoe")).toBe(true);
   });
 });

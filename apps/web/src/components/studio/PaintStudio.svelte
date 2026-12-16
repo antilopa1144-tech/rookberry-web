@@ -22,6 +22,8 @@
     SCENARIO_LIST,
     type MarketStandard,
     type PaintCalculatorInput,
+    type PaintSheen,
+    type PrimerType,
     type ScenarioId,
     type SurfaceTexture,
   } from "@kerfkit/core";
@@ -32,10 +34,12 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import PaintRoom3D from "./PaintRoom3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<PaintCalculatorInput>(createDefaultPaintInput("us"));
+  let diagramTab = $state<"2d-plan" | "3d-room">("2d-plan");
   let customPrices = $state<Record<string, number>>({});
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
@@ -176,12 +180,12 @@
 
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
-  <!-- Unfolded Room Surface Elevation Blueprint -->
+  <!-- Unfolded Room Surface Elevation Blueprint or 3D Paint Room -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          Unfolded Room Elevation &amp; Paint Zones
+          {diagramTab === "3d-room" ? "3D Painted Room & Accent Wall Preview" : "Unfolded Room Elevation & Paint Zones"}
         </h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
           Walls {formatArea(result.netWallAreaM2, unitSystem)}
@@ -189,32 +193,45 @@
           {#if input.includeCeiling} · Ceiling {formatArea(result.ceilingAreaM2, unitSystem)}{/if}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-        <span class="inline-flex items-center gap-1">
-          <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--field)]"></span>
-          Main ({input.coats}×)
-        </span>
-        {#if input.accentWall}
-          <span class="inline-flex items-center gap-1">
-            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
-            Accent
-          </span>
-        {/if}
-        {#if input.includeCeiling}
-          <span class="inline-flex items-center gap-1">
-            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--control)]"></span>
-            Ceiling
-          </span>
-        {/if}
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <button
+          type="button"
+          onclick={() => (diagramTab = "2d-plan")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '2d-plan'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          2D Room Plan
+        </button>
+        <button
+          type="button"
+          onclick={() => (diagramTab = "3d-room")}
+          class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-room'
+            ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          3D Room
+        </button>
       </div>
     </div>
 
-    <svg
-      viewBox="0 0 580 215"
-      class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/75"
-      role="img"
-      aria-label="Unfolded 4-wall room elevation showing paintable surfaces, openings, and optional ceiling"
-    >
+    {#if diagramTab === "3d-room"}
+      <PaintRoom3D
+        roomLengthMm={result.input.roomLengthMm}
+        roomWidthMm={result.input.roomWidthMm}
+        wallHeightMm={result.input.wallHeightMm}
+        includeCeiling={result.input.includeCeiling}
+        accentWall={result.input.accentWall}
+        doorCount={result.input.doorCount}
+        windowCount={result.input.windowCount}
+      />
+    {:else}
+      <svg
+        viewBox="0 0 580 215"
+        class="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/75"
+        role="img"
+        aria-label="Unfolded 4-wall room elevation showing paintable surfaces, openings, and optional ceiling"
+      >
       {#if input.includeCeiling}
         <rect
           x="20"
@@ -302,6 +319,7 @@
         {result.wallPaintPlan.displayName}
       </text>
     </svg>
+    {/if}
   </div>
 
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Paint inputs">
@@ -358,6 +376,31 @@
           <option value="porous">Raw Plaster / Masonry (+30%)</option>
         </select>
       </label>
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Wall Sheen
+        <select
+          value={input.sheen ?? "eggshell"}
+          onchange={(e) => (input.sheen = (e.currentTarget as HTMLSelectElement).value as PaintSheen)}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value="matte">Matte / Flat</option>
+          <option value="eggshell">Eggshell (Walls Standard)</option>
+          <option value="satin">Satin (Washable)</option>
+          <option value="semi-gloss">Semi-Gloss (Bath / Kitchen)</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+        Primer Formula
+        <select
+          value={input.primerType ?? "pva_drywall"}
+          onchange={(e) => (input.primerType = (e.currentTarget as HTMLSelectElement).value as PrimerType)}
+          class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
+        >
+          <option value="pva_drywall">PVA New Drywall Sealer</option>
+          <option value="stain_blocking">Stain-Blocking Shellac</option>
+          <option value="bonding">High-Grip Bonding Primer</option>
+        </select>
+      </label>
     </div>
 
     <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
@@ -372,6 +415,15 @@
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.includePrimer} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
         Add Primer Coat
+      </label>
+      <label class="inline-flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={input.includeTrimPaint ?? false}
+          onchange={(e) => (input.includeTrimPaint = (e.currentTarget as HTMLInputElement).checked)}
+          class="h-4 w-4 accent-[var(--accent-blueprint)]"
+        />
+        Doors &amp; Trim Enamel
       </label>
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.includeSupplies} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
