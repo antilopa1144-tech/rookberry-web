@@ -1033,41 +1033,17 @@
   });
 </script>
 
-<div class="relative overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[#f4f5f7] dark:bg-[#181614]">
-  <div
-    bind:this={containerEl}
-    class="h-[340px] w-full sm:h-[420px] select-none cursor-grab active:cursor-grabbing"
-    aria-label="Interactive 3D architectural deck cutaway model"
-  ></div>
-
-  {#if loading}
-    <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4f5f7]/85 dark:bg-[#181614]/85 backdrop-blur-xs">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"></div>
-      <span class="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-        Building 3D deck cutaway…
-      </span>
-    </div>
-  {/if}
-
-  {#if webglError}
-    <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)]">
-      <p class="text-sm font-semibold text-[var(--ink)]">3D WebGL preview unavailable</p>
-      <p class="max-w-sm text-xs text-[var(--ink-muted)]">{webglError}</p>
-    </div>
-  {/if}
-
-  <!-- Top-left HUD: Camera & Cutaway -->
-  <div class="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-    <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)]/92 p-0.5 shadow-sm backdrop-blur-md">
+<div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[#f4f5f7] dark:bg-[#181614]">
+  <!-- Top Studio Toolbar (canonical tokens, zero mobile collisions) -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
+    <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
         style="min-height:28px"
-        class={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          cameraPreset === "cutaway"
-            ? "bg-[var(--ink)] text-[var(--surface)]"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
         onclick={() => flyToPreset("cutaway")}
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
+          ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Box class="h-3.5 w-3.5" />
         Iso 3D
@@ -1075,135 +1051,151 @@
       <button
         type="button"
         style="min-height:28px"
-        class={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          cameraPreset === "top"
-            ? "bg-[var(--ink)] text-[var(--surface)]"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
         onclick={() => flyToPreset("top")}
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'top'
+          ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Eye class="h-3.5 w-3.5" />
         Top View
       </button>
     </div>
 
-    <button
-      type="button"
-      style="min-height:28px"
-      class={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium shadow-sm backdrop-blur-md transition ${
-        cutawayEnabled
-          ? "border-[var(--accent)]/60 bg-[var(--surface)]/92 text-[var(--ink)]"
-          : "border-[var(--border)] bg-[var(--surface)]/92 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-      }`}
-      onclick={() => (cutawayEnabled = !cutawayEnabled)}
-      title="Toggle stepped deck & joist cutaway"
-    >
-      <Layers class="h-3.5 w-3.5 text-[var(--accent)]" />
-      Cutaway: {cutawayEnabled ? "On" : "Off"}
-    </button>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
+        <button
+          type="button"
+          style="min-height:28px"
+          onclick={() => (visualMode = "realism")}
+          class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {visualMode === 'realism'
+            ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          Realism
+        </button>
+        <button
+          type="button"
+          style="min-height:28px"
+          onclick={() => (visualMode = "cutmap")}
+          class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {visualMode === 'cutmap'
+            ? 'bg-[var(--bg-surface)] text-[var(--accent-brass)] shadow-xs'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          <Scissors class="h-3.5 w-3.5" />
+          Cut Map
+        </button>
+      </div>
 
-    <button
-      type="button"
-      style="min-height:28px"
-      class="inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)]/92 p-1.5 text-[var(--ink-muted)] shadow-sm backdrop-blur-md transition hover:text-[var(--ink)]"
-      onclick={resetView}
-      title="Reset camera angle"
-      aria-label="Reset 3D camera"
-    >
-      <RotateCcw class="h-3.5 w-3.5" />
-    </button>
-  </div>
+      {#if visualMode === "realism"}
+        <div class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2 py-1">
+          {#each [
+            { id: "cedar", label: "Cedar", bg: "#a4663e" },
+            { id: "pine", label: "Treated Pine", bg: "#b09262" },
+            { id: "composite", label: "Composite Slate", bg: "#6e7276" },
+          ] as sw (sw.id)}
+            <button
+              type="button"
+              style={`min-height:18px;height:18px;width:18px;background:${sw.bg};`}
+              class="rounded-full border transition-transform {deckFinish === sw.id
+                ? 'scale-110 border-[var(--accent-brass)] ring-2 ring-[var(--accent-brass)]/40'
+                : 'border-black/25 opacity-85 hover:opacity-100'}"
+              title={sw.label}
+              aria-label={`Deck finish: ${sw.label}`}
+              onclick={() => (deckFinish = sw.id as DeckFinish)}
+            ></button>
+          {/each}
+        </div>
+      {/if}
 
-  <!-- Top-right HUD: Realism / Cut Map + Finish Swatches -->
-  <div class="pointer-events-auto absolute top-3 right-3 flex flex-wrap items-center justify-end gap-1.5">
-    <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)]/92 p-0.5 shadow-sm backdrop-blur-md">
       <button
         type="button"
         style="min-height:28px"
-        class={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          visualMode === "realism"
-            ? "bg-[var(--ink)] text-[var(--surface)]"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
-        onclick={() => (visualMode = "realism")}
+        onclick={() => (cutawayEnabled = !cutawayEnabled)}
+        title="Toggle stepped deck & joist cutaway"
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors {cutawayEnabled
+          ? 'border-[var(--accent-brass)]/60 bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+          : 'border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
-        Realism
+        <Layers class="h-3.5 w-3.5" />
+        Cutaway: {cutawayEnabled ? "On" : "Off"}
       </button>
+
       <button
         type="button"
-        style="min-height:28px"
-        class={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          visualMode === "cutmap"
-            ? "bg-[var(--accent)] text-white"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
-        onclick={() => (visualMode = "cutmap")}
+        style="min-height:28px;height:28px;width:28px"
+        onclick={resetView}
+        title="Reset camera angle"
+        aria-label="Reset 3D camera"
+        class="inline-flex items-center justify-center rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-brass)] hover:text-[var(--text-primary)]"
       >
-        <Scissors class="h-3 w-3" />
-        Cut Map
+        <RotateCcw class="h-3.5 w-3.5" />
       </button>
     </div>
+  </div>
 
-    {#if visualMode === "realism"}
-      <div class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)]/92 px-2 py-1 shadow-sm backdrop-blur-md">
-        {#each [
-          { id: "cedar", label: "Cedar", bg: "#a4663e" },
-          { id: "pine", label: "Treated Pine", bg: "#b09262" },
-          { id: "composite", label: "Composite Slate", bg: "#6e7276" },
-        ] as sw}
-          <button
-            type="button"
-            style={`min-height:18px;height:18px;width:18px;background:${sw.bg};`}
-            class={`rounded-full border transition ${
-              deckFinish === sw.id
-                ? "ring-2 ring-[var(--accent)] ring-offset-1 border-white"
-                : "border-black/25 opacity-80 hover:opacity-100"
-            }`}
-            title={sw.label}
-            aria-label={`Deck finish: ${sw.label}`}
-            onclick={() => (deckFinish = sw.id as DeckFinish)}
-          ></button>
-        {/each}
+  <!-- WebGL Canvas Container -->
+  <div class="relative h-[340px] w-full sm:h-[400px]">
+    <div
+      bind:this={containerEl}
+      class="h-full w-full select-none cursor-grab active:cursor-grabbing"
+      aria-label="Interactive 3D architectural deck cutaway model"
+    ></div>
+
+    {#if loading}
+      <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4f5f7]/85 dark:bg-[#181614]/85 backdrop-blur-xs">
+        <div class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent-brass)] border-t-transparent"></div>
+        <span class="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+          Building 3D deck cutaway…
+        </span>
       </div>
     {/if}
-  </div>
 
-  <!-- Bottom-left Legend -->
-  <div class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)]/90 px-2.5 py-1.5 text-[11px] text-[var(--ink)] shadow-sm backdrop-blur-md">
-    {#if visualMode === "cutmap"}
-      <span class="inline-flex items-center gap-1.5 font-medium">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#529a76]"></span>
-        Whole ({wholeCount})
-      </span>
-      <span class="inline-flex items-center gap-1.5 font-medium">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#d96b27]"></span>
-        Cut ({cutCount})
-      </span>
-    {:else}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#a4663e]"></span>
-        Decking
-      </span>
-      {#if includeFraming}
-        <span class="inline-flex items-center gap-1.5">
-          <span class="h-2.5 w-2.5 rounded-xs bg-[#b89b6a]"></span>
-          Joists &amp; Beams
-        </span>
-        {#if includeJoistTape}
-          <span class="inline-flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-xs bg-[#1d1f22]"></span>
-            Butyl Tape
-          </span>
-        {/if}
-        <span class="inline-flex items-center gap-1.5">
-          <span class="h-2.5 w-2.5 rounded-xs bg-[#9d9b96]"></span>
-          Piers ({framingSummary.pierCount})
-        </span>
-      {/if}
+    {#if webglError}
+      <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--bg-surface)] p-6 text-center">
+        <p class="text-sm font-semibold text-[var(--text-primary)]">3D WebGL preview unavailable</p>
+        <p class="max-w-sm text-xs text-[var(--text-secondary)]">{webglError}</p>
+      </div>
     {/if}
-  </div>
 
-  <div class="pointer-events-none absolute right-3 bottom-3 hidden rounded-md border border-[var(--border)] bg-[var(--surface)]/85 px-2 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md sm:block">
-    Drag to orbit · Scroll to zoom
+    <!-- Bottom Legend Overlay -->
+    <div class="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="pointer-events-auto inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/92 px-3 py-1 text-[var(--text-primary)] backdrop-blur-xs">
+        {#if visualMode === "cutmap"}
+          <span class="inline-flex items-center gap-1.5 font-medium">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#529a76]"></span>
+            Whole ({wholeCount})
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-medium">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#d96b27]"></span>
+            Cut ({cutCount})
+          </span>
+        {:else}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#a4663e]"></span>
+            Decking
+          </span>
+          {#if includeFraming}
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-xs bg-[#b89b6a]"></span>
+              Joists &amp; Beams
+            </span>
+            {#if includeJoistTape}
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-2.5 w-2.5 rounded-xs border border-white/35 bg-[#1d1f22]"></span>
+                Butyl Tape
+              </span>
+            {/if}
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-xs border border-black/20 bg-[#9d9b96]"></span>
+              Piers ({framingSummary.pierCount})
+            </span>
+          {/if}
+        {/if}
+      </div>
+
+      <span class="hidden rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[10px] text-[var(--text-secondary)] backdrop-blur-xs sm:inline">
+        Drag to orbit · Scroll to zoom
+      </span>
+    </div>
   </div>
 </div>

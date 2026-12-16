@@ -201,31 +201,31 @@
             Show Joists
           </label>
         {/if}
-        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <div class="inline-flex flex-wrap rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
           <button
             type="button"
             onclick={() => (diagramTab = "deck-plan")}
-            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'deck-plan'
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === 'deck-plan'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-              : 'text-[var(--text-secondary)]'}"
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
             Deck Plan
           </button>
           <button
             type="button"
             onclick={() => (diagramTab = "3d-cutaway")}
-            class="rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === '3d-cutaway'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-              : 'text-[var(--text-secondary)]'}"
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
             3D Cutaway
           </button>
           <button
             type="button"
             onclick={() => (diagramTab = "cut-plan")}
-            class="rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
+            class="whitespace-nowrap rounded-full px-3 py-1 transition-colors {diagramTab === 'cut-plan'
               ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
-              : 'text-[var(--text-secondary)]'}"
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
           >
             Board Cuts ({result.stock.length})
           </button>

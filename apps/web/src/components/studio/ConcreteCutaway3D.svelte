@@ -938,13 +938,13 @@
     const fov = 32;
     const vFovRad = (fov * Math.PI) / 180;
     const hFovRad = 2 * Math.atan(Math.tan(vFovRad / 2) * aspect);
-    const vertExtent = diag * 0.42 + heightY * 1.05 + 0.2;
-    const horizExtent = diag * 1.02 + 0.3;
-    const distV = (vertExtent * 1.26) / (2 * Math.tan(vFovRad / 2));
-    const distH = (horizExtent * 1.18) / (2 * Math.tan(hFovRad / 2));
-    const dist = Math.max(distV, distH, 2.4);
+    const vertExtent = diag * 0.48 + heightY * 1.15 + 0.28;
+    const horizExtent = diag * 1.08 + 0.35;
+    const distV = (vertExtent * 1.32) / (2 * Math.tan(vFovRad / 2));
+    const distH = (horizExtent * 1.2) / (2 * Math.tan(hFovRad / 2));
+    const dist = Math.max(distV, distH, 2.7);
     const dir = new THREE.Vector3(0.76, 0.62, 0.78).normalize();
-    const target = new THREE.Vector3(0, heightY * 0.28, 0);
+    const target = new THREE.Vector3(0, heightY * 0.22, 0);
     return {
       pos: target.clone().addScaledVector(dir, dist),
       target,
@@ -1171,41 +1171,17 @@
   });
 </script>
 
-<div class="relative overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[#f4f5f7] dark:bg-[#181614]">
-  <div
-    bind:this={containerEl}
-    class="h-[340px] w-full sm:h-[420px] select-none cursor-grab active:cursor-grabbing"
-    aria-label="Interactive 3D architectural concrete assembly cutaway"
-  ></div>
-
-  {#if loading}
-    <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4f5f7]/85 dark:bg-[#181614]/85 backdrop-blur-xs">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"></div>
-      <span class="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-        Building 3D concrete cutaway…
-      </span>
-    </div>
-  {/if}
-
-  {#if webglError}
-    <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center bg-[var(--surface)]">
-      <p class="text-sm font-semibold text-[var(--ink)]">3D WebGL preview unavailable</p>
-      <p class="max-w-sm text-xs text-[var(--ink-muted)]">{webglError}</p>
-    </div>
-  {/if}
-
-  <!-- Top-left HUD: Camera & Cutaway -->
-  <div class="pointer-events-auto absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-    <div class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)]/92 p-0.5 shadow-sm backdrop-blur-md">
+<div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[#f4f5f7] dark:bg-[#181614]">
+  <!-- Top Studio Toolbar (never overlaps 3D model or mobile headers) -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
+    <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
         type="button"
         style="min-height:28px"
-        class={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          cameraPreset === "cutaway"
-            ? "bg-[var(--ink)] text-[var(--surface)]"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
         onclick={() => flyToPreset("cutaway")}
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'cutaway'
+          ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Box class="h-3.5 w-3.5" />
         Iso 3D
@@ -1213,84 +1189,109 @@
       <button
         type="button"
         style="min-height:28px"
-        class={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-          cameraPreset === "top"
-            ? "bg-[var(--ink)] text-[var(--surface)]"
-            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-        }`}
         onclick={() => flyToPreset("top")}
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition-colors {cameraPreset === 'top'
+          ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         <Eye class="h-3.5 w-3.5" />
         Top View
       </button>
     </div>
 
-    <button
-      type="button"
-      style="min-height:28px"
-      class={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium shadow-sm backdrop-blur-md transition ${
-        cutawayEnabled
-          ? "border-[var(--accent)]/60 bg-[var(--surface)]/92 text-[var(--ink)]"
-          : "border-[var(--border)] bg-[var(--surface)]/92 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-      }`}
-      onclick={() => (cutawayEnabled = !cutawayEnabled)}
-      title="Toggle stepped assembly cutaway"
-    >
-      <Layers class="h-3.5 w-3.5 text-[var(--accent)]" />
-      Cutaway: {cutawayEnabled ? "On" : "Off"}
-    </button>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        style="min-height:28px"
+        onclick={() => (cutawayEnabled = !cutawayEnabled)}
+        title="Toggle stepped assembly cutaway"
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors {cutawayEnabled
+          ? 'border-[var(--accent-brass)]/60 bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+          : 'border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+      >
+        <Layers class="h-3.5 w-3.5" />
+        Cutaway: {cutawayEnabled ? "On" : "Off"}
+      </button>
 
-    <button
-      type="button"
-      style="min-height:28px"
-      class="inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)]/92 p-1.5 text-[var(--ink-muted)] shadow-sm backdrop-blur-md transition hover:text-[var(--ink)]"
-      onclick={resetView}
-      title="Reset camera angle"
-      aria-label="Reset 3D camera"
-    >
-      <RotateCcw class="h-3.5 w-3.5" />
-    </button>
+      <button
+        type="button"
+        style="min-height:28px;height:28px;width:28px"
+        onclick={resetView}
+        title="Reset camera angle"
+        aria-label="Reset 3D camera"
+        class="inline-flex items-center justify-center rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-brass)] hover:text-[var(--text-primary)]"
+      >
+        <RotateCcw class="h-3.5 w-3.5" />
+      </button>
+    </div>
   </div>
 
-  <!-- Bottom-left Legend: Active Assembly Layers -->
-  <div class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)]/90 px-2.5 py-1.5 text-[11px] text-[var(--ink)] shadow-sm backdrop-blur-md">
-    <span class="inline-flex items-center gap-1.5">
-      <span class="h-2.5 w-2.5 rounded-xs bg-[#b5b4ae] border border-black/20"></span>
-      Concrete
-    </span>
-    {#if includeRebar && (shape === "slab" || shape === "footing" || shape === "column")}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#4b5058]"></span>
-        Rebar
-      </span>
-    {/if}
-    {#if includeInsulation && shape === "slab"}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#e8928e]"></span>
-        XPS Foam
-      </span>
-    {/if}
-    {#if includeVaporBarrier && shape === "slab"}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#3b76a8]"></span>
-        Vapor Poly
-      </span>
-    {/if}
-    {#if includeSubBase && shape !== "column"}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#767168]"></span>
-        Gravel Base
-      </span>
-    {/if}
-    {#if includeFormwork && shape !== "column"}
-      <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-xs bg-[#cfa56d]"></span>
-        Formwork
-      </span>
-    {/if}
-  </div>
+  <!-- WebGL Canvas Container -->
+  <div class="relative h-[340px] w-full sm:h-[400px]">
+    <div
+      bind:this={containerEl}
+      class="h-full w-full select-none cursor-grab active:cursor-grabbing"
+      aria-label="Interactive 3D architectural concrete assembly cutaway"
+    ></div>
 
-  <div class="pointer-events-none absolute right-3 bottom-3 hidden rounded-md border border-[var(--border)] bg-[var(--surface)]/85 px-2 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md sm:block">
-    Drag to orbit · Scroll to zoom
+    {#if loading}
+      <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f4f5f7]/85 dark:bg-[#181614]/85 backdrop-blur-xs">
+        <div class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent-brass)] border-t-transparent"></div>
+        <span class="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+          Building 3D concrete cutaway…
+        </span>
+      </div>
+    {/if}
+
+    {#if webglError}
+      <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--bg-surface)] p-6 text-center">
+        <p class="text-sm font-semibold text-[var(--text-primary)]">3D WebGL preview unavailable</p>
+        <p class="max-w-sm text-xs text-[var(--text-secondary)]">{webglError}</p>
+      </div>
+    {/if}
+
+    <!-- Bottom Legend Overlay -->
+    <div class="pointer-events-none absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="pointer-events-auto inline-flex flex-wrap items-center gap-2.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/92 px-3 py-1 text-[var(--text-primary)] backdrop-blur-xs">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-2.5 rounded-xs border border-black/25 bg-[#b5b4ae]"></span>
+          Concrete
+        </span>
+        {#if includeRebar && (shape === "slab" || shape === "footing" || shape === "column")}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs border border-white/25 bg-[#4b5058]"></span>
+            Rebar
+          </span>
+        {/if}
+        {#if includeInsulation && shape === "slab"}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#e8928e]"></span>
+            XPS Foam
+          </span>
+        {/if}
+        {#if includeVaporBarrier && shape === "slab"}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#3b76a8]"></span>
+            Vapor Poly
+          </span>
+        {/if}
+        {#if includeSubBase && shape !== "column"}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs border border-white/20 bg-[#767168]"></span>
+            Gravel Base
+          </span>
+        {/if}
+        {#if includeFormwork && shape !== "column"}
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-xs bg-[#cfa56d]"></span>
+            Formwork
+          </span>
+        {/if}
+      </div>
+
+      <span class="hidden rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[10px] text-[var(--text-secondary)] backdrop-blur-xs sm:inline">
+        Drag to orbit · Scroll to zoom
+      </span>
+    </div>
   </div>
 </div>
