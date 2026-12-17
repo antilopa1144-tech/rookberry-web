@@ -38,6 +38,7 @@ export type AgentCalcTask =
     }
   | {
       tool: "drywall";
+      includeFinishing?: boolean;
       boardType?: "standard" | "moisture" | "fire_x";
       room: string;
       wallLengthMm: number;
@@ -200,7 +201,7 @@ const taskDimensions: Record<AgentCalcTask["tool"], Record<string, Bounds>> = {
 };
 const extras: Partial<Record<AgentCalcTask["tool"], string[]>> = {
   concrete: ["supplyMode", "includeRebar", "includeSubBase", "includeFormwork"],
-  drywall: ["includeCeiling", "boardType", "doorCount", "windowCount"],
+  drywall: ["includeCeiling", "includeFinishing", "boardType", "doorCount", "windowCount"],
   paint: ["coats", "includeCeiling", "includePrimer", "ceilingOnly", "doorCount", "windowCount"],
   tile: ["pattern", "tileLengthMm", "tileWidthMm", "boxCoverageM2"],
   fence: ["gateCount"], insulation: ["application"],
@@ -231,7 +232,7 @@ function checkTask(raw: unknown): AgentCalcTask {
       throw new Error("Please specify the " + tool.replace("_", " ") + " " + label + " (" + min + "–" + max + (key.endsWith("Mm") ? " mm)." : ")."));
     }
   }
-  for (const key of ["includeCeiling","includePrimer","ceilingOnly","includeRebar","includeSubBase","includeFormwork"]) {
+  for (const key of ["includeCeiling","includeFinishing","includePrimer","ceilingOnly","includeRebar","includeSubBase","includeFormwork"]) {
     if (key in raw && typeof raw[key] !== "boolean") throw new Error("Confirm the options for " + tool + ".");
   }
   for (const [key, values] of Object.entries({
@@ -410,6 +411,9 @@ export function executeAgentEstimatePlan(
       const input = {
         ...def,
         includeFraming: false,
+        // A rectangular room has inside corners. Do not add paint prep to tile backing.
+        outsideCornersCount: 0,
+        includeFinishing: task.includeFinishing ?? false,
         boardType: task.boardType ?? "standard",
         openings: [
           { id: "door", label: "Door", widthMm: sizes.doorWidthMm, heightMm: sizes.doorHeightMm, count: task.doorCount ?? 0 },
@@ -425,9 +429,9 @@ export function executeAgentEstimatePlan(
       tasks.push({
         tool: "drywall",
         room,
-        title: "Drywall & Compound",
+        title: input.includeFinishing ? "Drywall & Paint Prep" : "Drywall Sheets & Screws Only",
         headline: `${res.activeScenario.purchaseSheets} sheets`,
-        subMetric: `${formatArea(res.geometry.netAreaM2, unitSystem)} net · ${res.sheetPreset.label}`,
+        subMetric: `${formatArea(res.geometry.netAreaM2, unitSystem)} net · ${res.materials[0]!.name}`,
         toolHref: "/calculators/drywall-calculator",
         prefillHref: shareLink("/calculators/drywall-calculator", input),
         items,

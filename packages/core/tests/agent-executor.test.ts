@@ -80,6 +80,18 @@ describe("Validated agent estimates", () => {
   const estimate = (tasks: unknown[], quoteTerms: unknown = terms) =>
     executeAgentEstimatePlan(parseAgentPlan({ tasks, quoteTerms }), "us", "metric");
 
+  it("includes paint prep only when requested, with no exterior corners in a rectangular room", () => {
+    const job = { tool: "drywall", wallLengthMm: 3200, roomWidthMm: 2400, wallHeightMm: 2600,
+      doorCount: 0, windowCount: 0, boardType: "fire_x" };
+    const sheets = estimate([{ ...job, includeFinishing: false }]).combinedItems;
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0]?.name).toContain('5/8"');
+    const finished = estimate([{ ...job, includeFinishing: true }]).combinedItems;
+    expect(finished.some(i => i.id.endsWith("drywall-primer"))).toBe(true);
+    expect(finished.some(i => i.id.endsWith("joint-compound"))).toBe(true);
+    expect(finished.some(i => i.id.endsWith("corner-beads"))).toBe(false);
+  });
+
   it("keeps the contractor's numbers and prices consistent for a seven-surface bathroom", () => {
     const result = estimate([
       tile,
@@ -92,7 +104,9 @@ describe("Validated agent estimates", () => {
     expect(result.tasks[0]?.subMetric).toContain("600 × 600 mm");
     expect(result.tasks[6]?.items).toHaveLength(1);
     expect(result.tasks[6]?.items[0]?.name).toMatch(/ceiling/i);
-    expect(result.tasks[5]?.items.some(i => /moisture|green/i.test(i.name))).toBe(true);
+    expect(result.tasks[5]?.subMetric).toContain("Moisture-Resistant");
+    expect(result.tasks[5]?.subMetric).not.toContain("Standard");
+    expect(result.tasks[5]?.items.map(i => i.name)).toEqual([expect.stringMatching(/moisture/i), expect.stringMatching(/screws/i)]);
     expect(result.quote.input).toMatchObject(terms);
     expect(result.quote.laborTotal).toBe(1350);
     expect(result.quote.taxAmount).toBeCloseTo(result.quote.clientMaterialTotal * .08, 2);

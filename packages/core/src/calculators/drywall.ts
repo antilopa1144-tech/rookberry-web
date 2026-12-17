@@ -20,28 +20,25 @@ export type DrywallFinishLevel = "Q2" | "Q3" | "Q4";
 
 export const DRYWALL_BOARD_TYPES: Record<
   DrywallBoardType,
-  { id: DrywallBoardType; label: string; shortLabel: string; badge: string; priceMultiplier: number }
+  { id: DrywallBoardType; label: string; shortLabel: string; badge: string }
 > = {
   standard: {
     id: "standard",
     label: "Standard Gypsum Core",
     shortLabel: "Standard",
     badge: "",
-    priceMultiplier: 1.0,
   },
   moisture: {
     id: "moisture",
     label: "Moisture & Mold Resistant (Green Board)",
     shortLabel: "Moisture Green",
     badge: "Moisture-Resistant",
-    priceMultiplier: 1.28,
   },
   fire_x: {
     id: "fire_x",
     label: 'Fire-Rated Type X (5/8" / 15 mm)',
     shortLabel: "Fire Type X",
     badge: "Fire-Rated Type X",
-    priceMultiplier: 1.32,
   },
 };
 
@@ -402,11 +399,16 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   const activeScenario = scenarios[raw.scenario];
   const materials: MaterialLineItem[] = [];
 
+  // Size presets describe ordinary boards. Keep specialty board labels unambiguous.
+  const sheetDescription = boardType === "standard" ? sheetPreset.label
+    : `${sheetPreset.shortLabel} (${boardType === "fire_x"
+        ? (raw.marketStandard === "us" ? '5/8"' : "15 mm")
+        : sheetPreset.thicknessLabel})`;
   // 1. Primary Sheets
   materials.push({
     id: "drywall-sheets",
     category: "sheets",
-    name: `${terms.drywall}${boardMeta.badge ? ` (${boardMeta.badge})` : ""} ${sheetPreset.label}`,
+    name: `${terms.drywall}${boardMeta.badge ? ` (${boardMeta.badge})` : ""} ${sheetDescription}`,
     subtitle: `${layers} ${layers === 1 ? "layer" : "layers"}, ${boardMeta.shortLabel} · ${activeScenario.label} waste`,
     exactQtyLabel: `${activeScenario.exactSheets.toFixed(1)} ${terms.sheetUnitPlural}`,
     purchaseCount: activeScenario.purchaseSheets,
