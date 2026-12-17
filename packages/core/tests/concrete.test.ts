@@ -150,3 +150,21 @@ describe("ready-mix purchase boundaries", () => {
     expect(res.controlJointLinearM).toBeGreaterThan(0);
   });
 });
+
+describe("US bag yield boundaries", () => {
+  it.each([["us-80lb", 45], ["us-60lb", 60], ["us-40lb", 90]] as const)(
+    "orders exactly one cubic yard at the specified yield for %s", (bagId, count) => {
+      const input = { ...createDefaultConcreteInput("us"), bagId, supplyMode: "bags" as const };
+      const waste = computeConcrete(input).scenarios.recommended.wastePercent;
+      // Make the volume after the waste allowance exactly 27 cubic feet.
+      const widthMm = 3000;
+      const lengthMm = 2000;
+      const thicknessMm = 914.4 ** 3 / (lengthMm * widthMm * (1 + waste / 100));
+      const order = (extra: number) => computeConcrete({
+        ...input, widthMm, lengthMm, thicknessMm: thicknessMm + extra,
+      }).scenarios.recommended.bagsCount;
+      expect(order(0)).toBe(count);
+      expect(order(0.01)).toBe(count + 1);
+    },
+  );
+});

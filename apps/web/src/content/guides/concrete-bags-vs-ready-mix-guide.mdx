@@ -1,24 +1,33 @@
 ---
-title: "Concrete Bags vs. Ready-Mix Truck: Cost & Volume Breakeven Guide"
-description: "How to convert cubic yards to 80 lb, 60 lb, and 25 kg bags, avoid ready-mix short-load fees, and estimate rebar and gravel sub-base."
+title: "Concrete Bags vs. Ready-Mix Cost Calculator"
+description: "Compare bagged concrete with a delivered ready-mix quote. Enter your own prices, mixing costs and bag count to see which offer costs less for the same pour."
 publishedDate: "2026-12-10"
-readingMinutes: 4
+readingMinutes: 2
 category: "Concrete & Foundations"
 relatedToolHref: "/calculators/concrete-calculator"
 relatedToolLabel: "Open Concrete Slab & Bags Calculator"
 ---
 
-## Quick Bag-to-Cubic-Yard Equivalents
+import ConcreteQuoteComparison from "../../components/ConcreteQuoteComparison.svelte";
 
-One US cubic yard equals **27 cubic feet** (`0.7646 m³`). Keep these exact yields handy before loading a truck or trailer:
+**One cubic yard takes 45 bags at a yield of 0.60 cubic feet each.** There are 27 cubic feet in a cubic yard, so divide 27 by 0.60. Check the wet yield printed on your bag and include the same waste allowance in both quotes.
 
-- **80 lb Bag:** yields `0.60 cu ft` → **45 bags per 1 yd³** (total dry weight: 3,600 lb)
-- **60 lb Bag:** yields `0.45 cu ft` → **60 bags per 1 yd³**
-- **40 lb Bag:** yields `0.30 cu ft` → **90 bags per 1 yd³**
-- **25 kg EU/UK Bag:** yields `0.0125 m³` → **80 bags per 1 m³**
+<ConcreteQuoteComparison client:visible />
 
-## When Does a Ready-Mix Truck Beat Mixing Bags?
+## How many bags replace a cubic yard?
 
-1. **Under 0.75 yd³ (< 35 bags of 80 lb):** Bagged concrete wins. Most ready-mix plants charge a **short-load fee** (\$150–\$250) for deliveries under 3 cubic yards.
-2. **Between 1 and 2 yd³ (45–90 bags):** Consider towable trailer-mixers or local metered volumetric trucks that charge only for what comes down the chute.
-3. **Over 2 yd³ (> 90 bags):** Always order a ready-mix truck. Hand-mixing over 3.5 tons of dry bags guarantees cold joints and uneven curing.
+| Bag | Assumed yield | Bags for 1 yd³ before waste |
+| --- | --- | --- |
+| 80 lb | 0.60 ft³ | 45 |
+| 60 lb | 0.45 ft³ | 60 |
+| 40 lb | 0.30 ft³ | 90 |
+
+For a metric example, a 25 kg bag yielding 12.5 litres covers 0.0125 m³. One cubic metre takes 80 of these bags, or 88 with a 10% allowance.
+
+## When does ready-mix cost less?
+
+Multiply the whole bag count by the price per bag. Add delivery, mixer hire and any additional labor. **The resulting total is the break-even delivered price.** If the ready-mix quote comes in below it, the truck costs less for that pour.
+
+Ask the plant for the final amount including minimum order, short-load charge, delivery and any pumping or waiting time. Check that both quotes cover the same mix specification and use the same tax basis.
+
+Use the [concrete calculator](/calculators/concrete-calculator) for your dimensions, or see the [10 × 10 ft slab calculation](/answers/concrete-bags-10x10-slab-4-inch) and the [supplier pricing guide](/guides/material-takeoff-cost).

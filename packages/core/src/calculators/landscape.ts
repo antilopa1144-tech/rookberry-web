@@ -468,7 +468,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
   const warnings: string[] = [];
   if (raw.supplyMode === "bags" && activeScenario.bagsCount > 40) {
     warnings.push(
-      `${activeScenario.bagsCount} bags (${formatWeight(activeScenario.weightKg, raw.marketStandard)}): bulk delivery or a pickup truck scoop is usually much cheaper.`,
+      `${activeScenario.bagsCount} bags (${formatWeight(activeScenario.weightKg, raw.marketStandard)}): compare your bag price with a bulk quote including delivery.`,
     );
   }
 

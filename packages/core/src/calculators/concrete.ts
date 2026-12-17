@@ -97,9 +97,9 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     ],
     defaultGrade: "4000 PSI (Driveways & Slabs)",
     bags: [
-      { id: "us-80lb", label: "80 lb Bag (0.60 cu ft)", weightKg: 36.287, yieldM3: 0.01699, unitPrice: 0 },
-      { id: "us-60lb", label: "60 lb Bag (0.45 cu ft)", weightKg: 27.216, yieldM3: 0.01274, unitPrice: 0 },
-      { id: "us-40lb", label: "40 lb Bag (0.30 cu ft)", weightKg: 18.144, yieldM3: 0.00850, unitPrice: 0 },
+      { id: "us-80lb", label: "80 lb Bag (0.60 cu ft)", weightKg: 36.287, yieldM3: 0.60 * (MM_PER_FOOT / 1000) ** 3, unitPrice: 0 },
+      { id: "us-60lb", label: "60 lb Bag (0.45 cu ft)", weightKg: 27.216, yieldM3: 0.45 * (MM_PER_FOOT / 1000) ** 3, unitPrice: 0 },
+      { id: "us-40lb", label: "40 lb Bag (0.30 cu ft)", weightKg: 18.144, yieldM3: 0.30 * (MM_PER_FOOT / 1000) ** 3, unitPrice: 0 },
     ],
     defaultBagId: "us-80lb",
     subBaseLabel: '4" Crushed Gravel Sub-Base',
@@ -939,12 +939,12 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   const warnings: string[] = [];
   if (raw.supplyMode === "ready-mix" && orderVolumeM3 < std.shortLoadThresholdM3) {
     warnings.push(
-      `Order is under ${std.shortLoadLabel}: most ready-mix plants charge a short-load fee. Compare bagged mix or bundle another pour.`,
+      `Order is under ${std.shortLoadLabel}: ask the supplier about delivery minimums and short-load fees.`,
     );
   }
   if (raw.supplyMode === "bags" && activeScenario.bagsCount > 45) {
     warnings.push(
-      `${activeScenario.bagsCount} bags (${formatWeight(activeScenario.totalDryWeightKg, raw.marketStandard)}) is heavy hand-mixing. Ordering a ready-mix truck is usually faster and cheaper.`,
+      `${activeScenario.bagsCount} bags (${formatWeight(activeScenario.totalDryWeightKg, raw.marketStandard)}) is heavy hand-mixing. Compare the delivered quote for a ready-mix truck with the cost of bags and mixing.`,
     );
   }
 

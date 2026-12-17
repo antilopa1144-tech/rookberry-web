@@ -308,7 +308,7 @@ async function callDeepSeekChat(
     role: "system" | "user" | "assistant";
     content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
   }>,
-  options: { jsonObject?: boolean; maxTokens?: number } = {},
+  options: { jsonObject?: boolean; maxTokens?: number; planOnly?: boolean } = {},
 ): Promise<string | null> {
   if (!env.DEEPSEEK_API_KEY) return null;
   const model = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
@@ -323,6 +323,7 @@ async function callDeepSeekChat(
       model,
       temperature: 0.1,
       max_tokens: options.maxTokens ?? 1200,
+      ...(options.planOnly ? { thinking: { type: "disabled" } } : {}),
       ...(options.jsonObject ? { response_format: { type: "json_object" } } : {}),
       messages,
     }),
@@ -331,8 +332,9 @@ async function callDeepSeekChat(
     throw new Error(`DeepSeek HTTP ${res.status}`);
   }
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ finish_reason?: string; message?: { content?: string } }>;
   };
+  if (options.planOnly && data?.choices?.[0]?.finish_reason === "length") return null;
   const content = data?.choices?.[0]?.message?.content;
   return typeof content === "string" && content.trim() ? content : null;
 }
@@ -342,16 +344,18 @@ async function runTextModel(
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
   responseMode?: { type: "json_schema"; json_schema: Record<string, unknown> } | { type: "json_object" },
   maxTokens = 900,
-  onProvider?: (provider: string) => void,
+  planOptions?: { onProvider: (provider: string) => void },
 ): Promise<unknown> {
   if (env.DEEPSEEK_API_KEY) {
     try {
       const ds = await callDeepSeekChat(env, messages, {
         jsonObject: Boolean(responseMode),
         maxTokens,
+        planOnly: !!planOptions,
       });
-      if (ds) {
-        onProvider?.(env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL);
+      // Never turn an incomplete plan into a partial bill. Use the configured backup once.
+      if (ds && (!planOptions || extractJsonObject(ds))) {
+        planOptions?.onProvider(env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL);
         return { response: ds };
       }
     } catch (err) {
@@ -1507,12 +1511,6 @@ Rules:
       if (!env.DEEPSEEK_API_KEY && !env.AI) {
         return jsonResponse({ ok: false, configured: false, error: "AI estimating agent unavailable." }, 503);
       }
-      const rate = checkRateLimit(request);
-      if (!rate.allowed) {
-        return jsonResponse({ ok: false, error: "Rate limited. Please wait a moment." }, 429, {
-          "Retry-After": String(rate.retryAfterSec),
-        });
-      }
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
 
@@ -1567,7 +1565,12 @@ Rules:
       });
 
       const systemPrompt = `You are the Rookberry Estimating Agent for construction contractors (market=${market}, units=${unitSystem}).
-Convert the user's natural-language job scope (and any follow-up instructions) into JSON ONLY matching this TypeScript schema:
+Convert the user's job and follow-ups to a single compact JSON object. Output only the object, no markdown, comments, nulls, undefined values or additional keys.
+Example for "4 m by 3 m patio slab 120 mm thick, bags only":
+{"projectName":"Patio","summary":"Slab, bagged concrete only.","clarifyingQuestions":[],"tasks":[{"tool":"concrete","room":"Patio","lengthMm":4000,"widthMm":3000,"thicknessMm":120,"supplyMode":"bags"}]}
+Example for "pour a slab 4 m by 3 m":
+{"projectName":"Slab","summary":"","clarifyingQuestions":["How thick should the slab be?"],"tasks":[]}
+Field reference (pick only the relevant task objects):
 {
   "projectName": string,
   "clientName": string | undefined,
@@ -1604,7 +1607,7 @@ Strict Rules:
 2. Omit unspecified optional fields, including quote terms. Preserve zeros. Percentages use points (8% = 8). Never invent prices, hours, rates, discounts, openings or dimensions.
 3. If required dimensions, affected opening counts or scope are unclear, return tasks: [] and 1-3 short clarifyingQuestions in the user's language. Never quietly drop a trade. Return the complete revised plan on follow-ups, retaining client, dimensions and terms unless changed.
 4. Use room_bundle for standard whole-room trades only. Use separate drywall for moisture board, separate tile for each rectangular surface with specified tile size (e.g. floor and four walls), separate paint with ceilingOnly:true for just the ceiling (two coats without primer). Ask before using gross wall tile areas with openings. Box coverage is optional. Keep each surface separately labeled.
-5. Keep projectName under 60 characters. State assumptions in the summary. Never report prices, costs or totals in prose. Never add material prices. Omit absent quote fields entirely. If the user only requests quantities, omit quoteTerms. Use explicit zero counts for confirmed no openings.`;
+5. Keep projectName under 60 characters. Keep the summary under 180 characters in the user’s language. State assumptions only. Never report prices, costs or totals in prose. Never add material prices. Omit absent quote fields entirely. If the user only requests quantities, omit quoteTerms. Use explicit zero counts for confirmed no openings.`;
 
       try {
         let provider = "cloudflare-workers-ai";
@@ -1612,12 +1615,12 @@ Strict Rules:
           env,
           [{ role: "system", content: systemPrompt }, ...historyMsgs, { role: "user", content: prompt }],
           { type: "json_object" },
-          2000,
-          (name) => { provider = name; },
+          4096,
+          { onProvider: (name) => { provider = name; } },
         );
         const parsed = extractJsonObject(raw);
         if (!parsed) {
-          return jsonResponse({ ok: false, error: "Could not parse AI agent plan. Try rephrasing dimensions." }, 422);
+          return jsonResponse({ ok: false, error: "The AI service returned an incomplete plan. No estimate was saved. Please retry." }, 422);
         }
 
         let plan;

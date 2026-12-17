@@ -475,7 +475,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
 
   // Poured concrete footing landing pad at bottom of stringers (width x 915 mm x 100 mm)
   const padVolumeM3 = (stairWidthMm * 915 * 100) / 1_000_000_000;
-  const bagYieldM3 = raw.marketStandard === "us" ? 0.01699 : 0.0125;
+  const bagYieldM3 = raw.marketStandard === "us" ? 0.60 * (MM_PER_FOOT / 1000) ** 3 : 0.0125;
   const landingPadBags = includeLandingPad ? Math.max(2, Math.ceil((padVolumeM3 * 1.1) / bagYieldM3)) : 0;
   if (includeLandingPad) {
     materials.push({

@@ -113,7 +113,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateSpec[] = [
     toolTitle: "Concrete Slab, Rebar & Bag Studio",
     faqs: [
       { q: "How many yards of concrete for a 20×20×4 inch slab?", a: "A 20×20 ft slab poured 4 inches thick requires 4.94 cubic yards exact, or 5.5 cubic yards ordered with a 10% grade-tolerance buffer (or ~248 bags of 80 lb concrete)." },
-      { q: "Is ready-mix cheaper than bags for 400 sq ft?", a: "Yes — once an order exceeds ~1.5 cubic yards (about 65 bags of 80 lb mix), ready-mix truck delivery saves hours of mixing and costs less per yard." },
+      { q: "Is ready-mix cheaper than bags for 400 sq ft?", a: "The cost depends on thickness, local bag prices and the delivered minimum. Multiply the actual bag count by your price per bag, add mixer hire and compare with the delivered truck quote." },
     ],
     evaluate: () => {
       const inp = { ...createDefaultConcreteInput("us", "imperial_frac"), lengthMm: 20 * MM_PER_FOOT, widthMm: 20 * MM_PER_FOOT, thicknessMm: 4 * MM_PER_INCH, supplyMode: "ready-mix" as const };
@@ -635,7 +635,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateSpec[] = [
     toolHref: "/calculators/paint-calculator",
     toolTitle: "Paint & Coat Optimization Studio",
     faqs: [
-      { q: "Is a 5-gallon pail cheaper than 1-gallon cans for a large bonus room?", a: "Rookberry's container optimizer automatically compares 5-gallon buckets + 1-gallon cans whenever net paint exceeds 3.5 gallons." },
+      { q: "Is a 5-gallon pail cheaper than 1-gallon cans for a large bonus room?", a: "Compare the supplier’s price for one pail with the total for the smaller cans you need. The calculator chooses container sizes by volume." },
     ],
     evaluate: () => {
       const inp = { ...createDefaultPaintInput("us", "imperial_frac"), roomLengthMm: 20 * MM_PER_FOOT, roomWidthMm: 16 * MM_PER_FOOT, wallHeightMm: 8 * MM_PER_FOOT };

@@ -1,8 +1,10 @@
 // Exercise the actual Worker entry point with no network, API keys or shared quota.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../../../apps/web/worker";
 
+let nextClient = 0;
 function harness(plan) {
+  const client = "192.0.2." + ++nextClient;
   const store = new Map();
   const run = vi.fn(async () => ({ response: JSON.stringify(plan) }));
   const kv = {
@@ -13,7 +15,7 @@ function harness(plan) {
   async function request(overrides = {}) {
     const res = await worker.fetch(new Request("http://localhost/api/ai/agent-estimate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.12" },
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": client },
       body: JSON.stringify({ prompt: "Estimate my project", marketStandard: "us", unitSystem: "metric", ...overrides }),
     }), env, { waitUntil() {} });
     return { status: res.status, ...await res.json() };
@@ -23,6 +25,34 @@ function harness(plan) {
 
 describe("Worker estimating agent", () => {
   const slab = { tool: "concrete", lengthMm: 3100, widthMm: 2000, thicknessMm: 100 };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("requests compact JSON and uses only complete DeepSeek responses", async () => {
+    const { request, env, run } = harness({ tasks: [slab] });
+    env.DEEPSEEK_API_KEY = "test-only";
+    const fetchMock = vi.fn(async () => Response.json({ choices: [{
+      finish_reason: "stop", message: { content: JSON.stringify({ tasks: [slab] }) },
+    }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await request()).toMatchObject({ status: 200, provider: "deepseek-flash" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      thinking: { type: "disabled" }, max_tokens: 4096, response_format: { type: "json_object" },
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([["length", '{"tasks":[]}'], ["stop", '{"tasks":['], ["stop", "   "]])(
+    "falls back once for broken JSON and charges one run (%s, %s)", async (finish_reason, content) => {
+      const { request, env, run } = harness({ tasks: [slab] });
+      env.DEEPSEEK_API_KEY = "test-only";
+      vi.stubGlobal("fetch", async () => Response.json({ choices: [{ finish_reason, message: { content } }] }));
+      expect(await request()).toMatchObject({
+        status: 200, provider: "cloudflare-workers-ai", freeQuota: { used: 1 }, plan: { tasks: [slab] },
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("returns core math and respects the daily preview cap even with a client Pro flag", async () => {
     const { request, run } = harness({
       tasks: [slab], quoteTerms: { taxPercent: 8, laborHours: 18, laborRate: 75, markupPercent: 15 },
@@ -56,6 +86,13 @@ describe("Worker estimating agent", () => {
       expect(data).toMatchObject({ status: 200, execution: null, plan: { tasks: [] } });
       expect(data.plan.clarifyingQuestions).toHaveLength(1);
     }
+  });
+
+  it("counts each agent request once against the shared 24-request limit", async () => {
+    const { request, run } = harness({ tasks: [slab] });
+    for (let i = 0; i < 24; i++) expect((await request({ prompt: "" })).status).toBe(400);
+    expect((await request({ prompt: "" })).status).toBe(429);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("does not invoke the model on invalid requests or missing quota storage", async () => {

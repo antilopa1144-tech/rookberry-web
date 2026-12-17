@@ -46,7 +46,9 @@ All ${SITE_CONFIG.name} calculators execute in pure TypeScript using SI base uni
 
 ---
 
-## 2. Concrete Mix & Bag Yield Reference (ACI 332 / EN 206)
+## 2. Concrete Mix & Bag Yield Reference
+
+Use the declared wet yield on the supplier's bag. Values below are example inputs before waste. Compare [bag and ready-mix costs](${SITE_CONFIG.url}/guides/concrete-bags-vs-ready-mix-guide) using user-entered prices.
 
 | Product | Wet Yield per Unit | Bags per 1 cu yd (27 cu ft) | Bags per 1 m³ | 4" / 100 mm Slab Coverage |
 |---|---|---|---|---|
