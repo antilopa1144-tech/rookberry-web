@@ -1,3 +1,8 @@
+/** Discard only floating-point noise at a whole purchase boundary. */
+export function purchaseCeil(ratio: number) {
+  return Math.ceil(ratio - 8 * Number.EPSILON * Math.abs(ratio));
+}
+
 export interface ContainerOption {
   size: number;
   label: string;
@@ -27,7 +32,7 @@ export function pickOptimalContainers(
   neededVolume: number,
   containers: ContainerOption[],
 ): ContainerPackagingResult {
-  if (neededVolume <= 0 || containers.length === 0) {
+  if (!Number.isFinite(neededVolume) || neededVolume <= 0 || containers.length === 0) {
     return {
       totalContainers: 0,
       breakdown: [],
@@ -45,19 +50,19 @@ export function pickOptimalContainers(
     return { totalContainers: 0, breakdown: [], totalVolume: 0, leftover: 0, displayName: "" };
   }
 
-  const singleFit = sorted.find((c) => c.size >= neededVolume);
+  const singleFit = sorted.find((c) => purchaseCeil(neededVolume / c.size) <= 1);
   if (singleFit) {
     return buildContainerResult([{ ...singleFit, count: 1 }], neededVolume);
   }
 
   const largest = sorted[sorted.length - 1]!;
-  const nLargest = Math.ceil(neededVolume / largest.size);
+  const nLargest = purchaseCeil(neededVolume / largest.size);
   let best = buildContainerResult([{ ...largest, count: nLargest }], neededVolume);
 
   if (nLargest >= 2) {
     const remaining = neededVolume - (nLargest - 1) * largest.size;
     if (remaining > 0) {
-      const filler = sorted.find((c) => c.size >= remaining && c.size < largest.size);
+      const filler = sorted.find((c) => purchaseCeil(remaining / c.size) <= 1 && c.size < largest.size);
       if (filler) {
         const combo = buildContainerResult(
           [{ ...largest, count: nLargest - 1 }, { ...filler, count: 1 }],
@@ -90,7 +95,7 @@ function buildContainerResult(
   return {
     totalContainers,
     breakdown: active,
-    totalVolume: Math.round(totalVolume * 1000) / 1000,
+    totalVolume: totalVolume,
     leftover,
     displayName,
   };
@@ -110,7 +115,7 @@ export interface SinglePackPlan {
 }
 
 export function pickOptimalSinglePack(needed: number, options: PackOption[]): SinglePackPlan {
-  const safeNeed = Math.max(0, needed);
+  const safeNeed = Number.isFinite(needed) ? Math.max(0, needed) : 0;
   const valid = options.filter((o) => o.size > 0);
   if (valid.length === 0) {
     const count = Math.ceil(safeNeed);
@@ -124,14 +129,14 @@ export function pickOptimalSinglePack(needed: number, options: PackOption[]): Si
 
   let best: SinglePackPlan | undefined;
   for (const option of valid) {
-    const count = safeNeed === 0 ? 0 : Math.ceil(safeNeed / option.size);
+    const count = safeNeed === 0 ? 0 : purchaseCeil(safeNeed / option.size);
     const totalCovered = count * option.size;
     const leftover = Math.max(0, totalCovered - safeNeed);
     const candidate: SinglePackPlan = { option, count, totalCovered, leftover };
     if (
       !best ||
       candidate.leftover < best.leftover - 1e-6 ||
-      (Math.abs(candidate.leftover - best.leftover) <= 1e-6 && candidate.totalCovered < best.totalCovered)
+      (Math.abs(candidate.leftover - best.leftover) <= 1e-6 && candidate.count < best.count)
     ) {
       best = candidate;
     }

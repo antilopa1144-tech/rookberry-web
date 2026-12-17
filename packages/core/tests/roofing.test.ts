@@ -22,7 +22,7 @@ describe("computeRoofing", () => {
       materialType: "shingles",
     });
     expect(hipLow.activeScenario.wastePercent).toBe(15); // 10% + 5%
-    expect(hipLow.warnings.some((w) => w.includes("too flat"))).toBe(true);
+    expect(hipLow.warnings.some((w) => w.includes("Low slope"))).toBe(true);
   });
 
   it("adds OSB roof decking, starter strip, ridge vent, and pipe boots when enabled", () => {

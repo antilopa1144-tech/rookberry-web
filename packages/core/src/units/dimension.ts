@@ -3,13 +3,13 @@ import type { MarketStandard, UnitSystem } from "../types/region";
 export const MM_PER_INCH = 25.4;
 export const MM_PER_FOOT = 304.8;
 export const MM_PER_METER = 1000;
-export const SQFT_PER_M2 = 10.7639104167;
+export const SQFT_PER_M2 = 1 / 0.3048 ** 2;
 export const LINEAR_FT_PER_M = 3.280839895;
 export const GAL_US_IN_LITERS = 3.785411784;
 export const QT_US_IN_LITERS = 0.946352946;
 export const LB_PER_KG = 2.2046226218;
-export const CUBIC_FT_PER_M3 = 35.3146667215;
-export const CUBIC_YD_PER_M3 = 1.3079506193;
+export const CUBIC_FT_PER_M3 = 1 / 0.3048 ** 3;
+export const CUBIC_YD_PER_M3 = 1 / 0.9144 ** 3;
 export const TONS_US_PER_METRIC_TON = 1.1023113109;
 
 export type BareDimensionUnit = "mm" | "m" | "in" | "ft";

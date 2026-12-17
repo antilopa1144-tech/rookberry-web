@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -78,22 +79,21 @@ export function computeGutter(raw: GutterInput): GutterResult {
 
   // Approximate single-run gutter flow thresholds (L/s): 5" K ~ 1.4 L/s per downspout zone, 6" K ~ 2.4 L/s
   const profileCapacityLps = raw.profile === "k6" ? 2.4 : raw.profile === "half_round" ? 1.55 : 1.4;
-  const downspoutsByLength = Math.max(1, Math.ceil(totalGutterRunM / 11));
-  const downspoutsByFlow = Math.max(1, Math.ceil(peakFlowLps / profileCapacityLps));
-  const recommendedDownspouts = Math.max(downspoutsByLength, downspoutsByFlow);
-
-  const recommendedProfile: GutterProfile = peakFlowLps / recommendedDownspouts > 1.45 ? "k6" : raw.profile;
-  const capacityStatus =
-    peakFlowLps / recommendedDownspouts > profileCapacityLps ? "upsize_recommended" : "adequate";
+  // Split the catchment equally across physically separate eaves.
+  const byLength = purchaseCeil(roofLengthMm / 11000);
+  const byFlow = purchaseCeil(peakFlowLps / (raw.roofSides * profileCapacityLps));
+  const recommendedDownspouts = raw.roofSides * Math.max(1, byLength, byFlow);
+  const recommendedProfile = raw.profile;
+  const capacityStatus = "adequate" as const; // after adding outlets to meet this simplified model
 
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const stockGutterM = isUs ? 10 * 0.3048 : 3.0;
-  const gutterPieces = Math.max(1, Math.ceil((totalGutterRunM * wasteMult) / stockGutterM));
+  const gutterPieces = Math.max(1, purchaseCeil((totalGutterRunM * wasteMult) / stockGutterM));
 
   // Hidden hangers every 600 mm (24") + 1 extra near corners/outlets
-  const hangersCount = Math.max(4, Math.ceil((totalGutterRunM * 1000) / 600) + recommendedDownspouts * 2);
+  const hangersCount = Math.max(4, raw.roofSides * purchaseCeil(roofLengthMm / 600) + recommendedDownspouts * 2);
   const downspoutPipeM = recommendedDownspouts * (eaveDropHeightMm / 1000 + 0.6);
-  const downspoutSticks = Math.max(recommendedDownspouts, Math.ceil(downspoutPipeM / stockGutterM));
+  const downspoutSticks = Math.max(recommendedDownspouts, purchaseCeil(downspoutPipeM / stockGutterM));
   const cornersTotal = insideCorners + outsideCorners;
 
   const materials: MaterialLineItem[] = [
@@ -140,7 +140,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       name: 'Hidden Screw-In Fascia Hangers + Outlets & End Caps',
       subtitle: 'Spaced 24" (600 mm) O.C. plus miter corners/drop outlets',
       exactQtyLabel: `${hangersCount} hangers`,
-      purchaseCount: Math.max(1, Math.ceil(hangersCount / 10)),
+      purchaseCount: Math.max(1, purchaseCeil(hangersCount / 10)),
       purchaseUnitLabel: "packs",
       packSizeLabel: "10 hangers/pack",
       defaultUnitPrice: 0,
@@ -164,7 +164,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
   }
 
   if (raw.includeGuards) {
-    const guardPieces = Math.max(1, Math.ceil(totalGutterRunM / 1.2));
+    const guardPieces = Math.max(1, purchaseCeil(totalGutterRunM / 1.2));
     materials.push({
       id: "gutter-guards",
       category: "finishing",
@@ -197,17 +197,17 @@ export function computeGutter(raw: GutterInput): GutterResult {
   const mathProof: MathProofStep[] = [
     {
       step: "1. Catchment runoff flow",
-      formula: `${formatArea(catchmentAreaM2, raw.unitSystem)} × ${rainfallMmPerHour} mm/h ÷ 3,600`,
+      formula: `${catchmentAreaM2.toFixed(3)} m² × ${rainfallMmPerHour} mm/h ÷ 3,600`,
       result: `${peakFlowLps.toFixed(2)} L/s (${Math.round(peakFlowLps * 15.85)} GPM)`,
     },
     {
       step: "2. Gutter runs & hidden hangers",
-      formula: `${formatLinear(totalGutterRunM, raw.unitSystem)} run ÷ 0.6 m spacing`,
+      formula: `Round each run up at 0.6 m spacing and add 2 hangers per drop (minimum 4)`,
       result: `${gutterPieces} lengths · ${hangersCount} hangers`,
     },
     {
       step: "3. Downspout capacity allocation",
-      formula: `max(run/11 m, flow ÷ ${profileCapacityLps} L/s)`,
+      formula: `${raw.roofSides} eaves × max(ceil(length / 11 m), ceil(flow per eave / ${profileCapacityLps} L/s))`,
       result: `${recommendedDownspouts} downspouts (${capacityStatus === "adequate" ? "within reference flow" : "upsize recommended"})`,
     },
   ];

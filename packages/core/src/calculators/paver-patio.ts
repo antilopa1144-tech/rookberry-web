@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIO_LIST, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -298,7 +299,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
   const includeSealer = raw.includeSealer ?? false;
   const drainageDropMm = Math.round(patioWidthMm * 0.02); // 2% positive drainage grade away from structure
 
-  const areaM2 = round((patioLengthMm * patioWidthMm) / 1_000_000, 2);
+  const areaM2 = (patioLengthMm * patioWidthMm) / 1_000_000;
   const patternWastePercent = PATTERN_WASTE_PERCENT[raw.pattern];
 
   const singleUnitAreaM2 =
@@ -306,9 +307,9 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
 
   const scenarios: PaverScenarioSummary[] = SCENARIO_LIST.map((meta) => {
     const totalWastePercent = patternWastePercent + SCENARIO_EXTRA_WASTE[meta.id];
-    const requiredAreaM2 = round(areaM2 * (1 + totalWastePercent / 100), 2);
-    const purchasePavers = Math.max(1, Math.ceil(requiredAreaM2 / singleUnitAreaM2));
-    const purchasePacks = Math.max(1, Math.ceil(purchasePavers / paverPreset.paversPerPack));
+    const requiredAreaM2 = areaM2 * (1 + totalWastePercent / 100);
+    const purchasePavers = Math.max(1, purchaseCeil(requiredAreaM2 / singleUnitAreaM2));
+    const purchasePacks = Math.max(1, purchaseCeil(purchasePavers / paverPreset.paversPerPack));
     return {
       id: meta.id,
       label: `${meta.id.charAt(0).toUpperCase()}${meta.id.slice(1)} (+${totalWastePercent}%)`,
@@ -323,23 +324,23 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
     scenarios.find((s) => s.id === raw.scenario) ?? scenarios[1]!;
 
   // Sub-base & sand calculations with real compaction allowances (+25% gravel, +15% sand)
-  const gravelBaseVolumeM3 = round(areaM2 * (baseDepthMm / 1000) * 1.25, 2);
+  const gravelBaseVolumeM3 = areaM2 * (baseDepthMm / 1000) * 1.25;
   const gravelBaseWeightKg = Math.round(gravelBaseVolumeM3 * 1650);
-  const beddingSandVolumeM3 = round(areaM2 * (sandDepthMm / 1000) * 1.15, 2);
+  const beddingSandVolumeM3 = areaM2 * (sandDepthMm / 1000) * 1.15;
   const beddingSandWeightKg = Math.round(beddingSandVolumeM3 * 1600);
 
   const polyCoveragePerBagM2 = isUs ? 7.0 : 6.5;
-  const polymericSandBags = Math.max(1, Math.ceil(areaM2 / polyCoveragePerBagM2));
+  const polymericSandBags = Math.max(1, purchaseCeil(areaM2 / polyCoveragePerBagM2));
 
   const exposedPerimeterMm = raw.adjacentToHouse
     ? patioLengthMm + 2 * patioWidthMm
     : 2 * (patioLengthMm + patioWidthMm);
   const stripLengthMm = isUs ? 8 * MM_PER_FOOT : 2000;
-  const edgeRestraintPieces = Math.max(1, Math.ceil(exposedPerimeterMm / stripLengthMm));
+  const edgeRestraintPieces = Math.max(1, purchaseCeil(exposedPerimeterMm / stripLengthMm));
   const spikeIntervalMm = isUs ? 12 * MM_PER_INCH : 300;
-  const edgeSpikesCount = Math.max(4, Math.ceil(exposedPerimeterMm / spikeIntervalMm) + 2);
+  const edgeSpikesCount = Math.max(4, purchaseCeil(exposedPerimeterMm / spikeIntervalMm) + 2);
   const borderPaverCount = includeBorderCourse
-    ? Math.max(4, Math.ceil((exposedPerimeterMm * 1.05) / (paverWidthMm + jointGapMm)))
+    ? Math.max(4, purchaseCeil((exposedPerimeterMm * 1.05) / (paverWidthMm + jointGapMm)))
     : 0;
 
   const materials: MaterialLineItem[] = [
@@ -361,7 +362,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       name: isUs ? "Crushed Limestone / 3/4\" Road Base" : "MOT Type 1 Crushed Aggregate Sub-base",
       subtitle: `${formatMm(baseDepthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} compacted (+25% compaction) · ${formatWeight(gravelBaseWeightKg, raw.marketStandard)}`,
       exactQtyLabel: formatVolume(gravelBaseVolumeM3, raw.unitSystem),
-      purchaseCount: Math.max(1, Math.ceil(gravelBaseVolumeM3 / (isUs ? 0.76455 : 0.75))),
+      purchaseCount: Math.max(1, purchaseCeil(gravelBaseVolumeM3 / (isUs ? 0.9144 ** 3 : 0.75))),
       purchaseUnitLabel: isUs ? "bulk yd³ / tote" : "bulk bag",
       packSizeLabel: isUs ? "1 yd³ tote / bulk" : "0.75 m³ jumbo bag",
       defaultUnitPrice: 0,
@@ -373,9 +374,9 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       name: isUs ? "Coarse Concrete / Mason Bedding Sand" : "Sharp Bedding Sand",
       subtitle: `${formatMm(sandDepthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} screed layer · ${formatWeight(beddingSandWeightKg, raw.marketStandard)}`,
       exactQtyLabel: formatVolume(beddingSandVolumeM3, raw.unitSystem),
-      purchaseCount: Math.max(1, Math.ceil(beddingSandVolumeM3 / 0.5)),
+      purchaseCount: Math.max(1, purchaseCeil(beddingSandVolumeM3 / (isUs ? 0.5 * 0.9144 ** 3 : 0.5))),
       purchaseUnitLabel: isUs ? "half-yard tote" : "jumbo bag",
-      packSizeLabel: "0.5 m³ tote",
+      packSizeLabel: isUs ? "0.5 yd³ tote" : "0.5 m³ tote",
       defaultUnitPrice: 0,
       affiliateQuery: "coarse mason bedding sand pavers",
     },
@@ -395,7 +396,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
 
   if (raw.includeGeotextile) {
     const geoRollM2 = isUs ? 46.45 : 50;
-    const geoRolls = Math.max(1, Math.ceil((areaM2 * 1.1) / geoRollM2));
+    const geoRolls = Math.max(1, purchaseCeil((areaM2 * 1.1) / geoRollM2));
     materials.push({
       id: "paver-geotextile",
       category: "finishing",
@@ -424,7 +425,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       affiliateQuery: "paver edge restraint edging",
     });
 
-    const spikeBoxes = Math.max(1, Math.ceil(edgeSpikesCount / 25));
+    const spikeBoxes = Math.max(1, purchaseCeil(edgeSpikesCount / 25));
     materials.push({
       id: "paver-spikes",
       category: "fasteners",
@@ -440,7 +441,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
   }
 
   if (includeBorderCourse) {
-    const borderPacks = Math.max(1, Math.ceil(borderPaverCount / paverPreset.paversPerPack));
+    const borderPacks = Math.max(1, purchaseCeil(borderPaverCount / paverPreset.paversPerPack));
     materials.push({
       id: "paver-border",
       category: "finishing",
@@ -457,7 +458,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
 
   if (includeSealer) {
     const sealerCoverageM2 = isUs ? 11.6 : 12.0; // ~125 sq ft per 1-gal / 5L jug (2 coats)
-    const sealerJugs = Math.max(1, Math.ceil(areaM2 / sealerCoverageM2));
+    const sealerJugs = Math.max(1, purchaseCeil(areaM2 / sealerCoverageM2));
     materials.push({
       id: "paver-sealer",
       category: "finishing",

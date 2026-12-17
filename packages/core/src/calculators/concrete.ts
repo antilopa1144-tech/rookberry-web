@@ -621,10 +621,10 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   const cementBags = Math.max(1, Math.ceil(cementKg / std.cementBagWeightKg));
   const sandKg = dryVolM3 * (mixSpec.sandPart / totalParts) * 1600;
   const gravelAggKg = dryVolM3 * (mixSpec.gravelPart / totalParts) * 1550;
-  const unitDivisorKg = raw.marketStandard === "us" ? 907.185 : 1000;
+  const unitDivisorKg = raw.marketStandard === "us" ? 907.18474 : 1000;
   const sandUnits = Math.max(0.25, Math.ceil((sandKg / unitDivisorKg) * 4) / 4);
   const gravelAggUnits = Math.max(0.25, Math.ceil((gravelAggKg / unitDivisorKg) * 4) / 4);
-  const waterLiters = Math.round(cementBags * std.cementBagWeightKg * 0.5);
+  const waterLiters = Math.round(cementKg * 0.5);
   const selfMixBreakdown: SelfMixBreakdown = {
     mixRatio,
     cementBags,
@@ -636,8 +636,8 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     waterLiters,
   };
 
-  // Control / contraction joints for slabs (ACI rule: spacing <= 30 × slab thickness, max 3.6 m)
-  const controlJointSpacingMm = Math.min(3600, Math.max(1500, Math.round((thicknessMm * 30) / 100) * 100));
+  // Control / contraction joints for slabs (Planning rule: spacing <= 30 × slab thickness, max 3.6 m)
+  const controlJointSpacingMm = Math.min(3600, Math.floor(thicknessMm * 30 / 100) * 100);
   const controlJointCutsAlongL =
     raw.shape === "slab" && includeControlJoints
       ? Math.max(0, Math.ceil(widthMm / controlJointSpacingMm) - 1)
@@ -729,7 +729,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     const gravelKg = gravelM3 * 1600;
     const gravelCount =
       raw.marketStandard === "us"
-        ? Math.max(0.5, Math.ceil((gravelKg / 907.185) * 2) / 2) // US short tons (0.5t steps)
+        ? Math.max(0.5, Math.ceil((gravelKg / 907.18474) * 2) / 2) // US short tons (0.5t steps)
         : Math.max(0.5, Math.ceil((gravelKg / 1000) * 2) / 2); // Metric tonnes
     materials.push({
       id: "concrete-subbase",
@@ -925,7 +925,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     ...(raw.shape === "slab" && includeControlJoints
       ? [
           {
-            step: "4. Saw-cut control joint grid (ACI 30× thickness)",
+            step: "4. Saw-cut control joint grid (planning rule, 30× thickness)",
             formula: `Max spacing ${formatMm(controlJointSpacingMm, raw.unitSystem, { metricUnit: "m" })} → ${controlJointCutsAlongW} × ${controlJointCutsAlongL} cuts (depth = ${Math.round(thicknessMm / 4)} mm)`,
             result:
               controlJointLinearM > 0
@@ -937,6 +937,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   ];
 
   const warnings: string[] = [];
+  if (raw.supplyMode === "self-mix") warnings.push("Water is a planning allowance by cement mass. Confirm mix design, aggregate moisture and water demand before batching.");
   if (raw.supplyMode === "ready-mix" && orderVolumeM3 < std.shortLoadThresholdM3) {
     warnings.push(
       `Order is under ${std.shortLoadLabel}: ask the supplier about delivery minimums and short-load fees.`,

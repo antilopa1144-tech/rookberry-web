@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -76,10 +77,11 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   const densityKgPerM3 = 2350;
   const exactTonnesMetric = (asphaltVolumeM3 * densityKgPerM3) / 1000;
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
-  const purchaseTonnesMetric = Math.max(0.5, Math.ceil(exactTonnesMetric * wasteMult * 2) / 2);
-  const exactShortTonsUs = exactTonnesMetric * 1.10231;
-  const purchaseShortTonsUs = Math.max(0.5, Math.ceil(exactShortTonsUs * wasteMult * 2) / 2);
-  const truckLoads = Math.max(1, Math.ceil(purchaseTonnesMetric / 18));
+  const purchaseTonnesMetric = Math.max(0.5, purchaseCeil(exactTonnesMetric * wasteMult * 2) / 2);
+  const exactShortTonsUs = exactTonnesMetric / 0.90718474;
+  const purchaseShortTonsUs = Math.max(0.5, purchaseCeil(exactShortTonsUs * wasteMult * 2) / 2);
+  const orderedTonnes = isUs ? purchaseShortTonsUs * 0.90718474 : purchaseTonnesMetric;
+  const truckLoads = Math.max(1, purchaseCeil(orderedTonnes / 18));
 
   const materials: MaterialLineItem[] = [
     {
@@ -101,8 +103,8 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   ];
 
   if (gravelBaseThicknessMm > 0) {
-    const gravelTonnes = Math.max(0.5, Math.ceil(gravelBaseVolumeM3 * 1.68 * 1.1 * 2) / 2);
-    const gravelShortTons = Math.max(0.5, Math.ceil(gravelTonnes * 1.10231 * 2) / 2);
+    const gravelTonnes = Math.max(0.5, purchaseCeil(gravelBaseVolumeM3 * 1.68 * 1.1 * 2) / 2);
+    const gravelShortTons = Math.max(0.5, purchaseCeil(gravelBaseVolumeM3 * 1.68 * 1.1 / 0.90718474 * 2) / 2);
     materials.push({
       id: "asphalt-subbase",
       category: "framing",
@@ -118,7 +120,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   }
 
   if (raw.includeGeotextile) {
-    const geoRolls = Math.max(1, Math.ceil((areaM2 * 1.1) / 45));
+    const geoRolls = Math.max(1, purchaseCeil((areaM2 * 1.1) / 45));
     materials.push({
       id: "asphalt-geotextile",
       category: "finishing",
@@ -134,7 +136,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   }
 
   if (raw.includeTackCoat) {
-    const tackBuckets = Math.max(1, Math.ceil(areaM2 / 60));
+    const tackBuckets = Math.max(1, purchaseCeil(areaM2 / 60));
     materials.push({
       id: "asphalt-tack",
       category: "finishing",
@@ -150,7 +152,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   }
 
   if (raw.includeSealer) {
-    const sealerBuckets = Math.max(1, Math.ceil(areaM2 / 35));
+    const sealerBuckets = Math.max(1, purchaseCeil(areaM2 / 35));
     materials.push({
       id: "asphalt-sealer",
       category: "finishing",
@@ -179,7 +181,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
     {
       step: "3. Delivery & compaction summary",
       formula: `Estimated haul capacity (~18 t / truck)`,
-      result: `${truckLoads} dump-truck load${truckLoads > 1 ? "s" : ""} · Weight ${formatWeight(Math.round(purchaseTonnesMetric * 1000), raw.marketStandard)}`,
+      result: `${truckLoads} dump-truck load${truckLoads > 1 ? "s" : ""} · Weight ${formatWeight(Math.round(orderedTonnes * 1000), raw.marketStandard)}`,
     },
   ];
 

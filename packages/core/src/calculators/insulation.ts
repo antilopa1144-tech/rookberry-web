@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, SCENARIO_LIST, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -431,8 +432,8 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
   const includeWireSupports =
     raw.includeWireSupports ?? raw.application === "crawlspace";
 
-  const grossAreaM2 = round((areaLengthMm * areaWidthMm) / 1_000_000, 2);
-  const netAreaM2 = round(Math.max(0.5, grossAreaM2 - openingsAreaM2), 2);
+  const grossAreaM2 = (areaLengthMm * areaWidthMm) / 1_000_000;
+  const netAreaM2 = Math.max(0.5, grossAreaM2 - openingsAreaM2);
 
   // Framing timber reduces open cavity bay area for between-stud batt installs
   const usesFramingDeduction =
@@ -443,16 +444,16 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       : 0.1
     : 0;
 
-  const effectiveAreaM2 = round(netAreaM2 * (1 - framingFactorUsed), 2);
-  const cavityBayCount = Math.max(1, Math.ceil(areaLengthMm / cavitySpacingMm));
+  const effectiveAreaM2 = netAreaM2 * (1 - framingFactorUsed);
+  const cavityBayCount = Math.max(1, purchaseCeil(areaLengthMm / cavitySpacingMm));
 
   const rValueUs = spec.rValueUs;
   const rValueSi = round(rValueUs / R_US_PER_RSI, 2);
-  const uValueWm2K = round(1 / rValueSi, 3);
+  const uValueWm2K = round(R_US_PER_RSI / rValueUs, 3);
 
   const scenarios: InsulationScenarioSummary[] = SCENARIO_LIST.map((meta) => {
-    const requiredAreaM2 = round(effectiveAreaM2 * (1 + meta.wastePercent / 100), 2);
-    const purchasePacks = Math.max(1, Math.ceil(requiredAreaM2 / spec.packCoverageM2));
+    const requiredAreaM2 = effectiveAreaM2 * (1 + meta.wastePercent / 100);
+    const purchasePacks = Math.max(1, purchaseCeil(requiredAreaM2 / spec.packCoverageM2));
     const purchasedAreaM2 = round(purchasePacks * spec.packCoverageM2, 2);
     return {
       id: meta.id,
@@ -485,8 +486,8 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
 
   if (raw.includeVaporBarrier) {
     const barrierRollM2 = isUs ? 46.45 : 50; // 500 sq ft / 50 m2 roll
-    const barrierNeedM2 = round(netAreaM2 * 1.12, 2);
-    const barrierRolls = Math.ceil(barrierNeedM2 / barrierRollM2);
+    const barrierNeedM2 = netAreaM2 * 1.12;
+    const barrierRolls = purchaseCeil(barrierNeedM2 / barrierRollM2);
     materials.push({
       id: "insul-vapor",
       category: "finishing",
@@ -505,7 +506,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     if (spec.method === "rigid_foam" || raw.includeVaporBarrier) {
       const seamLengthM = netAreaM2 * 1.15;
       const tapeRollM = isUs ? 50.3 : 25;
-      const tapeRolls = Math.max(1, Math.ceil(seamLengthM / tapeRollM));
+      const tapeRolls = Math.max(1, purchaseCeil(seamLengthM / tapeRollM));
       materials.push({
         id: "insul-tape",
         category: "fasteners",
@@ -521,7 +522,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     }
 
     if (spec.method === "batts" && includeWireSupports) {
-      const wireBoxes = Math.max(1, Math.ceil(cavityBayCount / 25));
+      const wireBoxes = Math.max(1, purchaseCeil(cavityBayCount / 25));
       materials.push({
         id: "insul-wires",
         category: "fasteners",
@@ -535,13 +536,13 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         affiliateQuery: "insulation support wires",
       });
     } else if (spec.method === "batts" || raw.includeVaporBarrier) {
-      const stapleBoxes = Math.max(1, Math.ceil(netAreaM2 / 60));
+      const stapleBoxes = Math.max(1, purchaseCeil(netAreaM2 / 60));
       materials.push({
         id: "insul-staples",
         category: "fasteners",
         name: isUs ? "T50 Crown Staples (1/2\")" : "Hammer Tacker Staples (10–12 mm)",
         subtitle: "For facing tabs & membrane tacking",
-        exactQtyLabel: `${Math.ceil(netAreaM2 * 18)} pcs`,
+        exactQtyLabel: `${purchaseCeil(netAreaM2 * 18)} pcs`,
         purchaseCount: stapleBoxes,
         purchaseUnitLabel: stapleBoxes === 1 ? "box" : "boxes",
         packSizeLabel: "1,250-pack",
@@ -551,7 +552,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     }
 
     if (includeAirSealing) {
-      const foamCans = Math.max(1, Math.ceil(netAreaM2 / 25));
+      const foamCans = Math.max(1, purchaseCeil(netAreaM2 / 25));
       materials.push({
         id: "insul-air-seal",
         category: "finishing",
@@ -569,7 +570,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     }
 
     if (includeBaffles && (raw.application === "attic_floor" || raw.application === "cathedral_ceiling")) {
-      const bafflePacks = Math.max(1, Math.ceil(cavityBayCount / 10));
+      const bafflePacks = Math.max(1, purchaseCeil(cavityBayCount / 10));
       materials.push({
         id: "insul-baffles",
         category: "framing",
@@ -587,7 +588,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     }
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = ["R and U refer only to the insulation layer. Whole-assembly performance depends on framing, gaps and other layers."];
   if (
     raw.application !== "attic_floor" &&
     spec.minCavityDepthMm > 0 &&
@@ -618,14 +619,14 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       step: "Net Surface Area",
       formula:
         openingsAreaM2 > 0
-          ? `${grossAreaM2} m² gross − ${openingsAreaM2} m² openings`
+          ? `${round(grossAreaM2, 3)} m² gross − ${openingsAreaM2} m² openings`
           : `${round(areaLengthMm / 1000, 2)} m × ${round(areaWidthMm / 1000, 2)} m`,
       result: formatArea(netAreaM2, raw.unitSystem),
     },
     {
       step: "Cavity Fill Area",
       formula: usesFramingDeduction
-        ? `${netAreaM2} m² × (1 − ${Math.round(framingFactorUsed * 100)}% framing factor)`
+        ? `${round(netAreaM2, 3)} m² × (1 − ${Math.round(framingFactorUsed * 100)}% framing factor)`
         : "Full coverage (uninterrupted horizontal / rigid layer)",
       result: formatArea(effectiveAreaM2, raw.unitSystem),
     },
@@ -636,7 +637,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     },
     {
       step: `Packaging (${SCENARIOS[raw.scenario].shortLabel})`,
-      formula: `ceil(${activeScenario.requiredAreaM2} m² / ${spec.packCoverageM2} m² per pack)`,
+      formula: `ceil(${round(activeScenario.requiredAreaM2, 4)} m² / ${spec.packCoverageM2} m² per pack)`,
       result: `${activeScenario.purchasePacks} ${activeScenario.purchasePacks === 1 ? spec.packUnitLabel : `${spec.packUnitLabel}s`}`,
     },
   ];

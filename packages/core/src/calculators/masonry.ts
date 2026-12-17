@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -153,27 +154,27 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
 
   const pitchXMm = unit.lengthMm + unit.jointMm;
   const pitchYMm = unit.heightMm + unit.jointMm;
-  const courses = Math.max(1, Math.ceil(wallHeightMm / pitchYMm));
+  const courses = Math.max(1, purchaseCeil(wallHeightMm / pitchYMm));
   const unitFaceM2 = (pitchXMm * pitchYMm) / 1_000_000;
 
   // Flemish / English bond adds ~6-8% cutting & header loss compared with standard running bond
   const bondMult = raw.bondPattern === "english" ? 1.08 : raw.bondPattern === "flemish" ? 1.05 : 1.0;
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
-  const unitsExact = Math.ceil((netAreaM2 / unitFaceM2) * wythes);
-  const unitsPurchase = Math.max(1, Math.ceil(unitsExact * bondMult * wasteMult));
+  const unitsExact = purchaseCeil((netAreaM2 / unitFaceM2) * wythes);
+  const unitsPurchase = Math.max(1, purchaseCeil((netAreaM2 / unitFaceM2) * wythes * bondMult * wasteMult));
 
   // Mortar volume & premixed bags (1 x 80 lb / 25 kg bag yields ~0.015 m³)
   const mortarVolM3 = unitsExact * unit.mortarFactorM3PerUnit * 1.15;
   const mortarBagYieldM3 = isUs ? 0.0155 : 0.014;
-  const mortarBags = Math.max(1, Math.ceil(mortarVolM3 / mortarBagYieldM3));
+  const mortarBags = Math.max(1, purchaseCeil(mortarVolM3 / mortarBagYieldM3));
   const sandVolumeM3 = Number((mortarVolM3 * 0.72).toFixed(2));
 
   // Concrete strip footing under wall (width = wall thickness + 200 mm, depth = 250 mm)
   const footingW = unit.widthMm * wythes + 200;
   const footingDepth = 250;
   const footingM3 = raw.includeFooting ? (wallLengthMm * footingW * footingDepth) / 1_000_000_000 : 0;
-  const bagYieldConc = isUs ? 0.017 : 0.0125; // 80 lb vs 25 kg
-  const footingConcreteBags = raw.includeFooting ? Math.max(2, Math.ceil((footingM3 * 1.05) / bagYieldConc)) : 0;
+  const bagYieldConc = isUs ? 0.60 * 0.3048 ** 3 : 0.0125; // 80 lb vs 25 kg
+  const footingConcreteBags = raw.includeFooting ? Math.max(2, purchaseCeil((footingM3 * 1.05) / bagYieldConc)) : 0;
 
   const materials: MaterialLineItem[] = [
     {
@@ -203,8 +204,8 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
   ];
 
   if (raw.includeWallTies) {
-    const tiesCount = Math.ceil(netAreaM2 * (unit.isBlock ? 2.5 : 5));
-    const tieBoxes = Math.max(1, Math.ceil(tiesCount / 50));
+    const tiesCount = purchaseCeil(netAreaM2 * (unit.isBlock ? 2.5 : 5));
+    const tieBoxes = Math.max(1, purchaseCeil(tiesCount / 50));
     materials.push({
       id: "masonry-ties",
       category: "fasteners",
@@ -242,7 +243,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       id: "masonry-footing",
       category: "framing",
       name: isUs ? "Strip Footing Ready-Mix Concrete (80 lb Bag)" : "Strip Footing Concrete Mix (25 kg Bag)",
-      subtitle: `${Math.round(footingW)} × ${footingDepth} mm reinforced frost footing`,
+      subtitle: `${Math.round(footingW)} × ${footingDepth} mm example footing. Verify depth and reinforcement locally`,
       exactQtyLabel: formatVolume(footingM3, raw.unitSystem),
       purchaseCount: footingConcreteBags,
       purchaseUnitLabel: footingConcreteBags === 1 ? "bag" : "bags",
@@ -260,12 +261,12 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
     },
     {
       step: "2. Course height & modular count",
-      formula: `${courses} courses × (${netAreaM2.toFixed(2)} m² ÷ ${unitFaceM2.toFixed(4)} m²/unit) × ${wythes} wythe`,
+      formula: `${courses} courses. (${netAreaM2.toFixed(2)} m² ÷ ${unitFaceM2.toFixed(4)} m²/unit) × ${wythes} wythe × ${bondMult} bond × ${wasteMult.toFixed(2)} allowance`,
       result: `${unitsExact} exact → ${unitsPurchase} ordered`,
     },
     {
       step: "3. Mortar & footing estimate",
-      formula: `${unitsExact} units × ${(unit.mortarFactorM3PerUnit * 1000).toFixed(2)} L mortar + ${raw.includeFooting ? `${footingConcreteBags} footing bags` : "no footing"}`,
+      formula: `${unitsExact} units × ${(unit.mortarFactorM3PerUnit * 1000).toFixed(2)} L mortar × 1.15 + ${raw.includeFooting ? `${footingConcreteBags} footing bags` : "no footing"}`,
       result: `${mortarBags} mortar bags`,
     },
   ];

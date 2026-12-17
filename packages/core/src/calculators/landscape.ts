@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -50,7 +51,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "mulch",
     label: "Hardwood / Bark Mulch",
     densityKgPerM3: 360,
-    usBagVolumeM3: 0.05663, // 2 cu ft
+    usBagVolumeM3: 2 / CUBIC_FT_PER_M3, // 2 cu ft
     usBagLabel: "2 cu ft Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -63,7 +64,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "gravel",
     label: "Crushed Gravel / Road Base",
     densityKgPerM3: 1600,
-    usBagVolumeM3: 0.01416, // 0.5 cu ft
+    usBagVolumeM3: 0.5 / CUBIC_FT_PER_M3, // 0.5 cu ft
     usBagLabel: "0.5 cu ft (50 lb) Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -76,7 +77,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "topsoil",
     label: "Screened Topsoil / Lawn Soil",
     densityKgPerM3: 1250,
-    usBagVolumeM3: 0.02124, // 0.75 cu ft
+    usBagVolumeM3: 0.75 / CUBIC_FT_PER_M3, // 0.75 cu ft
     usBagLabel: "0.75 cu ft Topsoil Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -89,7 +90,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "river-rock",
     label: "Decorative River Rock",
     densityKgPerM3: 1550,
-    usBagVolumeM3: 0.01416,
+    usBagVolumeM3: 0.5 / CUBIC_FT_PER_M3,
     usBagLabel: "0.5 cu ft Pebble Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -102,7 +103,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "sand",
     label: "Paver / Bedding Sand",
     densityKgPerM3: 1500,
-    usBagVolumeM3: 0.01416,
+    usBagVolumeM3: 0.5 / CUBIC_FT_PER_M3,
     usBagLabel: "0.5 cu ft (50 lb) Sand Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -115,7 +116,7 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     id: "compost",
     label: "Garden Compost Blend",
     densityKgPerM3: 600,
-    usBagVolumeM3: 0.02832, // 1 cu ft
+    usBagVolumeM3: 1 / CUBIC_FT_PER_M3, // 1 cu ft
     usBagLabel: "1 cu ft Compost Bag",
     usBagPrice: 0,
     usBulkPricePerYd3: 0,
@@ -361,12 +362,12 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       const wastePercent = SCENARIOS[id].wastePercent;
       const volM3 = exactVolumeM3 * (1 + wastePercent / 100);
       const weightKg = volM3 * spec.densityKgPerM3;
-      const bagsCount = Math.max(1, Math.ceil(volM3 / bagVolM3));
+      const bagsCount = purchaseCeil(volM3 / bagVolM3);
       acc[id] = {
         id,
         label: SCENARIOS[id].label,
         wastePercent,
-        volumeM3: round(volM3, 3),
+        volumeM3: volM3,
         weightKg: Math.round(weightKg),
         bagsCount,
         orderDisplay:
@@ -397,8 +398,8 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
     });
   } else {
     const bulkUnits = isUs
-      ? Math.max(0.5, Math.ceil(activeScenario.volumeM3 * CUBIC_YD_PER_M3 * 2) / 2)
-      : Math.max(0.5, Math.ceil(activeScenario.volumeM3 * 2) / 2);
+      ? Math.max(0.5, purchaseCeil(activeScenario.volumeM3 * CUBIC_YD_PER_M3 * 2) / 2)
+      : Math.max(0.5, purchaseCeil(activeScenario.volumeM3 * 2) / 2);
     materials.push({
       id: "landscape-bulk",
       category: "sheets",
@@ -415,7 +416,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
 
   if (raw.includeFabric) {
     const rollM2 = isUs ? 13.94 : 15; // 3'x50' = 150 sq ft (~13.94 m²) or 1x15m EU roll
-    const rolls = Math.max(1, Math.ceil((totalAreaM2 * 1.1) / rollM2));
+    const rolls = Math.max(1, purchaseCeil((totalAreaM2 * 1.1) / rollM2));
     materials.push({
       id: "landscape-fabric",
       category: "finishing",
@@ -432,7 +433,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
 
   if (includeEdging && perimeterM > 0) {
     const kitLenM = isUs ? 6.1 : 6.0;
-    const edgingKits = Math.max(1, Math.ceil((perimeterM * 1.05) / kitLenM));
+    const edgingKits = Math.max(1, purchaseCeil((perimeterM * 1.05) / kitLenM));
     materials.push({
       id: "landscape-edging",
       category: "framing",
@@ -481,7 +482,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
     perimeterM: round(perimeterM, 2),
     scenarios,
     activeScenario,
-    materials,
+    materials: beds.length ? materials : [],
     mathProof,
     warnings,
   };

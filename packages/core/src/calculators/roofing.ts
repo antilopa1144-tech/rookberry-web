@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -289,7 +290,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
   const roofAreaM2 = footprintAreaM2 * slopeFactor;
   const roofSquares = (roofAreaM2 * SQFT_PER_M2) / 100;
 
-  const spanHalf = raw.roofType === "shed" ? footprintW : footprintW / 2;
+  const spanHalf = raw.roofType === "shed" ? footprintW : (raw.roofType === "hip" ? Math.min(footprintW, footprintL) : footprintW) / 2;
   const ridgeHeightMm = spanHalf * (pitchRisePer12 / 12);
   const rafterLengthMm = Math.sqrt(spanHalf ** 2 + ridgeHeightMm ** 2);
 
@@ -302,10 +303,10 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       const squares = (areaM2 * SQFT_PER_M2) / 100;
       const bundlesOrUnits =
         raw.materialType === "shingles"
-          ? Math.max(1, Math.ceil(areaM2 / std.shingleBundleCoverageM2))
+          ? Math.max(1, purchaseCeil(areaM2 / std.shingleBundleCoverageM2))
           : raw.materialType === "tiles"
-            ? Math.max(1, Math.ceil(areaM2 * std.tilesPerM2))
-            : Math.max(1, Math.ceil(areaM2));
+            ? Math.max(1, purchaseCeil(areaM2 * std.tilesPerM2))
+            : Math.max(1, purchaseCeil(areaM2));
       acc[id] = {
         id,
         label:
@@ -352,14 +353,14 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       affiliateQuery: "interlocking roof tiles",
     });
   } else {
-    const numPanels = Math.ceil((footprintL / std.metalPanelCoverWidthMm) * (raw.roofType === "shed" ? 1 : 2));
+    const numPanels = purchaseCeil(footprintL / std.metalPanelCoverWidthMm) * (raw.roofType === "shed" ? 1 : 2);
     materials.push({
       id: "roof-metal",
       category: "sheets",
       name: "Standing Seam Metal Roofing",
-      subtitle: `~${numPanels} panels cut to ${formatMm(rafterLengthMm, raw.unitSystem)} slope run`,
+      subtitle: raw.roofType === "hip" ? "Area only. Obtain a hip panel cutting plan." : `~${numPanels} panels cut to ${formatMm(rafterLengthMm, raw.unitSystem)} slope run`,
       exactQtyLabel: formatArea(roofAreaM2, raw.unitSystem),
-      purchaseCount: Math.ceil(activeScenario.areaM2),
+      purchaseCount: activeScenario.bundlesOrUnits,
       purchaseUnitLabel: "m²",
       packSizeLabel: `Rafter run: ${formatMm(rafterLengthMm, raw.unitSystem)}`,
       defaultUnitPrice: 0,
@@ -368,7 +369,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
   }
 
   if (raw.includeUnderlayment) {
-    const underlayRolls = Math.max(1, Math.ceil((roofAreaM2 * 1.1) / std.underlaymentRollM2));
+    const underlayRolls = Math.max(1, purchaseCeil((roofAreaM2 * 1.1) / std.underlaymentRollM2));
     materials.push({
       id: "roof-underlayment",
       category: "finishing",
@@ -384,7 +385,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
 
     const eavesLengthM = (raw.roofType === "shed" ? footprintL : footprintL * 2) / 1000;
     const iceAreaM2 = eavesLengthM * 0.9144; // 36" eave strip
-    const iceRolls = Math.max(1, Math.ceil(iceAreaM2 / std.iceShieldRollM2));
+    const iceRolls = Math.max(1, purchaseCeil(iceAreaM2 / std.iceShieldRollM2));
     materials.push({
       id: "roof-ice-shield",
       category: "finishing",
@@ -404,7 +405,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       raw.roofType === "hip"
         ? 2 * (footprintL + footprintW)
         : 2 * footprintL + (raw.roofType === "shed" ? 2 * rafterLengthMm : 4 * rafterLengthMm);
-    const dripEdges = Math.max(1, Math.ceil((perimeterMm * 1.05) / std.dripEdgeLengthMm));
+    const dripEdges = Math.max(1, purchaseCeil((perimeterMm * 1.05) / std.dripEdgeLengthMm));
     materials.push({
       id: "roof-drip-edge",
       category: "framing",
@@ -422,10 +423,10 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       const ridgeM =
         raw.roofType === "gable"
           ? footprintL / 1000
-          : (Math.max(0, footprintL - footprintW) +
-              4 * Math.sqrt((footprintW / 2) ** 2 + (footprintW / 2) ** 2 + ridgeHeightMm ** 2)) /
+          : (Math.abs(footprintL - footprintW) +
+              4 * Math.hypot(spanHalf, spanHalf, ridgeHeightMm)) /
             1000;
-      const ridgeBundles = Math.max(1, Math.ceil((ridgeM * 1.1) / std.ridgeCapCoverageM));
+      const ridgeBundles = Math.max(1, purchaseCeil((ridgeM * 1.1) / std.ridgeCapCoverageM));
       materials.push({
         id: "roof-ridge-cap",
         category: "sheets",
@@ -440,7 +441,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       });
     }
 
-    const nailBoxes = Math.max(1, Math.ceil(activeScenario.squares / 3.5));
+    const nailBoxes = Math.max(1, purchaseCeil(activeScenario.squares / 3.5));
     materials.push({
       id: "roof-nails",
       category: "fasteners",
@@ -458,9 +459,9 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       const eaveRakeM =
         raw.roofType === "hip"
           ? (2 * (footprintL + footprintW)) / 1000
-          : (2 * footprintL + 4 * rafterLengthMm) / 1000;
+          : (raw.roofType === "shed" ? footprintL + 2 * rafterLengthMm : 2 * footprintL + 4 * rafterLengthMm) / 1000;
       const starterCoverageM = raw.marketStandard === "us" ? 32.0 : 25.0; // ~105 lf bundle
-      const starterBundles = Math.max(1, Math.ceil((eaveRakeM * 1.05) / starterCoverageM));
+      const starterBundles = Math.max(1, purchaseCeil((eaveRakeM * 1.05) / starterCoverageM));
       materials.push({
         id: "roof-starter-strip",
         category: "sheets",
@@ -475,13 +476,13 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       });
     }
 
-    if (includeRidgeVent && raw.roofType !== "shed") {
+    if (includeRidgeVent && raw.roofType !== "shed" && (raw.roofType !== "hip" || footprintL !== footprintW)) {
       const ventRunM =
         raw.roofType === "gable"
-          ? Math.max(1.2, (footprintL - 600) / 1000)
-          : Math.max(1.2, Math.max(0, footprintL - footprintW) / 1000);
+          ? (footprintL - 600) / 1000
+          : Math.abs(footprintL - footprintW) / 1000;
       const stickM = raw.marketStandard === "us" ? 1.219 : 1.0; // 4' rigid / 1 m metric vent
-      const ventSticks = Math.max(1, Math.ceil(ventRunM / stickM));
+      const ventSticks = Math.max(1, purchaseCeil(ventRunM / stickM));
       materials.push({
         id: "roof-ridge-vent",
         category: "finishing",
@@ -514,7 +515,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
 
   if (includeDecking) {
     const sheetAreaM2 = raw.marketStandard === "us" ? 2.9729 : 2.9768; // 4x8 ft vs 1220x2440
-    const deckSheets = Math.max(1, Math.ceil((roofAreaM2 * 1.1) / sheetAreaM2));
+    const deckSheets = Math.max(1, purchaseCeil((roofAreaM2 * 1.1) / sheetAreaM2));
     materials.push({
       id: "roof-decking",
       category: "framing",
@@ -548,10 +549,13 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
   ];
 
   const warnings: string[] = [];
-  if (pitchRisePer12 < 3 && raw.materialType === "shingles") {
-    warnings.push(
-      `Slope under 3:12 (${pitchAngleDeg.toFixed(1)}°) is too flat for standard asphalt shingles without double ice-and-water membrane or standing seam metal.`,
-    );
+  if (raw.materialType === "shingles" && pitchRisePer12 < 4) {
+    if (pitchRisePer12 < 2) {
+      materials.length = 0;
+      warnings.push("Below 2:12. Shingle order withheld. Select a roof system approved for this slope.");
+    } else {
+      warnings.push("Low slope (2:12 to below 4:12). Check product-specific underlayment requirements before ordering. The standard roll allowance excludes any extra layer.");
+    }
   }
   if (pitchRisePer12 >= 8) {
     warnings.push(
