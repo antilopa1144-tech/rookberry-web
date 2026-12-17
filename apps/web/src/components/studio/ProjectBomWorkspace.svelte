@@ -30,11 +30,14 @@
     createQuoteRevisionSnapshot,
     DEFAULT_QUOTE_TAX,
     diffQuoteRevisions,
+    estimateLaborFromBom,
     formatMinorMoney,
     REGION_PRESETS,
+    type LaborBenchmarkResult,
     type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
+  import { trackFunnelEvent } from "../../lib/analytics";
   import {
     deletePriceBookEntry,
     ensureActiveProject,
@@ -123,6 +126,25 @@
   let scopeDrafting = $state(false);
   let scopeError = $state<string | null>(null);
   let logoError = $state<string | null>(null);
+  let laborBenchmark = $state<LaborBenchmarkResult | null>(null);
+
+  function applyAutoLaborEstimate() {
+    if (items.length === 0) return;
+    const res = estimateLaborFromBom(
+      items.map((i) => ({
+        sourceTool: i.sourceTool,
+        name: i.name,
+        purchaseCount: i.purchaseCount,
+        purchaseUnitLabel: i.purchaseUnitLabel,
+      })),
+      projectMarket,
+    );
+    laborBenchmark = res;
+    quoteSettings.laborHours = res.recommendedHours;
+    void persistQuoteSettings();
+    backupStatus = `Estimated ${res.recommendedHours} hrs (${res.crewDays} crew-day) across ${res.breakdown.length} trade(s)`;
+    setTimeout(() => (backupStatus = null), 2800);
+  }
 
   // AI Receipt / Supplier Price List Scanner state
   let priceScanOpen = $state(false);
@@ -678,6 +700,7 @@
   }
 
   async function exportClientQuotePdf() {
+    trackFunnelEvent("quote_exported", { tool: "projects", market: projectMarket, format: "pdf" });
     await downloadClientQuotePdf({
       projectName: activeProject?.name ?? "Project Estimate",
       quote,
@@ -689,6 +712,7 @@
       shareUrl: quoteSettings.publishedQuoteUrl || (typeof window !== "undefined" ? window.location.origin + "/projects" : undefined),
       qrUrl: quoteSettings.publishedQuoteUrl || undefined,
       whiteLabel: Boolean(quoteSettings.whiteLabelPdf),
+      locale: regionStore.uiLang,
     });
   }
 
@@ -746,7 +770,7 @@
           taxPercent: quote.input.taxPercent,
           validDays: quoteSettings.validDays,
           notes: quoteSettings.notes,
-          locale: REGION_PRESETS[projectMarket].locale,
+          locale: regionStore.uiLang === "en" ? REGION_PRESETS[projectMarket].locale : regionStore.uiLang,
           lines: quote.lines.map((l) => ({
             room: l.room,
             name: l.name,
@@ -864,6 +888,7 @@
   }
 
   async function exportShopOrderPdf() {
+    trackFunnelEvent("quote_exported", { tool: "projects", market: projectMarket, format: "shop_pdf" });
     await downloadClientQuotePdf({
       projectName: activeProject?.name ?? "Shop Order",
       quote,
@@ -872,6 +897,7 @@
       paperFormat,
       currencySymbol,
       mode: "shop_order",
+      locale: regionStore.uiLang,
     });
   }
 
@@ -1765,40 +1791,71 @@
           </label>
         </div>
 
-        <div class="grid grid-cols-3 gap-2.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 p-3">
-          <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-            Labor Hours
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              bind:value={quoteSettings.laborHours}
-              oninput={persistQuoteSettings}
-              class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
-            />
-          </label>
-          <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-            Rate ({currencySymbol}/hr)
-            <input
-              type="number"
-              min={0}
-              step="5"
-              bind:value={quoteSettings.laborRate}
-              oninput={persistQuoteSettings}
-              class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
-            />
-          </label>
-          <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-            Flat Labor ({currencySymbol})
-            <input
-              type="number"
-              min={0}
-              step="25"
-              bind:value={quoteSettings.laborFlatFee}
-              oninput={persistQuoteSettings}
-              class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
-            />
-          </label>
+        <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/50 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Labor Estimate
+            </span>
+            <button
+              type="button"
+              disabled={items.length === 0}
+              onclick={applyAutoLaborEstimate}
+              class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-blueprint)] hover:border-[var(--accent-blueprint)] disabled:opacity-45"
+            >
+              <Wand2 class="h-3 w-3" />
+              Auto-Estimate Labor
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              Labor Hours
+              <input
+                type="number"
+                min={0}
+                step="0.5"
+                bind:value={quoteSettings.laborHours}
+                oninput={persistQuoteSettings}
+                class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
+              />
+            </label>
+            <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              Rate ({currencySymbol}/hr)
+              <input
+                type="number"
+                min={0}
+                step="5"
+                bind:value={quoteSettings.laborRate}
+                oninput={persistQuoteSettings}
+                class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
+              />
+            </label>
+            <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
+              Flat Labor ({currencySymbol})
+              <input
+                type="number"
+                min={0}
+                step="25"
+                bind:value={quoteSettings.laborFlatFee}
+                oninput={persistQuoteSettings}
+                class="field-input font-mono-num px-2 py-1.5 text-sm text-[var(--text-primary)]"
+              />
+            </label>
+          </div>
+          {#if laborBenchmark && laborBenchmark.breakdown.length > 0}
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span class="font-mono-num text-[11px] font-semibold text-[var(--text-primary)]">
+                {laborBenchmark.recommendedHours}h ({laborBenchmark.crewDays} crew-day)
+              </span>
+              {#each laborBenchmark.breakdown as item (item.trade)}
+                <span
+                  title={item.note}
+                  class="font-mono-num rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]"
+                >
+                  {item.trade}: {item.hours}h
+                </span>
+              {/each}
+            </div>
+          {/if}
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">

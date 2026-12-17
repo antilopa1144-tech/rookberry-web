@@ -281,7 +281,7 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
   },
 ];
 
-export type HubLocale = "de" | "es" | "pl";
+export type HubLocale = "de" | "es" | "pl" | "fr";
 
 export interface LocalizedHubContent {
   lang: HubLocale;
@@ -448,6 +448,59 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       {
         q: "Czy narzędzia są dostosowane do polskich i europejskich wymiarów?",
         a: "Tak — każdy odnośnik uruchamia kalkulator z parametrem ?region=eu (worki 25 kg, rozstaw 600 mm, milimetry i eksport PDF w formacie A4).",
+      },
+    ],
+  },
+  fr: {
+    lang: "fr",
+    nativeName: "Français",
+    path: "/fr",
+    metaTitle: "Calculateurs Visuels Bâtiment & Plans de Découpe (Métrique EU)",
+    metaDescription:
+      "Calculateurs travaux 2D/3D pour la France et l'Europe : optimisation découpe panneaux, placo BA13, béton, terrasse bois, carrelage, escaliers, toiture et devis PDF A4.",
+    heroTitle: "Calculateurs visuels bâtiment & plans de découpe (Métrique EU)",
+    heroSubtitle:
+      "Estimez vos quantités exactes avec marge de coupe, optimisez vos débits au millimètre près et générez vos listes d'achats pour Leroy Merlin, Castorama ou Point.P en PDF A4 — directement dans votre navigateur.",
+    metricBadge: "Standard Métrique EU · mm / m² / m³ · PDF A4",
+    openToolCta: "Ouvrir l'outil",
+    toolsHeading: "Tous les 30 studios interactifs (préconfigurés en métrique EU)",
+    toolSummaries: {
+      "ai-takeoff": { title: "Assistant Chiffrage IA", desc: "Décrivez votre chantier et obtenez instantanément une liste de matériaux multi-lots." },
+      "room-takeoff": { title: "Devis Complet Pièce (8 Lots → 1 Devis)", desc: "Une seule prise de côtes pour ossature, placo, isolation, peinture, sol, carrelage, plinthes et éclairage." },
+      "board-foot": { title: "Cubage Bois & Volume de Sciage", desc: "Calculez le volume exact de bois d'œuvre, pertes et coût estimatif." },
+      "room-3d": { title: "Planificateur Pièce & Salle de Bain 3D", desc: "Visualisez en 3D avec portes et fenêtres pour chiffrer sol, faïence et peinture." },
+      "cut-list": { title: "Optimiseur de Débit Linéaire 1D", desc: "Optimisez la coupe de tasseaux, chevrons, plinthes et profilés avec trait de scie." },
+      "sheet-cut": { title: "Calepinage Panneaux 2D (Contreplaqué / OSB)", desc: "Plan de découpe 2D multi-stratégies pour panneaux 2500×1250 et 2440×1220 mm avec sens du fil." },
+      drywall: { title: "Placo BA13, Rails & Enduit", desc: "Plaques 1200×2500 mm, montants M48/rails R48 tous les 600 mm, bande et vis." },
+      framing: { title: "Ossature Bois & Linteaux", desc: "Montants, traverses, linteaux de portes/fenêtres et contreventement OSB." },
+      concrete: { title: "Béton (m³ & Sacs 25 kg) + Ferraillage", desc: "Dalles, semelles filantes, poteaux et marches avec gravier et treillis." },
+      deck: { title: "Terrasse Bois / Composite & Lambourdes", desc: "Plan de calepinage 2D/3D avec réemploi des chutes, lambourdes et fixations." },
+      tile: { title: "Carrelage, Double Encollage & Joints", desc: "Pose droite, décalée 1/2, 1/3 ou diagonale 45° avec colle C2 et mortier de joint." },
+      stairs: { title: "Calculateur d'Escalier & Limons", desc: "Giron, hauteur de marche, formule de Blondel et gabarit de découpe du limon." },
+      roofing: { title: "Toiture, Pente, Tuiles & Bac Acier", desc: "Surface réelle selon la pente, liteaux, écran sous-toiture et faîtage." },
+      landscape: { title: "Gravier, Paillage & Terre Végétale", desc: "Volume multi-zones en m³, tonnage et nombre de sacs ou big-bags." },
+      paint: { title: "Peinture & Sous-Couche (Pots 1–10 L)", desc: "Combinaison optimale de pots selon le nombre de couches et la rugosité." },
+      fence: { title: "Clôture, Poteaux & Scellement Béton", desc: "Poteaux, béton rapide 25 kg, lisses, lames et quincaillerie de portillon." },
+      lighting: { title: "Plan d'Éclairage Spots Encastrés", desc: "Calcul en lux recommandés et coordonnées exactes X/Y au plafond." },
+      "wire-gauge": { title: "Section de Câble & Chute de Tension", desc: "Section IEC (mm²), calibre disjoncteur et chute de tension 230V/400V." },
+      insulation: { title: "Isolation Thermique & Valeur U", desc: "Laine minérale, ouate soufflée, pare-vapeur et nombre de rouleaux/panneaux." },
+      "paver-patio": { title: "Pavés, Sous-Couche Grave & Sable", desc: "Pose en chevrons ou joints croisés avec grave compactée et sable polymère." },
+      hvac: { title: "Climatisation & Pompe à Chaleur (kW / BTU)", desc: "Bilan thermique selon surface, zone climatique, vitrages et exposition." },
+      siding: { title: "Bardage Façade & Pignons", desc: "Lames bois ou fibres-ciment avec pare-pluie, profilés de départ et angles." },
+      "baseboard-trim": { title: "Plinthes, Moulures & Plan de Coupe", desc: "Périmètre droit ou en L avec déduction portes, onglets 45° et débit 1D." },
+      masonry: { title: "Briquetage, Parpaings & Mortier", desc: "Rangs, sacs de mortier, linteaux acier, chaînages et fondation 3D." },
+      asphalt: { title: "Enrobé Bitumineux & Allée Carrossable", desc: "Tonnage compacté, grave 0/20, géotextile routier et rotations de camions." },
+      gutter: { title: "Gouttières & Descentes Pluviales", desc: "Débit d'orage (L/s), profilé, nombre de descentes, crochets et angles." },
+    },
+    faqHeading: "Questions fréquentes (France & Europe)",
+    faqs: [
+      {
+        q: "Les dimensions utilisent-elles automatiquement le système métrique européen ?",
+        a: "Oui. Chaque lien ouvre le calculateur avec ?region=eu (millimètres, sacs de 25 kg, entraxe 600 mm, euros et export PDF au format A4).",
+      },
+      {
+        q: "Puis-je éditer un devis client en français ?",
+        a: "Oui : choisissez Français dans le sélecteur de langue en haut à droite pour générer vos devis PDF et liens clients /q/ directement en français.",
       },
     ],
   },

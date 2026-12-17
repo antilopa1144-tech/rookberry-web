@@ -6,6 +6,7 @@ import {
   formatVolume,
   formatWeight,
   generateQrMatrix,
+  getUiStrings,
   SITE_CONFIG,
   type AiTakeoffResult,
   type AsphaltResult,
@@ -35,6 +36,7 @@ import {
   type SidingResult,
   type StairCalculatorResult,
   type TileCalculatorResult,
+  type UiLang,
   type UnitSystem,
   type WireGaugeResult,
   type WorkshopPartInput,
@@ -222,6 +224,7 @@ async function saveBrandedPdf(
   options: {
     headerMark?: boolean;
     footerLabel?: string;
+    pageOfTemplate?: string;
     whiteLabel?: boolean;
     font?: import("pdf-lib").PDFFont;
     unicode?: boolean;
@@ -233,6 +236,7 @@ async function saveBrandedPdf(
   const footerLabel = whiteLabel
     ? ""
     : (options.footerLabel ?? `${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`);
+  const pageOfTemplate = options.pageOfTemplate ?? "Page {n} of {total}";
   const font = options.font ?? (await doc.embedFont(StandardFonts.Helvetica));
   const unicode = options.unicode ?? false;
 
@@ -277,7 +281,10 @@ async function saveBrandedPdf(
       page.drawText(pdfText(footerLabel, unicode), { x: textX, y: 19.5, size: 7.5, font, color: ink });
     }
 
-    const pageLabel = `Page ${index + 1} of ${total}`;
+    const pageLabel = pdfText(
+      pageOfTemplate.replace("{n}", String(index + 1)).replace("{total}", String(total)),
+      unicode,
+    );
     const labelW = font.widthOfTextAtSize(pageLabel, 7.5);
     page.drawText(pageLabel, { x: width - margin - labelW, y: 19.5, size: 7.5, font, color: muted });
   });
@@ -690,6 +697,7 @@ export async function downloadClientQuotePdf(options: {
   shareUrl?: string;
   qrUrl?: string;
   whiteLabel?: boolean;
+  locale?: UiLang | string;
 }) {
   const { PDFDocument, rgb } = await import("pdf-lib");
   const {
@@ -703,7 +711,9 @@ export async function downloadClientQuotePdf(options: {
     shareUrl,
     qrUrl,
     whiteLabel = false,
+    locale,
   } = options;
+  const t = getUiStrings(locale);
   const isShopOrder = mode === "shop_order";
   const hasUnpricedItems = quote.lines.some((l) => l.baseUnitPrice <= 0 && l.quantity > 0);
 
@@ -762,7 +772,7 @@ export async function downloadClientQuotePdf(options: {
   }
 
   page.drawText(
-    pdfText(isShopOrder ? "SHOP ORDER & MATERIAL PICKUP TICKET" : "CLIENT PROPOSAL & JOB TICKET", unicode),
+    pdfText(isShopOrder ? t.shopOrderTitle : t.quoteTitle, unicode),
     {
       x: headerTextX,
       y: y - 16,
@@ -772,7 +782,7 @@ export async function downloadClientQuotePdf(options: {
     },
   );
   if (!isShopOrder && hasUnpricedItems) {
-    page.drawText(pdfText("DRAFT - UNPRICED ITEMS", unicode), {
+    page.drawText(pdfText(t.draftUnpriced, unicode), {
       x: headerTextX + 165,
       y: y - 16,
       size: 7.5,
@@ -788,7 +798,7 @@ export async function downloadClientQuotePdf(options: {
     color: ink,
   });
 
-  const numLabel = pdfText(`PROPOSAL #${quoteNum}`, unicode);
+  const numLabel = pdfText(`${t.proposalLabel}${quoteNum}`, unicode);
   const numW = mono.widthOfTextAtSize(numLabel, 10);
   page.drawText(numLabel, {
     x: pageW - margin - 12 - numW,
@@ -797,7 +807,10 @@ export async function downloadClientQuotePdf(options: {
     font: mono,
     color: ink,
   });
-  const dateLabel = pdfText(`Issued ${todayStr} · Valid ${settings.validDays}d`, unicode);
+  const dateLabel = pdfText(
+    `${t.issuedLabel} ${todayStr} · ${t.validLabel.replace("{d}", String(settings.validDays))}`,
+    unicode,
+  );
   const dateW = font.widthOfTextAtSize(dateLabel, 8.5);
   page.drawText(dateLabel, {
     x: pageW - margin - 12 - dateW,
@@ -814,7 +827,7 @@ export async function downloadClientQuotePdf(options: {
     color: hairline,
   });
   page.drawText(
-    pdfText(`Prepared for: ${client}   ·   Project: ${projectName}`, unicode),
+    pdfText(`${t.preparedForLabel}: ${client}   ·   ${t.projectLabel}: ${projectName}`, unicode),
     { x: margin + 14, y: cardBottom + 12, size: 9, font, color: bodyInk },
   );
 
@@ -833,14 +846,14 @@ export async function downloadClientQuotePdf(options: {
       height: 20,
       color: rgb(0.933, 0.918, 0.886),
     });
-    page.drawText(isShopOrder ? "[ ] Material Item & Pack Spec" : "Description", {
+    page.drawText(pdfText(isShopOrder ? `[ ] ${t.descriptionHeader}` : t.descriptionHeader, unicode), {
       x: margin + 8,
       y: y + 1,
       size: 8.5,
       font: fontBold,
       color: ink,
     });
-    const qtyH = "Qty";
+    const qtyH = pdfText(t.qtyHeader, unicode);
     page.drawText(qtyH, {
       x: (isShopOrder ? colAmtRight : colQtyRight) - fontBold.widthOfTextAtSize(qtyH, 8.5),
       y: y + 1,
@@ -849,7 +862,7 @@ export async function downloadClientQuotePdf(options: {
       color: ink,
     });
     if (!isShopOrder) {
-      const unitH = "Unit Price";
+      const unitH = pdfText(t.unitPriceHeader, unicode);
       page.drawText(unitH, {
         x: colUnitRight - fontBold.widthOfTextAtSize(unitH, 8.5),
         y: y + 1,
@@ -857,7 +870,7 @@ export async function downloadClientQuotePdf(options: {
         font: fontBold,
         color: ink,
       });
-      const amtH = "Amount";
+      const amtH = pdfText(t.amountHeader, unicode);
       page.drawText(amtH, {
         x: colAmtRight - fontBold.widthOfTextAtSize(amtH, 8.5),
         y: y + 1,
@@ -889,7 +902,7 @@ export async function downloadClientQuotePdf(options: {
         height: 17,
         color: paper,
       });
-      page.drawText(pdfText(`ROOM: ${grp.room.toUpperCase()}`, unicode), {
+      page.drawText(pdfText(`${t.roomPrefix} ${grp.room.toUpperCase()}`, unicode), {
         x: margin + 8,
         y: y + 1,
         size: 8.5,
@@ -968,10 +981,10 @@ export async function downloadClientQuotePdf(options: {
     }
     const laborDesc =
       quote.input.laborHours > 0 && quote.input.laborFlatFee > 0
-        ? `Installation Labor (${quote.input.laborHours} hrs @ ${currencySymbol}${quote.input.laborRate}/hr + ${currencySymbol}${quote.input.laborFlatFee} flat)`
+        ? `${t.laborLineLabel} (${quote.input.laborHours} hrs @ ${currencySymbol}${quote.input.laborRate}/hr + ${currencySymbol}${quote.input.laborFlatFee})`
         : quote.input.laborHours > 0
-          ? `Installation Labor (${quote.input.laborHours} hrs @ ${currencySymbol}${quote.input.laborRate}/hr)`
-          : "Installation & Project Labor (Flat Fee)";
+          ? `${t.laborLineLabel} (${quote.input.laborHours} hrs @ ${currencySymbol}${quote.input.laborRate}/hr)`
+          : t.laborLineLabel;
     page.drawLine({
       start: { x: margin, y: y + 11 },
       end: { x: pageW - margin, y: y + 11 },
@@ -1016,7 +1029,7 @@ export async function downloadClientQuotePdf(options: {
     });
 
     const subStr = fmtMoney(quote.preTaxSubtotal);
-    page.drawText("Subtotal", { x: totalsLeft + 12, y: y - 10, size: 9, font, color: muted });
+    page.drawText(pdfText(t.subtotalLabel, unicode), { x: totalsLeft + 12, y: y - 10, size: 9, font, color: muted });
     page.drawText(subStr, {
       x: colAmtRight - mono.widthOfTextAtSize(subStr, 9),
       y: y - 10,
@@ -1049,7 +1062,7 @@ export async function downloadClientQuotePdf(options: {
     });
 
     const totalStr = fmtMoney(quote.grandTotal);
-    page.drawText("TOTAL ESTIMATE", {
+    page.drawText(pdfText(t.totalEstimateLabel, unicode), {
       x: totalsLeft + 12,
       y: y - 50,
       size: 10,
@@ -1071,7 +1084,7 @@ export async function downloadClientQuotePdf(options: {
         page = doc.addPage([pageW, pageH]);
         y = pageH - 46;
       }
-      page.drawText("Scope & Terms", { x: margin, y, size: 9.5, font: fontBold, color: ink });
+      page.drawText(pdfText(t.scopeTermsLabel, unicode), { x: margin, y, size: 9.5, font: fontBold, color: ink });
       y -= 13;
       for (const nLine of wrappedNotes) {
         page.drawText(nLine, { x: margin, y, size: 8.5, font, color: muted });
@@ -1117,7 +1130,7 @@ export async function downloadClientQuotePdf(options: {
           }
         }
       }
-      page.drawText("Scan to view & approve", {
+      page.drawText(pdfText(t.scanQrCaption, unicode), {
         x: qrX - 6,
         y: qrY - 13,
         size: 6.5,
@@ -1147,9 +1160,7 @@ export async function downloadClientQuotePdf(options: {
   });
   y -= 16;
   page.drawText(
-    isShopOrder
-      ? "Picked / Verified By: _______________________________    Date: _______________"
-      : "Client Acceptance Signature: ___________________________    Date: _______________",
+    pdfText(isShopOrder ? t.pickedByLine : t.clientSignatureLine, unicode),
     {
       x: margin,
       y: Math.max(46, y),
@@ -1162,9 +1173,10 @@ export async function downloadClientQuotePdf(options: {
   const bytes = await saveBrandedPdf(doc, {
     headerMark: false,
     whiteLabel,
+    pageOfTemplate: t.pageOfLabel,
     footerLabel: whiteLabel
       ? ""
-      : `${isShopOrder ? "Shop pickup list" : "Estimate"} prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
+      : `${isShopOrder ? t.shopOrderTitle : t.quoteTitle} · ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
     font,
     unicode,
   });

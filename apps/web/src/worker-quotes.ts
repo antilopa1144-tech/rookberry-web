@@ -281,7 +281,9 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
     .right-meta{text-align:right}
     .qnum{font-family:ui-monospace,monospace;font-weight:700;color:var(--accent);font-size:14px}
     .body{padding:24px}
+    .table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
     table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+    @media (max-width:600px){body{padding:12px 8px}.hero,.body{padding:16px}th,td{padding:8px 5px;font-size:12px}}
     th{text-align:left;padding:10px 8px;background:#f2eee6;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
     th.num,td.num{text-align:right;font-family:ui-monospace,monospace}
     td{padding:10px 8px;border-bottom:1px solid var(--line)}
@@ -323,10 +325,10 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
     </div>
     <div class="body">
       <div class="toolbar"><button type="button" class="btn-secondary" onclick="window.print()">${escapeHtml(t.printBtn)}</button></div>
-      <table>
+      <div class="table-wrap"><table>
         <thead><tr><th>${escapeHtml(t.descHeader)}</th><th class="num">${escapeHtml(t.qtyHeader)}</th><th class="num">${escapeHtml(t.unitPriceHeader)}</th><th class="num">${escapeHtml(t.amountHeader)}</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
-      </table>
+      </table></div>
       <div class="totals">
         <div class="tot-row"><span>${escapeHtml(t.subtotal)}</span><span>${fmt(quote.preTaxSubtotal)}</span></div>
         <div class="tot-row"><span>${escapeHtml(quote.taxLabel)} (${quote.taxPercent}%)</span><span>${fmt(quote.taxAmount)}</span></div>

@@ -1,4 +1,4 @@
-export type Locale = "en-US" | "en-GB" | "de" | "es" | "pl";
+export type Locale = "en-US" | "en-GB" | "de" | "es" | "pl" | "fr";
 
 export type UnitSystem = "imperial_frac" | "imperial_dec" | "metric";
 

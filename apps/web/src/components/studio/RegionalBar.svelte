@@ -1,12 +1,20 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte";
   import { Bookmark, Menu, ChevronDown, Moon, Sun } from "@lucide/svelte";
-  import { SITE_CONFIG, REGION_PRESETS, type MarketStandard, type UnitSystem } from "@kerfkit/core";
+  import {
+    getUiStrings,
+    REGION_PRESETS,
+    SITE_CONFIG,
+    type MarketStandard,
+    type UiLang,
+    type UnitSystem,
+  } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
 
   import ToolSearchModal from "./ToolSearchModal.svelte";
 
   let { heading = "" }: { heading?: string } = $props();
+  const ui = $derived(getUiStrings(regionStore.uiLang));
 
   let menuOpen = $state(false);
   let bomDrawerOpen = $state(false);
@@ -49,6 +57,14 @@
     { id: "imperial_frac", label: 'Imperial (1/16")', short: "ft/in" },
     { id: "imperial_dec", label: "Decimal Feet", short: "dec ft" },
     { id: "metric", label: "Metric (mm/m)", short: "mm" },
+  ];
+
+  const LANGUAGES: Array<{ id: UiLang; label: string }> = [
+    { id: "en", label: "EN" },
+    { id: "de", label: "DE" },
+    { id: "es", label: "ES" },
+    { id: "pl", label: "PL" },
+    { id: "fr", label: "FR" },
   ];
 
   onMount(() => {
@@ -94,10 +110,10 @@
     <span class="pour-title">{heading}</span>
   {:else}
     <nav class="site-links" aria-label="Main">
-      <a href="/planners/room-takeoff">Room Quote</a>
-      <a href="/#tools">Calculators</a>
-      <a href="/workshop">Workshop</a>
-      <a href="/pro">Pro</a>
+      <a href="/planners/room-takeoff">{ui.navRoomQuote}</a>
+      <a href="/#tools">{ui.navCalculators}</a>
+      <a href="/workshop">{ui.navWorkshop}</a>
+      <a href="/pro">{ui.navPro}</a>
     </nav>
   {/if}
   <span class="site-search"><ToolSearchModal /></span>
@@ -151,6 +167,25 @@
 
       <div>
         <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Document &amp; UI Language
+        </div>
+        <div class="grid grid-cols-5 gap-1">
+          {#each LANGUAGES as lang (lang.id)}
+            <button
+              type="button"
+              onclick={() => regionStore.setUiLang(lang.id)}
+              class="rounded-lg border px-1.5 py-1 text-xs font-semibold transition-colors {regionStore.uiLang === lang.id
+                ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] text-[var(--accent-blueprint)]'
+                : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            >
+              {lang.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div>
+        <div class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           Measurement Units
         </div>
         <div class="space-y-1">
@@ -180,7 +215,7 @@
     aria-label="Open Project BOM drawer"
     class="pour-project inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
   >
-    <Bookmark /><span>My projects</span>
+    <Bookmark /><span>{ui.navProjects}</span>
     {#if regionStore.bomCount > 0}
       <span class="max-[479px]:sr-only font-mono-num rounded-full bg-[var(--accent-blueprint-fg)]/15 px-1.5 py-0.5 text-[10px] leading-none">
         {regionStore.bomCount}

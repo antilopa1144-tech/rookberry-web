@@ -1,8 +1,10 @@
 import {
   detectDefaultRegionFromEnv,
   REGION_PRESETS,
+  resolveUiLang,
   type MarketStandard,
   type RegionConfig,
+  type UiLang,
   type UnitSystem,
 } from "@kerfkit/core";
 
@@ -11,6 +13,7 @@ export type ThemeMode = "light" | "dark";
 const STORAGE_KEY_MARKET = "rookberry_market_v1";
 const STORAGE_KEY_UNITS = "rookberry_units_v1";
 const STORAGE_KEY_THEME = "rookberry_theme_v1";
+const STORAGE_KEY_LANG = "rookberry_lang_v1";
 
 function readPreference(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -23,6 +26,7 @@ function savePreference(key: string, value: string) {
 class RegionStore {
   marketStandard = $state<MarketStandard>("us");
   unitSystem = $state<UnitSystem>("imperial_frac");
+  uiLang = $state<UiLang>("en");
   theme = $state<ThemeMode>("dark");
   bomCount = $state<number>(0);
   initialized = $state<boolean>(false);
@@ -39,8 +43,22 @@ class RegionStore {
     // ThemeInit has already resolved the embed URL, saved choice and default.
     this.setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light", false);
 
-    // Priority 1: Explicit argument or URL ?region= parameter (never overwritten by edge geolocation)
+    // Language axis (independent of marketStandard & unitSystem): ?lang= -> saved -> <html lang> -> navigator
     const params = new URLSearchParams(window.location.search);
+    const urlLang = params.get("lang");
+    const savedLang = readPreference(STORAGE_KEY_LANG);
+    const docLang = document.documentElement.lang;
+    if (urlLang) {
+      this.setUiLang(resolveUiLang(urlLang), true);
+    } else if (savedLang) {
+      this.setUiLang(resolveUiLang(savedLang), false);
+    } else if (docLang && ["de", "es", "pl", "fr"].includes(docLang.toLowerCase().slice(0, 2))) {
+      this.setUiLang(resolveUiLang(docLang), false);
+    } else {
+      this.setUiLang(resolveUiLang(navigator.language), false);
+    }
+
+    // Priority 1: Explicit argument or URL ?region= parameter (never overwritten by edge geolocation)
     const urlRegion = params.get("region") as MarketStandard | null;
     const urlShare = params.get("s");
     const explicitMarket =
@@ -155,6 +173,13 @@ class RegionStore {
 
   setBomCount(count: number) {
     this.bomCount = Math.max(0, count);
+  }
+
+  setUiLang(lang: UiLang, persist = true) {
+    this.uiLang = resolveUiLang(lang);
+    if (persist && typeof window !== "undefined") {
+      savePreference(STORAGE_KEY_LANG, this.uiLang);
+    }
   }
 }
 

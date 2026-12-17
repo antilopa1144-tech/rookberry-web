@@ -1,0 +1,149 @@
+---
+import {
+  getProjectTemplateBySlug,
+  PROJECT_TEMPLATES,
+  REGION_PRESETS,
+  SITE_CONFIG,
+} from "@kerfkit/core";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+export function getStaticPaths() {
+  return PROJECT_TEMPLATES.map((t) => ({ params: { slug: t.slug } }));
+}
+
+const { slug } = Astro.params;
+const spec = getProjectTemplateBySlug(slug ?? "") ?? PROJECT_TEMPLATES[0]!;
+const ev = spec.evaluate();
+const region = REGION_PRESETS[spec.marketStandard];
+const pageUrl = `${SITE_CONFIG.url}/templates/${spec.slug}`;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: spec.title,
+    description: spec.description,
+    url: pageUrl,
+    author: { "@type": "Organization", name: SITE_CONFIG.name },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: spec.faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={`${spec.title} — ${SITE_CONFIG.name}`}
+  description={spec.description}
+  canonicalPath={`/templates/${spec.slug}`}
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-5xl space-y-8 px-4 pt-8 pb-16 sm:px-6">
+    <nav class="text-xs text-[var(--text-secondary)]" aria-label="Breadcrumb">
+      <a href="/templates" class="hover:underline">Templates</a>
+      <span class="mx-1.5">/</span>
+      <span class="text-[var(--text-primary)]">{spec.category}</span>
+    </nav>
+
+    <header class="surface-card space-y-4 p-6 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-mono-num rounded-full bg-[var(--accent-brass-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-brass)]">
+          {region.label} · {spec.toolTitle}
+        </span>
+        <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+          Est. {ev.currencySymbol}{ev.estimatedTotalCost.toLocaleString("en-US")}
+        </span>
+      </div>
+
+      <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+        {spec.title}
+      </h1>
+      <p class="text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+        {spec.description}
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-structural)] pt-4">
+        <div>
+          <div class="font-mono-num text-2xl font-bold text-[var(--accent-brass)]">{ev.headlineMetric}</div>
+          <div class="font-mono-num text-xs text-[var(--text-secondary)]">{ev.subMetric}</div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a
+            href={ev.prefillHref}
+            class="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--accent-blueprint)] px-5 py-2.5 text-xs font-bold text-[var(--accent-blueprint-fg)] shadow-sm hover:bg-[var(--accent-blueprint-hover)]"
+          >
+            Open Pre-Filled in Studio →
+          </a>
+          <a
+            href="/projects"
+            class="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+          >
+            Open Quote Workspace
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <section class="surface-card overflow-hidden">
+      <div class="border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 px-5 py-3.5">
+        <h2 class="text-base font-bold text-[var(--text-primary)]">
+          Ready-to-Order Bill of Materials ({ev.materials.length} items)
+        </h2>
+      </div>
+      <div class="divide-y divide-[var(--border-structural)]">
+        {ev.materials.map((m) => (
+          <div class="flex flex-col justify-between gap-2 px-5 py-3.5 sm:flex-row sm:items-center">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-[var(--text-primary)]">{m.name}</div>
+              <div class="font-mono-num text-xs text-[var(--text-secondary)]">
+                Exact: {m.exactQtyLabel} · Pack: {m.packSizeLabel}
+              </div>
+            </div>
+            <div class="flex items-center gap-4 self-end sm:self-center">
+              <span class="font-mono-num rounded bg-[var(--accent-blueprint-soft)] px-2.5 py-1 text-xs font-bold text-[var(--accent-blueprint)]">
+                {m.purchaseCount} {m.purchaseUnitLabel}
+              </span>
+              <span class="font-mono-num w-20 text-right text-xs font-semibold text-[var(--text-primary)]">
+                ~{ev.currencySymbol}{(m.purchaseCount * m.unitPrice).toFixed(0)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {ev.proofSteps.length > 0 && (
+      <section class="surface-card space-y-3 p-6">
+        <h2 class="text-base font-bold text-[var(--text-primary)]">Engineering Math Proof</h2>
+        <div class="space-y-2 rounded-xl bg-[var(--bg-subtle)] p-4 text-xs">
+          {ev.proofSteps.map((s) => (
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="font-medium text-[var(--text-primary)]">{s.step}</span>
+              <span class="font-mono-num text-[var(--text-secondary)]">
+                {s.formula} = <strong class="text-[var(--text-primary)]">{s.result}</strong>
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class="surface-card p-6">
+      <h2 class="text-base font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+        {spec.faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </article>
+</BaseLayout>
