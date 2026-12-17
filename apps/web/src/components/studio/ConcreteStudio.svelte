@@ -582,14 +582,14 @@
         <p>{input.supplyMode === "bags" ? result.bagOption.label : input.supplyMode === "self-mix" ? `${result.selfMixBreakdown.cementBags} cement bags + ${result.selfMixBreakdown.sandUnits} sand + ${result.selfMixBreakdown.gravelUnits} stone` : "Rounded up to " + std.readyMixStepLabel + " increments"}{input.quantity > 1 ? " · " + input.quantity + " pours" : ""}{result.materials.length > 1 ? " · Includes assembly layers" : ""}</p>
       </div>
       <button class="pour-save" type="button" disabled={invalidFields.size > 0 || saving} onclick={handleAddToProject}>
-        {#if addedMessage}{addedMessage}{:else}<FolderPlus />{saving ? "Saving…" : "Save to project"}{/if}
+        {#if addedMessage}{addedMessage}{:else}<FolderPlus />{saving ? "Saving…" : ui.addToBom}{/if}
       </button>
     </section>
   </div>
   <nav class="pour-links" aria-label="More calculator tools">
     <a href="#mix-options"><SlidersHorizontal /> Mix, bags &amp; extras</a>
-    <button disabled={invalidFields.size > 0} onclick={handleExportPdf}><FileDown /> PDF</button>
-    <button disabled={invalidFields.size > 0} onclick={copyShareUrl}><Share2 />{shareCopied ? "Copied" : "Share"}</button>
+    <button disabled={invalidFields.size > 0} onclick={handleExportPdf}><FileDown /> {ui.exportPdf}</button>
+    <button disabled={invalidFields.size > 0} onclick={copyShareUrl}><Share2 />{shareCopied ? "Copied" : ui.shareLink}</button>
   </nav>
 {/if}
 

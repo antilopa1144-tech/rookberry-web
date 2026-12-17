@@ -43,17 +43,17 @@ class RegionStore {
     // ThemeInit has already resolved the embed URL, saved choice and default.
     this.setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light", false);
 
-    // Language axis (independent of marketStandard & unitSystem): ?lang= -> saved -> <html lang> -> navigator
+    // Language axis (independent of marketStandard & unitSystem): ?lang= -> native route <html lang="de|es|pl|fr"> -> saved -> navigator
     const params = new URLSearchParams(window.location.search);
     const urlLang = params.get("lang");
     const savedLang = readPreference(STORAGE_KEY_LANG);
-    const docLang = document.documentElement.lang;
+    const docLang = (document.documentElement.lang || "").toLowerCase().slice(0, 2);
     if (urlLang) {
       this.setUiLang(resolveUiLang(urlLang), true);
+    } else if (docLang === "de" || docLang === "es" || docLang === "pl" || docLang === "fr") {
+      this.setUiLang(resolveUiLang(docLang), false);
     } else if (savedLang) {
       this.setUiLang(resolveUiLang(savedLang), false);
-    } else if (docLang && ["de", "es", "pl", "fr"].includes(docLang.toLowerCase().slice(0, 2))) {
-      this.setUiLang(resolveUiLang(docLang), false);
     } else {
       this.setUiLang(resolveUiLang(navigator.language), false);
     }

@@ -86,6 +86,10 @@
     };
     const handlePageLoad = () => {
       const urlRegion = new URLSearchParams(window.location.search).get("region") as MarketStandard | null;
+      const docLang = (document.documentElement.lang || "").toLowerCase().slice(0, 2);
+      if (docLang === "de" || docLang === "es" || docLang === "pl" || docLang === "fr") {
+        regionStore.setUiLang(docLang, false);
+      }
       if (urlRegion && REGION_PRESETS[urlRegion]) {
         regionStore.initFromEnvironment(urlRegion);
       }
