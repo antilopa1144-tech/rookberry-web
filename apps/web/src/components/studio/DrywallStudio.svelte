@@ -45,7 +45,7 @@
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
   import DrywallCutaway3D from "./DrywallCutaway3D.svelte";
 
-  let { embed = false }: { embed?: boolean } = $props();
+  let { embed = false, initialMarket = undefined }: { embed?: boolean; initialMarket?: MarketStandard } = $props();
   const ui = $derived(getUiStrings(regionStore.uiLang));
 
   let input = $state<DrywallCalculatorInput>(createDefaultDrywallInput("us"));
@@ -179,7 +179,9 @@
     const params = new URLSearchParams(window.location.search);
     const regionParam = params.get("region") as MarketStandard | null;
     if (!regionStore.initialized || regionParam) {
-      regionStore.initFromEnvironment(regionParam);
+      regionStore.initFromEnvironment(regionParam ?? initialMarket);
+    } else if (initialMarket && !regionParam && !params.get("s")) {
+      regionStore.applyRegionPreset(initialMarket, false);
     }
 
     const shareParam = params.get("s");
@@ -790,7 +792,7 @@
               class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
             >
               <Code2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Embed
+              {ui.embedWidget}
             </button>
           {/if}
         </div>
@@ -820,7 +822,7 @@
     <div class="surface-card space-y-3 p-4 sm:p-5">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          Store Shopping List (with Companion Materials)
+          {ui.materialsTitle}
         </h3>
         <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
           Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
@@ -888,7 +890,7 @@
           onclick={() => (showMathProof = !showMathProof)}
           class="flex w-full items-center justify-between text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
-          <span>How we calculated this (Math Proof)</span>
+          <span>{ui.mathProof}</span>
           <ChevronDown class="h-4 w-4 transition-transform {showMathProof ? 'rotate-180' : ''}" />
         </button>
         {#if showMathProof}

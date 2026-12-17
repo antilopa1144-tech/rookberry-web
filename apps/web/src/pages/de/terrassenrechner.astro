@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DeckStudio from "../../components/studio/DeckStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/deck-calculator" },
+  { lang: "de", path: "/de/terrassenrechner" },
+  { lang: "fr", path: "/fr/calculateur-terrasse" },
+  { lang: "es", path: "/es/calculadora-tarima" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Terrassenrechner 3D (WPC, Lärche & Unterkonstruktion)",
+  inLanguage: "de",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/de/terrassenrechner`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="de"
+  title={`Terrassenrechner (Dielen, UK-Balken & Clips in m) — ${SITE_CONFIG.name}`}
+  description="Kostenloser Terrassenrechner im EU-Metrik-Standard: Berechne Dielenanzahl, Unterkonstruktion, Abstandhalter, Schrauben und Clips für WPC- und Holzterrassen inkl. 3D-Ansicht."
+  canonicalPath="/de/terrassenrechner"
+  hreflangs={hreflangs}
+  discipline="Holzbau & Terrasse"
+  heading="Terrassenrechner: Dielen, Unterkonstruktion & Verschnitt (m)"
+  subtitle="Berechne exakt wie viele WPC- oder Bangkirai-/Lärchen-Dielen, Lagerhölzer und Terrassenclips du brauchst — inkl. 3D-Schnittansicht und A4-PDF."
+  jsonLd={jsonLd}
+>
+  <DeckStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Unterkonstruktion &amp; Fugenmaß (EU-Standard)</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Bei WPC- und Hartholzdielen liegt der Achsabstand der Unterkonstruktion meist bei 400 mm (Lärche/Kiefer bis 500 mm), mit 5–7 mm Dehnungsfuge zwischen den Dielen. Weitere Werkzeuge findest du im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

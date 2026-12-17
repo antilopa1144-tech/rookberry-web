@@ -1,0 +1,45 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import TileStudio from "../../components/studio/TileStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/tile-calculator" },
+  { lang: "de", path: "/de/fliesenrechner" },
+  { lang: "fr", path: "/fr/calculateur-carrelage" },
+  { lang: "es", path: "/es/calculadora-azulejos" },
+  { lang: "pl", path: "/pl/kalkulator-plytek" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Kalkulator Płytek i Gresów 3D (m², paczki, klej C2 i fuga)",
+  inLanguage: "pl",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/pl/kalkulator-plytek`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="pl"
+  title={`Kalkulator Płytek 3D (Paczki, Klej C2, Fuga i Docinki) — ${SITE_CONFIG.name}`}
+  description="Darmowy kalkulator płytek i gresu z przekrojem 3D: liczba paczek, worki kleju klasy C2, ilość fugi, mapa docinek przy ścianach (układ prosty, 1/2 cegiełka, jodełka) oraz eksport PDF A4."
+  canonicalPath="/pl/kalkulator-plytek"
+  hreflangs={hreflangs}
+  discipline="Glazura i Gres 3D"
+  heading="Kalkulator Płytek i Gresu: Paczki, Klej C2 i Fuga (3D)"
+  subtitle="Sprawdź zapotrzebowanie na paczki płytek, worki elastycznego kleju C2 i fugę w mm oraz obejrzyj dokładną mapę docinek na interaktywnym modelu 3D."
+  jsonLd={jsonLd}
+>
+  <TileStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Zapas na docinki i zużycie kleju C2TE</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Dla układu prostego przyjmuje się zazwyczaj 8–10% zapasu na docinki, a przy układaniu w karo lub cegiełkę 12–15%. Paca zębata 8–10 mm zużywa ok. 4–5 kg kleju C2 na m². Zobacz pozostałe narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">polskim centrum kalkulatorów (/pl)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

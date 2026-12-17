@@ -47,6 +47,20 @@ export interface UiStrings {
   widthLabel: string;
   heightLabel: string;
   exportGlb: string;
+  dimensionsTitle: string;
+  summaryTitle: string;
+  depthLabel: string;
+  areaLabel: string;
+  embedWidget: string;
+  presetsLabel: string;
+  patternLabel: string;
+  boardTypeLabel: string;
+  finishLevelLabel: string;
+  resetDefaults: string;
+  openFullStudio: string;
+  partnerCtaPrefix: string;
+  offlineLabel: string;
+  savedToBom: string;
 }
 
 export const UI_STRINGS: Record<UiLang, UiStrings> = {
@@ -95,6 +109,20 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     widthLabel: "Width",
     heightLabel: "Height",
     exportGlb: "3D .GLB",
+    dimensionsTitle: "Dimensions",
+    summaryTitle: "Order Summary",
+    depthLabel: "Depth / Thickness",
+    areaLabel: "Area",
+    embedWidget: "Embed",
+    presetsLabel: "Presets",
+    patternLabel: "Layout Pattern",
+    boardTypeLabel: "Board Type",
+    finishLevelLabel: "Finish Level",
+    resetDefaults: "Reset",
+    openFullStudio: "Open full studio",
+    partnerCtaPrefix: "Shop materials at",
+    offlineLabel: "Offline",
+    savedToBom: "Saved to Project BOM",
   },
   de: {
     lang: "de",
@@ -141,6 +169,20 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     widthLabel: "Breite",
     heightLabel: "Höhe",
     exportGlb: "3D .GLB",
+    dimensionsTitle: "Abmessungen",
+    summaryTitle: "Bestellübersicht",
+    depthLabel: "Stärke / Dicke",
+    areaLabel: "Fläche",
+    embedWidget: "Einbetten",
+    presetsLabel: "Vorlagen",
+    patternLabel: "Verlegemuster",
+    boardTypeLabel: "Plattentyp",
+    finishLevelLabel: "Qualitätsstufe (Q1–Q4)",
+    resetDefaults: "Zurücksetzen",
+    openFullStudio: "Studio öffnen",
+    partnerCtaPrefix: "Material kaufen bei",
+    offlineLabel: "Offline",
+    savedToBom: "In Projektliste gespeichert",
   },
   es: {
     lang: "es",
@@ -187,6 +229,20 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     widthLabel: "Ancho",
     heightLabel: "Alto",
     exportGlb: "3D .GLB",
+    dimensionsTitle: "Dimensiones",
+    summaryTitle: "Resumen de Pedido",
+    depthLabel: "Espesor",
+    areaLabel: "Superficie",
+    embedWidget: "Incrustar",
+    presetsLabel: "Preajustes",
+    patternLabel: "Patrón de colocación",
+    boardTypeLabel: "Tipo de placa",
+    finishLevelLabel: "Nivel de acabado",
+    resetDefaults: "Restablecer",
+    openFullStudio: "Abrir estudio",
+    partnerCtaPrefix: "Comprar materiales en",
+    offlineLabel: "Sin conexión",
+    savedToBom: "Guardado en el proyecto",
   },
   pl: {
     lang: "pl",
@@ -233,6 +289,20 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     widthLabel: "Szerokość",
     heightLabel: "Wysokość",
     exportGlb: "3D .GLB",
+    dimensionsTitle: "Wymiary",
+    summaryTitle: "Podsumowanie Zamówienia",
+    depthLabel: "Grubość",
+    areaLabel: "Powierzchnia",
+    embedWidget: "Osadź widżet",
+    presetsLabel: "Szablony",
+    patternLabel: "Układ",
+    boardTypeLabel: "Typ płyty",
+    finishLevelLabel: "Poziom wykończenia",
+    resetDefaults: "Resetuj",
+    openFullStudio: "Otwórz studio",
+    partnerCtaPrefix: "Kup materiały w",
+    offlineLabel: "Offline",
+    savedToBom: "Zapisano w projekcie",
   },
   fr: {
     lang: "fr",
@@ -279,6 +349,20 @@ export const UI_STRINGS: Record<UiLang, UiStrings> = {
     widthLabel: "Largeur",
     heightLabel: "Hauteur",
     exportGlb: "3D .GLB",
+    dimensionsTitle: "Dimensions",
+    summaryTitle: "Récapitulatif Commande",
+    depthLabel: "Épaisseur",
+    areaLabel: "Surface",
+    embedWidget: "Intégrer",
+    presetsLabel: "Modèles",
+    patternLabel: "Calepinage",
+    boardTypeLabel: "Type de plaque",
+    finishLevelLabel: "Niveau de finition",
+    resetDefaults: "Réinitialiser",
+    openFullStudio: "Ouvrir le studio",
+    partnerCtaPrefix: "Acheter les matériaux chez",
+    offlineLabel: "Hors ligne",
+    savedToBom: "Ajouté au projet",
   },
 };
 

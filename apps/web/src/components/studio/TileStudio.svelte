@@ -574,7 +574,7 @@
               class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
             >
               <Code2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Embed
+              {ui.embedWidget}
             </button>
           {/if}
         </div>
@@ -671,7 +671,7 @@
           onclick={() => (showMathProof = !showMathProof)}
           class="flex w-full items-center justify-between text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
-          <span>How we calculated this (Math Proof)</span>
+          <span>{ui.mathProof}</span>
           <ChevronDown class="h-4 w-4 transition-transform {showMathProof ? 'rotate-180' : ''}" />
         </button>
         {#if showMathProof}

@@ -1,0 +1,45 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/concrete-calculator" },
+  { lang: "de", path: "/de/betonrechner" },
+  { lang: "fr", path: "/fr/calculateur-beton" },
+  { lang: "es", path: "/es/calculadora-hormigon" },
+  { lang: "pl", path: "/pl/kalkulator-betonu" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Kalkulator Betonu 3D (m³ i worki 25 kg)",
+  inLanguage: "pl",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/pl/kalkulator-betonu`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="pl"
+  title={`Kalkulator Betonu (m³, worki 25 kg i zbrojenie) — ${SITE_CONFIG.name}`}
+  description="Darmowy kalkulator betonu w jednostkach metrycznych: oblicz m³ betonu towarowego z gruszki lub liczbę worków 25 kg na płytę, ławę fundamentową, słupki i schody z widokiem 3D."
+  canonicalPath="/pl/kalkulator-betonu"
+  hreflangs={hreflangs}
+  discipline="Beton i Fundamenty"
+  heading="Kalkulator Betonu: Płyta, Ława i Słupki (m³ / worki 25 kg)"
+  subtitle="Oblicz dokładną objętość mieszanki C20/25 w m³, liczbę worków 25 kg, podbudowę z tłucznia i zbrojenie — z przekrojem 3D i eksportem PDF A4."
+  jsonLd={jsonLd}
+>
+  <ConcreteStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Wydajność worków 25 kg i zamawianie betonowozu (Polska / UE)</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Jeden worek suchego betonu B20/B25 o wadze 25 kg daje około 12,5 litra gotowej mieszanki (80 worków na 1 m³). Przy zapotrzebowaniu powyżej 1,5 m³ bardziej opłacalne jest zamówienie betonu towarowego z gruszki. Wszystkie polskie narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">centrum kalkulatorów (/pl)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

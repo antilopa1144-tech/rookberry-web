@@ -124,3 +124,26 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Expanded programmatic `/templates` catalog to 40 real-world builds and wired lazy `GLTFExporter` `.glb` export across `FloorCutaway3D`, `DeckCutaway3D`, `ConcreteCutaway3D`, and `Room3DPlanner`.
 - [x] **Wave 40 — Bundle Hygiene Audit, Master Deploy & Final Live Production QA**:
   - Verified zero eager `three` / `pdfjs-dist` imports, full monorepo verification, Cloudflare deploy, and live desktop/mobile browser QA across all new flagship routes.
+
+## Phase F — DeepSeek V4.1 Flash AI, Offline PWA, Photo Markup, Trade Assemblies, 14 EU Pages & B2B Partner Portal (Waves 41–50)
+
+- [x] **Wave 41 — DeepSeek V4.1 Flash Multi-Engine AI Core (`worker.ts`, `deploy-cloudflare.yml`)**:
+  - Integrated DeepSeek V4.1 Flash (`deepseek-flash` Multimodal + JSON mode) as primary AI provider with automatic Workers AI fallback and GitHub Actions secret synchronization.
+- [x] **Wave 42 — Hybrid Blueprint Auto-Takeoff (`plan-cv.ts`, `/api/ai/plan-detect`, `PlanTakeoffStudio.svelte`)**:
+  - Combined fast zero-DOM Canvas flood-fill polygon detection with DeepSeek Vision room labeling, scale calibration, door/fixture pin placement, and offline CV fallback.
+- [x] **Wave 43 — Batch 12 Deploy & Live Auto-Takeoff QA**:
+  - Verified `aiProvider: "deepseek-v4.1-flash"` on live `/api/health` and live browser AI plan auto-detection on `/tools/plan-takeoff`.
+- [x] **Wave 44 — Offline-First Jobsite PWA (`public/sw.js`, `BaseLayout.astro`, `WorkspaceLayout.astro`, `RegionalBar.svelte`)**:
+  - Added Service Worker caching static assets (stale-while-revalidate) and calculator pages (network-first fallback) while keeping `/api/*` and `/q/*` network-only, plus live offline status indicator.
+- [x] **Wave 45 — Jobsite Photos & Freehand Markup + PDF & Hosted Quote Embed (`db.ts`, `JobsitePhotoMarkup.svelte`, `pdf-export.ts`, `worker-quotes.ts`)**:
+  - Added Dexie `v4` `projectPhotos` storage, compressed upload & pointer stroke markup editor (up to 4 photos/project), 2-column grid embedding in Client Proposal PDFs and `/q/<id>` quotes.
+- [x] **Wave 46 — Regional Starter Trade Assemblies & Custom BOM Kits (`starter-assemblies.ts`, `AssembliesBar.svelte`, `ProjectBomWorkspace.svelte`)**:
+  - Added US/UK/EU starter remodel kits, custom saved BOM kits in IndexedDB, workspace backup inclusion, and live 1-click insertion into `/projects`.
+- [x] **Wave 47 — Deeper Studio Localization & 8 Additional Native EU Calculators**:
+  - Extended 5-locale UI strings (`58` keys), added `initialMarket` to `DeckStudio` and `DrywallStudio`, launched `/de/terrassenrechner`, `/de/trockenbaurechner`, `/fr/calculateur-terrasse`, `/fr/calculateur-placo`, `/es/calculadora-tarima`, `/es/calculadora-pladur`, `/pl/kalkulator-betonu`, and `/pl/kalkulator-plytek` (`14` native EU routes total).
+- [x] **Wave 48 — B2B Partner & Supplier Widget Portal (`/partners`, `PartnerWidgetConfigurator.svelte`, `EmbedLayout.astro`)**:
+  - Added HTTPS-validated `?partner=&ctaUrl=` store CTA bar in `EmbedLayout` and self-serve supplier iframe configurator on `/partners`.
+- [x] **Wave 49 — Bundle Hygiene & Full Monorepo Verification**:
+  - Confirmed zero eager `three` / `pdfjs-dist` imports, `58/58` i18n parity, unit tests, Astro/TS typecheck, static build, and SEO audit.
+- [x] **Wave 50 — Master Phase F Production Deploy & Multi-Page Live QA**:
+  - Deployed Batch 14 to Cloudflare Workers and verified live desktop & mobile experiences across AI plan takeoff, `/partners`, native DE/PL calculators, and `/projects`.

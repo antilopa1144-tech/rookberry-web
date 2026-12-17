@@ -36,6 +36,12 @@ const fullToolUrl = new URL(sourcePath, SITE_CONFIG.url).toString();
     <main>
       <slot />
     </main>
+    <div id="partner-cta-bar" hidden class="mx-3 my-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-brass)]/45 bg-[var(--accent-brass-soft)] px-3.5 py-2 text-xs">
+      <span id="partner-cta-label" class="font-semibold text-[var(--text-primary)]"></span>
+      <a id="partner-cta-link" href="https://rookberry.com" target="_blank" rel="noopener noreferrer" class="rounded-full bg-[var(--accent-brass)] px-3 py-1 font-semibold text-white hover:opacity-90">
+        Order Materials →
+      </a>
+    </div>
     <footer class="p-3 flex items-center justify-between border-t border-[var(--border-structural)] pt-2 text-[11px] text-[var(--text-secondary)]">
       <span>{SITE_CONFIG.embedAttributionLabel}</span>
       <a
@@ -49,6 +55,24 @@ const fullToolUrl = new URL(sourcePath, SITE_CONFIG.url).toString();
     </footer>
     <script is:inline>
       (() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const partnerRaw = (params.get("partner") || "").trim().slice(0, 60);
+          const ctaRaw = (params.get("ctaUrl") || "").trim();
+          if (partnerRaw && ctaRaw) {
+            const parsed = new URL(ctaRaw);
+            if (parsed.protocol === "https:" && parsed.hostname) {
+              const bar = document.getElementById("partner-cta-bar");
+              const lbl = document.getElementById("partner-cta-label");
+              const lnk = document.getElementById("partner-cta-link");
+              if (bar && lbl && lnk) {
+                lbl.textContent = "Materials & pricing via " + partnerRaw;
+                lnk.setAttribute("href", parsed.toString());
+                bar.removeAttribute("hidden");
+              }
+            }
+          }
+        } catch {}
         const sendHeight = () => {
           const h = document.documentElement.scrollHeight;
           window.parent?.postMessage({ type: "rookberry:resize", height: h }, "*");

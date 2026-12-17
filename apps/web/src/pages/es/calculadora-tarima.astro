@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DeckStudio from "../../components/studio/DeckStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/deck-calculator" },
+  { lang: "de", path: "/de/terrassenrechner" },
+  { lang: "fr", path: "/fr/calculateur-terrasse" },
+  { lang: "es", path: "/es/calculadora-tarima" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Calculadora de Tarima Exterior y Pérgola 3D",
+  inLanguage: "es",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/es/calculadora-tarima`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="es"
+  title={`Calculadora de Tarima Exterior (Lamas, Rastreles y Grapas) — ${SITE_CONFIG.name}`}
+  description="Calculadora métrica gratuita de tarima exterior de madera o composite WPC: lamas necesarias, rastreles, grapas ocultas, tornillería inox y vista 3D con PDF A4."
+  canonicalPath="/es/calculadora-tarima"
+  hreflangs={hreflangs}
+  discipline="Madera y Terrazas"
+  heading="Calculadora de Tarima Exterior: Lamas, Rastreles y Grapas"
+  subtitle="Calcula lamas de madera tratada o composite WPC, rastreles de apoyo, tornillería inoxidable y merma de corte con vista 3D y exportación PDF A4."
+  jsonLd={jsonLd}
+>
+  <DeckStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Separación de rastreles y junta de dilatación</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Para tarima tecnológica WPC se recomienda una separación entre rastreles de 350–400 mm y juntas de 5 mm para drenaje y dilatación térmica. Consulta el resto de herramientas métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

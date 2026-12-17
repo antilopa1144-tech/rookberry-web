@@ -186,7 +186,7 @@
         Jobsite Photos &amp; Markup ({photos.length}/4)
       </div>
       <p class="text-[11px] text-[var(--text-secondary)]">
-        Attached to Client Proposal PDF and hosted `/q/` quote link.
+        Attached to Client Proposal PDF and hosted client quote link.
       </p>
     </div>
     <button

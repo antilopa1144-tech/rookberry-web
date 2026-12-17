@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DeckStudio from "../../components/studio/DeckStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/deck-calculator" },
+  { lang: "de", path: "/de/terrassenrechner" },
+  { lang: "fr", path: "/fr/calculateur-terrasse" },
+  { lang: "es", path: "/es/calculadora-tarima" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Calculateur Terrasse Bois & Composite 3D",
+  inLanguage: "fr",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/fr/calculateur-terrasse`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="fr"
+  title={`Calculateur Terrasse (Lames Bois/Composite, Lambourdes & Clips) — ${SITE_CONFIG.name}`}
+  description="Calculateur gratuit de terrasse en mètres : nombre exact de lames bois ou composite, lambourdes (entraxe 40 cm), plots, vis inox et plan de pose 3D avec export PDF A4."
+  canonicalPath="/fr/calculateur-terrasse"
+  hreflangs={hreflangs}
+  discipline="Terrasse & Menuiserie"
+  heading="Calculateur Terrasse : Lames, Lambourdes & Quincaillerie"
+  subtitle="Calculez vos lames bois ou composite, lambourdes d'ossature, visserie inox et pertes de coupe — avec vue 3D et export PDF A4."
+  jsonLd={jsonLd}
+>
+  <DeckStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Entraxe des lambourdes &amp; joints de dilatation (DTU 51.4)</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Respectez un entraxe maximal de 400 mm pour les lames composites ou exotiques (450–500 mm pour le pin classe 4) et un jeu de 5 à 6 mm entre lames. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

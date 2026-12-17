@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/drywall-calculator" },
+  { lang: "de", path: "/de/trockenbaurechner" },
+  { lang: "fr", path: "/fr/calculateur-placo" },
+  { lang: "es", path: "/es/calculadora-pladur" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Calculateur Placo BA13 (Plaques, Bande à Joint & Vis)",
+  inLanguage: "fr",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/fr/calculateur-placo`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="fr"
+  title={`Calculateur Placo BA13 (Plaques, Enduit & Vis TTPC) — ${SITE_CONFIG.name}`}
+  description="Calculateur gratuit de placoplâtre BA13 : surface nette, nombre de plaques 120×250 cm, vis TTPC, bande à joint, enduit et plan d'élévation avec export PDF A4."
+  canonicalPath="/fr/calculateur-placo"
+  hreflangs={hreflangs}
+  discipline="Plâtrerie & Isolation"
+  heading="Calculateur Placo BA13 : Plaques, Enduit à Joint & Vis"
+  subtitle="Calculez exactement vos plaques BA13 standard ou hydrofuges, déductions portes/fenêtres, enduit de lissage et visserie — avec export PDF A4."
+  jsonLd={jsonLd}
+>
+  <DrywallStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Formats standards BA13 &amp; entraxe ossature</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      En France et Belgique, les plaques BA13 mesurent couramment 1200 × 2500 mm (3,0 m²) pour une pose sur montants espacés de 600 mm (ou 400 mm en plafond). Accédez à tous nos outils sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

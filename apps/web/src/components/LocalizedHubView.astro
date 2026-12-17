@@ -56,24 +56,36 @@ const faqJsonLd = {
       <p class="max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
         {content.heroSubtitle}
       </p>
-      {(hubLang === "de" || hubLang === "fr" || hubLang === "es") && (
+      {(hubLang === "de" || hubLang === "fr" || hubLang === "es" || hubLang === "pl") && (
         <div class="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
           {hubLang === "de" && (
             <>
               <a href="/de/betonrechner" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Betonrechner DIN →</a>
               <a href="/de/fliesenrechner" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Fliesenrechner 3D →</a>
+              <a href="/de/terrassenrechner" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Terrassenrechner →</a>
+              <a href="/de/trockenbaurechner" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Trockenbaurechner GKB →</a>
             </>
           )}
           {hubLang === "fr" && (
             <>
               <a href="/fr/calculateur-beton" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Calculateur Béton m³ →</a>
               <a href="/fr/calculateur-carrelage" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Calculateur Carrelage 3D →</a>
+              <a href="/fr/calculateur-terrasse" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Calculateur Terrasse →</a>
+              <a href="/fr/calculateur-placo" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Calculateur Placo BA13 →</a>
             </>
           )}
           {hubLang === "es" && (
             <>
               <a href="/es/calculadora-hormigon" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Calculadora Hormigón m³ →</a>
               <a href="/es/calculadora-azulejos" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Calculadora Azulejos 3D →</a>
+              <a href="/es/calculadora-tarima" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Calculadora Tarima →</a>
+              <a href="/es/calculadora-pladur" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Calculadora Pladur PYL →</a>
+            </>
+          )}
+          {hubLang === "pl" && (
+            <>
+              <a href="/pl/kalkulator-betonu" class="rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1 text-[var(--accent-brass)] hover:underline">Kalkulator Betonu m³ →</a>
+              <a href="/pl/kalkulator-plytek" class="rounded-full border border-[var(--accent-blueprint)]/50 bg-[var(--accent-blueprint-soft)] px-3 py-1 text-[var(--accent-blueprint)] hover:underline">Kalkulator Płytek 3D →</a>
             </>
           )}
         </div>

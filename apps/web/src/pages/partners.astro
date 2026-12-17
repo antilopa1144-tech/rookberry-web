@@ -1,0 +1,54 @@
+---
+import { SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PartnerWidgetConfigurator from "../components/studio/PartnerWidgetConfigurator.svelte";
+
+const embeds = import.meta.glob("./embed/*.astro");
+const widgets = TOOL_CATALOG.flatMap((tool) => {
+  const slug = tool.href.split("/").pop();
+  return slug && `./embed/${slug}.astro` in embeds
+    ? [{ title: tool.title, href: tool.href, path: `/embed/${slug}`, description: tool.shortDesc }]
+    : [];
+});
+---
+
+<BaseLayout
+  title={`B2B Partner & Supplier Calculators | ${SITE_CONFIG.name}`}
+  canonicalPath="/partners"
+  description="Embed free, zero-tracking material calculators on lumber yards, tile showrooms, and contractor supply sites with your own custom shop CTA link."
+>
+  <div class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <p class="font-mono-num text-xs font-semibold uppercase tracking-widest text-[var(--accent-brass)]">
+      B2B Partner Program · {widgets.length} calculators ready
+    </p>
+    <h1 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+      Supplier &amp; Partner Calculator Portal
+    </h1>
+    <p class="mt-3 max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">
+      Add interactive US, UK, or EU material calculators directly to product pages or trade guides. No cookies, no lead harvesting, and optional direct "Order Materials" store links back to your catalog.
+    </p>
+
+    <PartnerWidgetConfigurator {widgets} client:load />
+
+    <section class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="surface-card p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">Cut Returns &amp; Sizing Mistakes</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Shoppers calculate exact boxes, bags, lengths, or m³ with regional waste allowances before checking out.
+        </p>
+      </div>
+      <div class="surface-card p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">Bring Your Own Store CTA</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Pass your store name and HTTPS category link so customers click straight into your concrete, tile, or decking SKUs.
+        </p>
+      </div>
+      <div class="surface-card p-5">
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">Static Edge Reliability</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Served from Cloudflare edge assets with zero ad scripts, zero third-party cookies, and instant mobile responsiveness.
+        </p>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
