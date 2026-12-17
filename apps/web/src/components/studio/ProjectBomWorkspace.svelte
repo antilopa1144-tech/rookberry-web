@@ -108,7 +108,22 @@
     status: "pending" | "approved";
     signerName?: string;
     approvedAt?: string;
+    viewCount?: number;
+    firstViewedAt?: string;
+    changeOrders?: Array<{ id: string; title: string; amount: number; status: "pending" | "approved" }>;
+    clientComments?: Array<{ id: string; author: string; text: string; createdAt: string }>;
   } | null>(null);
+
+  let coTitleInput = $state("");
+  let coAmountInput = $state(150);
+  let coBusy = $state(false);
+  let webhookTestBusy = $state(false);
+  let webhookTestMsg = $state<string | null>(null);
+
+  let cloudEmail = $state("");
+  let cloudPasscode = $state("");
+  let cloudBusy = $state(false);
+  let cloudStatus = $state<string | null>(null);
 
   let syncOpen = $state(false);
   let syncBusy = $state(false);
@@ -770,6 +785,13 @@
           taxPercent: quote.input.taxPercent,
           validDays: quoteSettings.validDays,
           notes: quoteSettings.notes,
+          depositPercent: quoteSettings.depositPercent ?? 0,
+          paymentLinkUrl: quoteSettings.paymentLinkUrl ?? "",
+          paymentInstructions: quoteSettings.paymentInstructions ?? "",
+          companyLicense: quoteSettings.companyLicense ?? "",
+          companyPhone: quoteSettings.companyPhone ?? "",
+          companyEmail: quoteSettings.companyEmail ?? "",
+          notifyWebhookUrl: quoteSettings.notifyWebhookUrl ?? "",
           locale: regionStore.uiLang === "en" ? REGION_PRESETS[projectMarket].locale : regionStore.uiLang,
           lines: quote.lines.map((l) => ({
             room: l.room,
@@ -785,15 +807,17 @@
           grandTotal: quote.grandTotal,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; id?: string; url?: string; error?: string };
+      const data = (await res.json()) as { ok?: boolean; id?: string; editToken?: string; url?: string; error?: string };
       if (!res.ok || !data.ok || !data.id || !data.url) {
         quotePublishError = data.error ?? "Could not publish live client link.";
         return;
       }
       quoteSettings.publishedQuoteId = data.id;
       quoteSettings.publishedQuoteUrl = data.url;
-      publishedApproval = { status: "pending" };
+      if (data.editToken) quoteSettings.publishedQuoteEditToken = data.editToken;
+      publishedApproval = { status: "pending", viewCount: 0, changeOrders: [], clientComments: [] };
       await persistQuoteSettings();
+      trackFunnelEvent("quote_published", { tool: "projects", market: projectMarket });
       backupStatus = `Live Client Quote published: ${data.url}`;
       setTimeout(() => (backupStatus = null), 3400);
     } catch {
@@ -810,17 +834,138 @@
       const res = await fetch(`/api/quotes/${encodeURIComponent(id)}`);
       const data = (await res.json()) as {
         ok?: boolean;
-        quote?: { status: "pending" | "approved"; approval?: { signerName: string; approvedAt: string } };
+        quote?: {
+          status: "pending" | "approved";
+          approval?: { signerName: string; approvedAt: string };
+          viewCount?: number;
+          firstViewedAt?: string;
+          changeOrders?: Array<{ id: string; title: string; amount: number; status: "pending" | "approved" }>;
+          clientComments?: Array<{ id: string; author: string; text: string; createdAt: string }>;
+        };
       };
       if (res.ok && data.ok && data.quote) {
         publishedApproval = {
           status: data.quote.status,
           signerName: data.quote.approval?.signerName,
           approvedAt: data.quote.approval?.approvedAt,
+          viewCount: data.quote.viewCount ?? 0,
+          firstViewedAt: data.quote.firstViewedAt,
+          changeOrders: data.quote.changeOrders ?? [],
+          clientComments: data.quote.clientComments ?? [],
         };
       }
     } catch {
       // Ignore refresh blip
+    }
+  }
+
+  async function addPublishedChangeOrder() {
+    const id = quoteSettings.publishedQuoteId;
+    const editToken = quoteSettings.publishedQuoteEditToken;
+    const title = coTitleInput.trim();
+    if (!id || !editToken || title.length < 2 || coBusy) return;
+    coBusy = true;
+    quotePublishError = null;
+    try {
+      const res = await fetch(`/api/quotes/${encodeURIComponent(id)}/change-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ editToken, title, amount: coAmountInput }),
+      });
+      const data = (await res.json()) as { ok?: boolean; changeOrders?: Array<{ id: string; title: string; amount: number; status: "pending" | "approved" }>; error?: string };
+      if (!res.ok || !data.ok) {
+        quotePublishError = data.error ?? "Failed to add change order.";
+        return;
+      }
+      coTitleInput = "";
+      if (publishedApproval) {
+        publishedApproval = { ...publishedApproval, changeOrders: data.changeOrders ?? [] };
+      } else {
+        await refreshPublishedQuoteStatus();
+      }
+    } catch {
+      quotePublishError = "Network error adding change order.";
+    } finally {
+      coBusy = false;
+    }
+  }
+
+  async function testWebhookAlert() {
+    const url = quoteSettings.notifyWebhookUrl?.trim();
+    if (!url || webhookTestBusy) return;
+    webhookTestBusy = true;
+    webhookTestMsg = null;
+    try {
+      const res = await fetch("/api/quotes/test-webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ webhookUrl: url }),
+      });
+      const data = (await res.json()) as { ok?: boolean; status?: number | null; error?: string };
+      webhookTestMsg = data.ok ? "Test alert delivered!" : (data.error ?? `Webhook returned status ${data.status ?? "error"}`);
+    } catch {
+      webhookTestMsg = "Could not reach webhook endpoint.";
+    } finally {
+      webhookTestBusy = false;
+    }
+  }
+
+  async function saveCloudWorkspace() {
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudStatus = null;
+    try {
+      const json = await exportWorkspaceBackupJson();
+      if (!json) {
+        cloudStatus = "Browser storage unavailable.";
+        return;
+      }
+      const res = await fetch("/api/workspace/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cloudEmail, passcode: cloudPasscode, backupJson: json }),
+      });
+      const data = (await res.json()) as { ok?: boolean; updatedAt?: string; isNewAccount?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        cloudStatus = data.error ?? "Cloud save failed.";
+        return;
+      }
+      cloudStatus = data.isNewAccount
+        ? `Cloud workspace created & synced (${new Date(data.updatedAt!).toLocaleTimeString()})`
+        : `Cloud workspace updated (${new Date(data.updatedAt!).toLocaleTimeString()})`;
+    } catch {
+      cloudStatus = "Network error saving cloud workspace.";
+    } finally {
+      cloudBusy = false;
+    }
+  }
+
+  async function loadCloudWorkspace() {
+    if (cloudBusy) return;
+    cloudBusy = true;
+    cloudStatus = null;
+    try {
+      const res = await fetch("/api/workspace/load", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cloudEmail, passcode: cloudPasscode }),
+      });
+      const data = (await res.json()) as { ok?: boolean; backupJson?: string; updatedAt?: string; error?: string };
+      if (!res.ok || !data.ok || !data.backupJson) {
+        cloudStatus = data.error ?? "Cloud load failed.";
+        return;
+      }
+      const restored = await importWorkspaceBackupJson(data.backupJson);
+      if (restored.ok) {
+        await refreshAll();
+        cloudStatus = `Restored ${restored.projectsRestored} project(s), ${restored.itemsRestored} item(s) from ${new Date(data.updatedAt!).toLocaleDateString()}.`;
+      } else {
+        cloudStatus = restored.error;
+      }
+    } catch {
+      cloudStatus = "Network error loading cloud workspace.";
+    } finally {
+      cloudBusy = false;
     }
   }
 
@@ -1151,6 +1296,46 @@
         {#if syncMessage}
           <p class="font-mono-num text-[11px] font-medium text-[var(--text-primary)]">{syncMessage}</p>
         {/if}
+
+        <div class="border-t border-[var(--border-structural)] pt-2.5">
+          <div class="text-xs font-semibold text-[var(--text-primary)]">Persistent Cloud Workspace (Email + Passcode · 365-day Sync)</div>
+          <p class="mb-2 text-[11px] text-[var(--text-secondary)]">Save and restore all projects, logos, and price books across devices using an email and 6+ char passcode.</p>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="email"
+              bind:value={cloudEmail}
+              placeholder="contractor@company.com"
+              aria-label="Cloud workspace email"
+              class="field-input w-52 px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="password"
+              bind:value={cloudPasscode}
+              placeholder="Passcode (6+ chars)"
+              aria-label="Cloud workspace passcode"
+              class="field-input w-40 px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onclick={saveCloudWorkspace}
+              disabled={cloudBusy || !cloudEmail.trim() || cloudPasscode.length < 6}
+              class="rounded-full bg-[var(--accent-blueprint)] px-3 py-1.5 font-semibold text-[var(--accent-blueprint-fg)] disabled:opacity-45"
+            >
+              Save Cloud
+            </button>
+            <button
+              type="button"
+              onclick={loadCloudWorkspace}
+              disabled={cloudBusy || !cloudEmail.trim() || cloudPasscode.length < 6}
+              class="rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] disabled:opacity-45"
+            >
+              Load Cloud
+            </button>
+          </div>
+          {#if cloudStatus}
+            <p class="font-mono-num mt-1.5 text-[11px] font-medium text-[var(--text-primary)]">{cloudStatus}</p>
+          {/if}
+        </div>
       </div>
     {/if}
 
@@ -1950,13 +2135,150 @@
                 class="inline-flex items-center gap-1 rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium"
               >
                 <RefreshCw class="h-3 w-3" />
-                Status: {publishedApproval?.status === "approved" ? `Approved (${publishedApproval.signerName})` : "Pending"}
+                {publishedApproval?.status === "approved"
+                  ? `Approved (${publishedApproval.signerName})`
+                  : (publishedApproval?.viewCount ?? 0) > 0
+                    ? `Viewed ${publishedApproval?.viewCount}×`
+                    : "Pending"}
               </button>
             </div>
+            {#if quoteSettings.publishedQuoteEditToken}
+              <div class="mt-2 space-y-2 border-t border-[var(--border-structural)] pt-2">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <input
+                    type="text"
+                    bind:value={coTitleInput}
+                    placeholder="Add-on / Change Order title"
+                    class="field-input flex-1 px-2 py-1 text-xs text-[var(--text-primary)]"
+                  />
+                  <input
+                    type="number"
+                    step="25"
+                    bind:value={coAmountInput}
+                    class="field-input font-mono-num w-24 px-2 py-1 text-right text-xs text-[var(--text-primary)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={coBusy || coTitleInput.trim().length < 2}
+                    onclick={addPublishedChangeOrder}
+                    class="rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-45"
+                  >
+                    + Change Order
+                  </button>
+                </div>
+                {#if publishedApproval?.changeOrders && publishedApproval.changeOrders.length > 0}
+                  <div class="space-y-1 text-[11px]">
+                    {#each publishedApproval.changeOrders as co (co.id)}
+                      <div class="flex items-center justify-between text-[var(--text-secondary)]">
+                        <span>CO: {co.title}</span>
+                        <span class="font-mono-num font-semibold {co.status === 'approved' ? 'text-emerald-700 dark:text-emerald-300' : ''}">
+                          {currencySymbol}{co.amount.toFixed(2)} ({co.status})
+                        </span>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+                {#if publishedApproval?.clientComments && publishedApproval.clientComments.length > 0}
+                  <div class="space-y-1 border-t border-[var(--border-structural)] pt-1.5 text-[11px]">
+                    <div class="font-semibold text-[var(--text-primary)]">Client Notes:</div>
+                    {#each publishedApproval.clientComments as cm (cm.id)}
+                      <div class="rounded bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-secondary)]">
+                        <strong class="text-[var(--text-primary)]">{cm.author}:</strong> {cm.text}
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/if}
           {/if}
           {#if quotePublishError}
             <p class="text-[11px] text-red-700 dark:text-red-300">{quotePublishError}</p>
           {/if}
+
+          <details class="border-t border-[var(--border-structural)] pt-2 text-xs">
+            <summary class="cursor-pointer font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+              Deposit Schedule, Contractor Info &amp; Instant Webhook Alerts
+            </summary>
+            <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+                Deposit Due (%)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="5"
+                  bind:value={quoteSettings.depositPercent}
+                  oninput={persistQuoteSettings}
+                  class="field-input font-mono-num px-2 py-1 text-xs text-[var(--text-primary)]"
+                />
+              </label>
+              <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+                HTTPS Payment Link (Stripe / PayPal)
+                <input
+                  type="url"
+                  bind:value={quoteSettings.paymentLinkUrl}
+                  oninput={persistQuoteSettings}
+                  placeholder="https://buy.stripe.com/..."
+                  class="field-input px-2 py-1 text-xs text-[var(--text-primary)]"
+                />
+              </label>
+              <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+                License # (shown on /q/ header)
+                <input
+                  type="text"
+                  bind:value={quoteSettings.companyLicense}
+                  oninput={persistQuoteSettings}
+                  placeholder="ROC #319422 / Insured"
+                  class="field-input px-2 py-1 text-xs text-[var(--text-primary)]"
+                />
+              </label>
+              <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+                Phone / Email (optional)
+                <input
+                  type="text"
+                  bind:value={quoteSettings.companyPhone}
+                  oninput={persistQuoteSettings}
+                  placeholder="(555) 234-8910"
+                  class="field-input px-2 py-1 text-xs text-[var(--text-primary)]"
+                />
+              </label>
+              <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)] sm:col-span-2">
+                Payment Instructions (Bank / Check / Zelle)
+                <input
+                  type="text"
+                  bind:value={quoteSettings.paymentInstructions}
+                  oninput={persistQuoteSettings}
+                  placeholder="30% deposit due on approval; balance due upon final walk-through."
+                  class="field-input px-2 py-1 text-xs text-[var(--text-primary)]"
+                />
+              </label>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
+                  Instant Webhook Alert URL (Slack, Discord, Zapier, Make)
+                  <div class="flex gap-1.5">
+                    <input
+                      type="url"
+                      bind:value={quoteSettings.notifyWebhookUrl}
+                      oninput={persistQuoteSettings}
+                      placeholder="https://hooks.slack.com/services/..."
+                      class="field-input flex-1 px-2 py-1 text-xs text-[var(--text-primary)]"
+                    />
+                    <button
+                      type="button"
+                      disabled={webhookTestBusy || !quoteSettings.notifyWebhookUrl?.trim()}
+                      onclick={testWebhookAlert}
+                      class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] disabled:opacity-45"
+                    >
+                      {webhookTestBusy ? "Sending..." : "Test Alert"}
+                    </button>
+                  </div>
+                </label>
+                {#if webhookTestMsg}
+                  <span class="font-mono-num text-[11px] text-[var(--text-secondary)]">{webhookTestMsg}</span>
+                {/if}
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="space-y-1.5">

@@ -5,6 +5,7 @@ export * from "./standards/materials";
 export * from "./engine/scenarios";
 export * from "./engine/packaging";
 export * from "./engine/quote";
+export * from "./engine/quote-pipeline";
 export * from "./engine/project-model";
 export * from "./engine/labor-benchmarks";
 export * from "./i18n/ui-strings";

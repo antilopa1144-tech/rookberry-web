@@ -1,7 +1,11 @@
 import {
+  dispatchWebhookAlert,
+  isSafePublicHttpsUrl,
   randomCode,
   recordKvTelemetry,
   renderHostedQuoteHtml,
+  type HostedChangeOrder,
+  type HostedQuoteComment,
   type HostedQuoteLine,
   type HostedQuoteRecord,
 } from "./src/worker-quotes";
@@ -432,7 +436,7 @@ const ROOM_PARSE_SCHEMA = {
 };
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
     const cf = (request as Request & { cf?: IncomingRequestCfProperties }).cf;
 
@@ -1287,6 +1291,32 @@ export default {
         return new Response("Quote link expired or not found.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
       }
       const record = JSON.parse(raw) as HostedQuoteRecord;
+      const ua = request.headers.get("User-Agent") ?? "";
+      const isPreview = url.searchParams.get("preview") === "1";
+      const isBot = /bot|crawler|spider|preview|lighthouse/i.test(ua);
+      if (!isPreview && !isBot) {
+        const prevViews = record.viewCount ?? 0;
+        const nowIso = new Date().toISOString();
+        record.viewCount = prevViews + 1;
+        record.firstViewedAt ??= nowIso;
+        record.lastViewedAt = nowIso;
+        ctx.waitUntil(
+          env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 }),
+        );
+        if (prevViews === 0 && record.notifyWebhookUrl) {
+          ctx.waitUntil(
+            dispatchWebhookAlert(record.notifyWebhookUrl, {
+              event: "quote_viewed",
+              quoteId: record.id,
+              quoteNumber: record.quoteNumber,
+              projectName: record.projectName,
+              clientName: record.clientName,
+              message: `👀 ${record.clientName} opened Quote #${record.quoteNumber} (${record.projectName}) — ${url.origin}/q/${record.id}`,
+              quoteUrl: `${url.origin}/q/${record.id}`,
+            }),
+          );
+        }
+      }
       return new Response(renderHostedQuoteHtml(record), {
         status: 200,
         headers: {
@@ -1325,11 +1355,18 @@ export default {
         };
       });
       const id = randomCode(8);
+      const editToken = randomCode(16);
+      const safePay = isSafePublicHttpsUrl(d.paymentLinkUrl);
+      const safeHook = isSafePublicHttpsUrl(d.notifyWebhookUrl);
       const record: HostedQuoteRecord = {
         id,
+        editToken,
         quoteNumber: typeof d.quoteNumber === "string" && d.quoteNumber.trim() ? d.quoteNumber.trim().slice(0, 32) : `Q-${id.slice(0, 4)}`,
         projectName: typeof d.projectName === "string" ? d.projectName.slice(0, 80) : "Project Estimate",
         companyName: typeof d.companyName === "string" ? d.companyName.slice(0, 80) : "Contractor Estimate",
+        companyLicense: typeof d.companyLicense === "string" ? d.companyLicense.trim().slice(0, 48) : undefined,
+        companyPhone: typeof d.companyPhone === "string" ? d.companyPhone.trim().slice(0, 32) : undefined,
+        companyEmail: typeof d.companyEmail === "string" ? d.companyEmail.trim().slice(0, 80) : undefined,
         clientName: typeof d.clientName === "string" ? d.clientName.slice(0, 80) : "Client",
         currencyCode: typeof d.currencyCode === "string" ? d.currencyCode.slice(0, 6) : "USD",
         currencySymbol: typeof d.currencySymbol === "string" ? d.currencySymbol.slice(0, 4) : "$",
@@ -1343,15 +1380,45 @@ export default {
         preTaxSubtotal: Math.max(0, Number(d.preTaxSubtotal) || 0),
         taxAmount: Math.max(0, Number(d.taxAmount) || 0),
         grandTotal: Math.max(0, Number(d.grandTotal) || 0),
+        depositPercent: Math.max(0, Math.min(100, Math.round(Number(d.depositPercent) || 0))),
+        paymentLinkUrl: safePay ?? undefined,
+        paymentInstructions: typeof d.paymentInstructions === "string" ? d.paymentInstructions.trim().slice(0, 400) : undefined,
+        notifyWebhookUrl: safeHook ?? undefined,
+        viewCount: 0,
+        changeOrders: [],
+        clientComments: [],
         createdAt: new Date().toISOString(),
         status: "pending",
       };
       await env.WAITLIST_KV.put(`quote:${id}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
       await recordKvTelemetry(env.WAITLIST_KV, "quote_published");
-      return jsonResponse({ ok: true, id, url: `${url.origin}/q/${id}` });
+      return jsonResponse({ ok: true, id, editToken, url: `${url.origin}/q/${id}` });
     }
 
-    // Hosted Quote Status / Approval API: GET /api/quotes/:id and POST /api/quotes/:id/approve
+    // Webhook Alert Self-Test: POST /api/quotes/test-webhook
+    if (url.pathname === "/api/quotes/test-webhook" && request.method === "POST") {
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Rate limited." }, 429);
+      }
+      const body = await parseJsonRequest(request, 8 * 1024);
+      if (!body.ok) return body.response;
+      const safeUrl = isSafePublicHttpsUrl(body.data.webhookUrl);
+      if (!safeUrl) {
+        return jsonResponse({ ok: false, error: "Webhook URL must be a valid public HTTPS endpoint." }, 400);
+      }
+      const sent = await dispatchWebhookAlert(safeUrl, {
+        event: "webhook_test",
+        quoteId: "TEST",
+        quoteNumber: "Q-TEST",
+        projectName: "Rookberry Webhook Test",
+        clientName: "Test Client",
+        message: "✅ Rookberry Quote Alerts connected! You will be notified when clients view, comment, or sign a quote.",
+      });
+      return jsonResponse({ ok: sent.delivered, status: sent.status ?? null });
+    }
+
+    // Hosted Quote Pipeline API: /api/quotes/:id/...
     if (url.pathname.startsWith("/api/quotes/")) {
       if (!env.WAITLIST_KV) {
         return jsonResponse({ ok: false, error: "Quote storage unavailable." }, 503);
@@ -1379,15 +1446,204 @@ export default {
         };
         await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
         await recordKvTelemetry(env.WAITLIST_KV, "quote_approved");
+        if (record.notifyWebhookUrl) {
+          ctx.waitUntil(
+            dispatchWebhookAlert(record.notifyWebhookUrl, {
+              event: "quote_approved",
+              quoteId: record.id,
+              quoteNumber: record.quoteNumber,
+              projectName: record.projectName,
+              clientName: signerName,
+              message: `✅ Quote #${record.quoteNumber} APPROVED & SIGNED by ${signerName} (${record.currencySymbol}${record.grandTotal.toFixed(2)}) — ${url.origin}/q/${record.id}`,
+              quoteUrl: `${url.origin}/q/${record.id}`,
+            }),
+          );
+        }
         return jsonResponse({ ok: true, status: record.status, approval: record.approval });
+      }
+      if (rest.endsWith("/comment") && request.method === "POST") {
+        const rate = checkRateLimit(request);
+        if (!rate.allowed) return jsonResponse({ ok: false, error: "Rate limited." }, 429);
+        const qId = rest.slice(0, -"/comment".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+        const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const body = await parseJsonRequest(request, 12 * 1024);
+        if (!body.ok) return body.response;
+        const author = typeof body.data.author === "string" ? body.data.author.trim().slice(0, 80) : "";
+        const text = typeof body.data.text === "string" ? body.data.text.trim().slice(0, 500) : "";
+        if (author.length < 2 || text.length < 2) {
+          return jsonResponse({ ok: false, error: "Name and comment note are required." }, 400);
+        }
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        const comment: HostedQuoteComment = {
+          id: randomCode(6),
+          author,
+          text,
+          createdAt: new Date().toISOString(),
+        };
+        record.clientComments = [...(record.clientComments ?? []).slice(-30), comment];
+        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+        if (record.notifyWebhookUrl) {
+          ctx.waitUntil(
+            dispatchWebhookAlert(record.notifyWebhookUrl, {
+              event: "quote_comment",
+              quoteId: record.id,
+              quoteNumber: record.quoteNumber,
+              projectName: record.projectName,
+              clientName: author,
+              message: `💬 ${author} left a note on Quote #${record.quoteNumber}: "${text.slice(0, 160)}"`,
+              quoteUrl: `${url.origin}/q/${record.id}`,
+            }),
+          );
+        }
+        return jsonResponse({ ok: true, clientComments: record.clientComments });
+      }
+      if (rest.endsWith("/change-order") && request.method === "POST") {
+        const qId = rest.slice(0, -"/change-order".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+        const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const body = await parseJsonRequest(request, 12 * 1024);
+        if (!body.ok) return body.response;
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        const suppliedToken = typeof body.data.editToken === "string" ? body.data.editToken.trim() : "";
+        if (!record.editToken || suppliedToken !== record.editToken) {
+          return jsonResponse({ ok: false, error: "Unauthorized: invalid quote edit token." }, 403);
+        }
+        const title = typeof body.data.title === "string" ? body.data.title.trim().slice(0, 120) : "";
+        const amount = Math.round((Number(body.data.amount) || 0) * 100) / 100;
+        if (title.length < 2 || !Number.isFinite(amount) || amount < -100000 || amount > 500000) {
+          return jsonResponse({ ok: false, error: "Valid change order title and amount are required." }, 400);
+        }
+        const co: HostedChangeOrder = {
+          id: randomCode(6),
+          title,
+          amount,
+          createdAt: new Date().toISOString(),
+          status: "pending",
+        };
+        record.changeOrders = [...(record.changeOrders ?? []).slice(-24), co];
+        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+        return jsonResponse({ ok: true, changeOrder: co, changeOrders: record.changeOrders });
+      }
+      const coApproveMatch = /^([A-Za-z0-9_-]+)\/change-order\/([A-Za-z0-9_-]+)\/approve$/.exec(rest);
+      if (coApproveMatch && request.method === "POST") {
+        const qId = coApproveMatch[1]!.slice(0, 24);
+        const coId = coApproveMatch[2]!.slice(0, 24);
+        const raw = await env.WAITLIST_KV.get(`quote:${qId}`);
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const body = await parseJsonRequest(request, 8 * 1024);
+        if (!body.ok) return body.response;
+        const signerName = typeof body.data.signerName === "string" && body.data.signerName.trim().length >= 2
+          ? body.data.signerName.trim().slice(0, 80)
+          : "Client";
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        const list = record.changeOrders ?? [];
+        const target = list.find((c) => c.id === coId);
+        if (!target) return jsonResponse({ ok: false, error: "Change order not found." }, 404);
+        target.status = "approved";
+        target.approvedAt = new Date().toISOString();
+        target.signerName = signerName;
+        record.changeOrders = list;
+        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+        await recordKvTelemetry(env.WAITLIST_KV, "change_order_approved");
+        if (record.notifyWebhookUrl) {
+          ctx.waitUntil(
+            dispatchWebhookAlert(record.notifyWebhookUrl, {
+              event: "change_order_approved",
+              quoteId: record.id,
+              quoteNumber: record.quoteNumber,
+              projectName: record.projectName,
+              clientName: signerName,
+              message: `📝 Change Order "${target.title}" (${record.currencySymbol}${target.amount.toFixed(2)}) APPROVED on Quote #${record.quoteNumber} by ${signerName}`,
+              quoteUrl: `${url.origin}/q/${record.id}`,
+            }),
+          );
+        }
+        return jsonResponse({ ok: true, changeOrders: record.changeOrders });
       }
       if (request.method === "GET") {
         const qId = rest.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
         const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
         if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
         const record = JSON.parse(raw) as HostedQuoteRecord;
-        return jsonResponse({ ok: true, quote: { id: record.id, status: record.status, approval: record.approval, grandTotal: record.grandTotal } });
+        return jsonResponse({
+          ok: true,
+          quote: {
+            id: record.id,
+            status: record.status,
+            approval: record.approval,
+            grandTotal: record.grandTotal,
+            depositPercent: record.depositPercent ?? 0,
+            viewCount: record.viewCount ?? 0,
+            firstViewedAt: record.firstViewedAt,
+            lastViewedAt: record.lastViewedAt,
+            changeOrders: record.changeOrders ?? [],
+            clientComments: record.clientComments ?? [],
+          },
+        });
       }
+    }
+
+    // Persistent Cloud Workspace Account API (Email + Passcode on KV, 365-day sliding TTL)
+    if ((url.pathname === "/api/workspace/save" || url.pathname === "/api/workspace/load") && request.method === "POST") {
+      if (!env.WAITLIST_KV) {
+        return jsonResponse({ ok: false, error: "Cloud workspace storage unavailable." }, 503);
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Too many workspace requests." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+      }
+      const body = await parseJsonRequest(request, 550 * 1024);
+      if (!body.ok) return body.response;
+      const email = typeof body.data.email === "string" ? body.data.email.trim().toLowerCase() : "";
+      const passcode = typeof body.data.passcode === "string" ? body.data.passcode.trim() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) {
+        return jsonResponse({ ok: false, error: "Enter a valid email address." }, 400);
+      }
+      if (passcode.length < 6 || passcode.length > 120) {
+        return jsonResponse({ ok: false, error: "Passcode must be at least 6 characters." }, 400);
+      }
+      const emailKeyHash = await hashIpShort(`ws-email:${email}`);
+      const kvKey = `ws:${emailKeyHash}`;
+      const existingRaw = await env.WAITLIST_KV.get(kvKey);
+      const existing = existingRaw
+        ? (JSON.parse(existingRaw) as { email: string; salt: string; passcodeHash: string; updatedAt: string; backupJson: string })
+        : null;
+
+      if (url.pathname === "/api/workspace/load") {
+        if (!existing) {
+          return jsonResponse({ ok: false, error: "No saved cloud workspace found for this email." }, 404);
+        }
+        const candidateHash = await hashIpShort(`${existing.salt}:${passcode}`);
+        if (candidateHash !== existing.passcodeHash) {
+          return jsonResponse({ ok: false, error: "Incorrect passcode for this workspace." }, 401);
+        }
+        return jsonResponse({ ok: true, updatedAt: existing.updatedAt, backupJson: existing.backupJson });
+      }
+
+      const backupJson = typeof body.data.backupJson === "string" ? body.data.backupJson : "";
+      let parsedBackup: { format?: string; version?: number } | null = null;
+      try {
+        parsedBackup = JSON.parse(backupJson);
+      } catch {
+        return jsonResponse({ ok: false, error: "Invalid workspace backup JSON." }, 400);
+      }
+      if (!parsedBackup || parsedBackup.format !== "rookberry-backup" || parsedBackup.version !== 1) {
+        return jsonResponse({ ok: false, error: "Expected rookberry-backup v1 JSON." }, 400);
+      }
+      const salt = existing?.salt ?? randomCode(12);
+      const candidateHash = await hashIpShort(`${salt}:${passcode}`);
+      if (existing && candidateHash !== existing.passcodeHash) {
+        return jsonResponse({ ok: false, error: "Passcode does not match existing cloud workspace." }, 401);
+      }
+      const updatedAt = new Date().toISOString();
+      await env.WAITLIST_KV.put(
+        kvKey,
+        JSON.stringify({ email, salt, passcodeHash: candidateHash, updatedAt, backupJson }),
+        { expirationTtl: 60 * 60 * 24 * 365 },
+      );
+      await recordKvTelemetry(env.WAITLIST_KV, "sync_saved");
+      return jsonResponse({ ok: true, updatedAt, isNewAccount: !existing });
     }
 
     // Cross-Device Workspace Sync API: POST /api/sync & GET /api/sync/:code

@@ -17,6 +17,14 @@ export interface StoredQuoteSettings {
   whiteLabelPdf?: boolean;
   publishedQuoteId?: string;
   publishedQuoteUrl?: string;
+  publishedQuoteEditToken?: string;
+  depositPercent?: number;
+  paymentLinkUrl?: string;
+  paymentInstructions?: string;
+  companyLicense?: string;
+  companyPhone?: string;
+  companyEmail?: string;
+  notifyWebhookUrl?: string;
 }
 
 export interface StoredProject {
