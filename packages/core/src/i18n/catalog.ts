@@ -10,6 +10,15 @@ export interface ToolCatalogEntry {
 
 export const TOOL_CATALOG: ToolCatalogEntry[] = [
   {
+    id: "plan-takeoff",
+    href: "/tools/plan-takeoff",
+    category: "planners",
+    title: "Blueprint & Floorplan Takeoff Studio",
+    shortDesc: "Upload any PDF floorplan or sketch, calibrate scale in 2 clicks, trace rooms & walls, and export annotated BOM PDFs.",
+    badge: "PDF / Plan → BOM",
+    keywords: ["blueprint", "floorplan", "pdf", "takeoff", "scale", "trace", "polygon", "area", "planswift", "bluebeam", "plan"],
+  },
+  {
     id: "ai-takeoff",
     href: "/tools/ai-takeoff",
     category: "planners",
@@ -312,8 +321,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Berechne exakte Mengen, optimiere Verschnitt mit Sägeblattbreite (mm) und erstelle komplette Einkaufslisten für OBI, Hornbach oder Bauhaus — ohne Anmeldung, inkl. A4-PDF-Export. Hinweis: Die Rechner-Oberfläche startet auf Englisch mit voreingestellten EU-Metrik-Standards (mm / EUR / A4).",
     metricBadge: "EU-Metrik Standard · DIN & mm · A4 PDF",
     openToolCta: "Studio öffnen",
-    toolsHeading: "Alle 30 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
+    toolsHeading: "Alle 31 interaktiven Bau-Studios (EU-Metrik voreingestellt)",
     toolSummaries: {
+      "plan-takeoff": { title: "Grundriss- & PDF-Aufmaß-Studio", desc: "PDF-Bauplan oder Skizze hochladen, Maßstab kalibrieren, Flächen & Wände messen und Stückliste exportieren." },
       "ai-takeoff": { title: "KI-Projektkalkulator (AI Takeoff)", desc: "Projektbeschreibung eingeben und sofort komplette Stücklisten über mehrere Gewerke erhalten." },
       "room-takeoff": { title: "Komplett-Raumkalkulator (4 Gewerke → 1 Angebot)", desc: "Ein Raum-Aufmaß für Trockenbau, Wandfarbe, Fliesen und Sockelleisten in einer gemeinsamen Stückliste." },
       "board-foot": { title: "Schnittholz-Volumen & Board-Foot-Rechner", desc: "Holzvolumen aus gemischten Brettmaßen (mm oder Zoll), Verschnittzuschlag und Gesamtpreis berechnen." },
@@ -365,8 +375,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Calcula materiales exactos con margen de desperdicio, optimiza cortes en milímetros y exporta tu lista de compra para Leroy Merlin, Bricomart u Obramat en PDF A4. Nota: la interfaz de los estudios se abre en inglés con medidas métricas europeas (mm / EUR / A4).",
     metricBadge: "Estándar Métrico EU · mm / m² / m³ · PDF A4",
     openToolCta: "Abrir estudio",
-    toolsHeading: "Los 30 estudios interactivos (preconfigurados en métrico)",
+    toolsHeading: "Los 31 estudios interactivos (preconfigurados en métrico)",
     toolSummaries: {
+      "plan-takeoff": { title: "Medición sobre Planos y PDF", desc: "Sube cualquier plano PDF o foto, calibra la escala en 2 clics, mide superficies y genera tu presupuesto." },
       "ai-takeoff": { title: "Presupuesto IA por Descripción", desc: "Describe tu reforma y obtén al instante mediciones combinadas y enlaces preconfigurados." },
       "room-takeoff": { title: "Estudio Integral de Estancia (4 Partidas → 1 Presupuesto)", desc: "Mide la estancia una sola vez para calcular pladur, pintura, suelo y rodapié en una sola lista." },
       "board-foot": { title: "Volumen de Madera y Pies Tablares", desc: "Calcula volumen de madera de varias escuadrías, tablas de reserva y coste total." },
@@ -414,8 +425,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Policz dokładne ilości materiałów z zapasem, zoptymalizuj cięcie w milimetrach i wygeneruj listę zakupów do Castorama, Leroy Merlin lub Obi w PDF A4. Uwaga: interfejs kalkulatorów otwiera się po angielsku z europejskimi ustawieniami metrycznymi (mm / EUR / A4).",
     metricBadge: "Standard Metryczny EU · mm / m² / m³ · PDF A4",
     openToolCta: "Otwórz narzędzie",
-    toolsHeading: "Wszystkie 30 interaktywne kalkulatory (tryb metryczny)",
+    toolsHeading: "Wszystkie 31 interaktywnych kalkulatorów (tryb metryczny)",
     toolSummaries: {
+      "plan-takeoff": { title: "Przedmiar z Rzutu i PDF", desc: "Wgraj rzut PDF lub zdjęcie, wyskaluj w 2 kliknięciach, zmierz powierzchnie i wyeksportuj listę zakupów." },
       "ai-takeoff": { title: "Asystent Kosztorysu AI", desc: "Opisz remont własnymi słowami i wygeneruj zbiorczą listę materiałów jednym kliknięciem." },
       "room-takeoff": { title: "Kompleksowy Kosztorys Pokoju (4 Branże → 1 Wycena)", desc: "Jeden pomiar pokoju zasila jednocześnie płyty G-K, farbę, płytki i listwy przypodłogowe." },
       "board-foot": { title: "Objętość Tarcicy i Board Feet", desc: "Oblicz objętość drewna z różnych wymiarów desek, zapas całych sztuk i szacunkowy koszt." },
@@ -463,8 +475,9 @@ export const HUB_TRANSLATIONS: Record<HubLocale, LocalizedHubContent> = {
       "Estimez vos quantités exactes avec marge de coupe, optimisez vos débits au millimètre près et générez vos listes d'achats pour Leroy Merlin, Castorama ou Point.P en PDF A4 — directement dans votre navigateur.",
     metricBadge: "Standard Métrique EU · mm / m² / m³ · PDF A4",
     openToolCta: "Ouvrir l'outil",
-    toolsHeading: "Tous les 30 studios interactifs (préconfigurés en métrique EU)",
+    toolsHeading: "Tous les 31 studios interactifs (préconfigurés en métrique EU)",
     toolSummaries: {
+      "plan-takeoff": { title: "Métré sur Plan & PDF d'Architecte", desc: "Importez un plan PDF ou photo, calibrez l'échelle en 2 clics, tracez surfaces/murs et exportez le devis." },
       "ai-takeoff": { title: "Assistant Chiffrage IA", desc: "Décrivez votre chantier et obtenez instantanément une liste de matériaux multi-lots." },
       "room-takeoff": { title: "Devis Complet Pièce (8 Lots → 1 Devis)", desc: "Une seule prise de côtes pour ossature, placo, isolation, peinture, sol, carrelage, plinthes et éclairage." },
       "board-foot": { title: "Cubage Bois & Volume de Sciage", desc: "Calculez le volume exact de bois d'œuvre, pertes et coût estimatif." },

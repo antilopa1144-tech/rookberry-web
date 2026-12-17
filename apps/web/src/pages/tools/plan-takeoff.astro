@@ -1,0 +1,78 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import PlanTakeoffStudio from "../../components/studio/PlanTakeoffStudio.svelte";
+
+const pageUrl = `${SITE_CONFIG.url}/tools/plan-takeoff`;
+
+const faqs = [
+  {
+    q: "How does browser PDF blueprint takeoff work?",
+    a: "Drop any architectural PDF or floorplan image (PNG, JPG, WebP). Everything renders locally on your device using Canvas and PDF.js—nothing is uploaded to a server. Calibrate scale in two clicks along a known doorway or dimension, then trace areas, wall runs, and fixture pins.",
+  },
+  {
+    q: "Can I subtract closets, islands, or stair openings from floor areas?",
+    a: "Yes. Any polygon trace can be toggled as a Deduction so stair openings, cabinets, or islands are automatically subtracted from net square footage before converting to tile boxes, flooring cartons, drywall sheets, or paint.",
+  },
+  {
+    q: "What happens when I click Add All to Project BOM?",
+    a: "Every traced room and trade (flooring, tile, drywall walls, paint, baseboard trim, lighting, doors, concrete slab, roofing, or fencing) is added directly to your Rookberry Project BOM where you can apply markup, labor benchmarks, and export a signed /q/ client quote.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Blueprint & Floorplan PDF Takeoff Studio",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<WorkspaceLayout
+  title={`Blueprint & Floorplan PDF Takeoff Studio — ${SITE_CONFIG.name}`}
+  description="Upload any PDF floorplan or architectural sketch, calibrate scale in 2 clicks, trace polygons, walls & fixture pins, send measurements to Project BOM, and export an annotated blueprint PDF."
+  canonicalPath="/tools/plan-takeoff"
+  discipline="Blueprint Takeoff"
+  heading="Blueprint & Floorplan Takeoff Studio"
+  subtitle="Upload any PDF floorplan or sketch, calibrate scale in two clicks, trace areas/walls/pins directly on the plan, and generate a client-ready annotated takeoff PDF."
+  jsonLd={jsonLd}
+>
+  <PlanTakeoffStudio client:load />
+
+  <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div class="surface-card space-y-4 p-6 lg:col-span-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">From PDF Plan to Material Order in 3 Steps</h2>
+      <ol class="list-decimal space-y-2 pl-5 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <li><strong class="text-[var(--text-primary)]">Calibrate Scale:</strong> Click two endpoints across any known wall, doorway (36" / 900 mm), or scale bar and enter the real span.</li>
+        <li><strong class="text-[var(--text-primary)]">Trace Trades on Plan:</strong> Switch between Area polygons (flooring, tile, ceiling, slab, roof), Linear runs (walls, paint, trim, fence, gutter), and Pin counters (downlights, outlets, doors, posts).</li>
+        <li><strong class="text-[var(--text-primary)]">Export &amp; Quote:</strong> Click <em>Add All to Project BOM</em> or export a high-resolution <em>Annotated Blueprint PDF</em> with color-coded measurements and schedule.</li>
+      </ol>
+    </div>
+
+    <div class="surface-card space-y-4 p-6 lg:col-span-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <div class="space-y-3">
+        {faqs.map((f) => (
+          <details class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3 text-xs">
+            <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">{f.q}</summary>
+            <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</WorkspaceLayout>

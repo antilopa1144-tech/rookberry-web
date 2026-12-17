@@ -2697,3 +2697,97 @@ export async function downloadPanelLabelsPdf(options: {
   });
   triggerPdfDownload(bytes, "rookberry-part-labels.pdf");
 }
+
+export async function downloadAnnotatedPlanPdf(options: {
+  planTitle: string;
+  annotatedImageDataUrl: string;
+  mmPerPx: number;
+  summaryLine: string;
+  materials: Array<MaterialLineItem & { room?: string }>;
+  currencySymbol: string;
+  paperFormat: PaperFormat;
+}) {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
+  const [pageW, pageH] = getPageDimensions(options.paperFormat);
+  const page = doc.addPage([pageW, pageH]);
+  const margin = 40;
+  const contentW = pageW - margin * 2;
+  const ink = rgb(0.08, 0.075, 0.067);
+  const muted = rgb(0.42, 0.395, 0.36);
+  const sienna = rgb(0.84, 0.34, 0.16);
+  const hairline = rgb(0.86, 0.84, 0.8);
+
+  let y = pageH - 42;
+  page.drawText(pdfText("ANNOTATED BLUEPRINT TAKEOFF", unicode), {
+    x: margin,
+    y,
+    size: 8.5,
+    font: mono,
+    color: sienna,
+  });
+  y -= 18;
+  page.drawText(pdfText(options.planTitle, unicode), {
+    x: margin,
+    y,
+    size: 16,
+    font: fontBold,
+    color: ink,
+  });
+  y -= 14;
+  page.drawText(
+    pdfText(`Scale: ${options.mmPerPx.toFixed(2)} mm/px · ${options.summaryLine}`, unicode),
+    { x: margin, y, size: 9, font, color: muted },
+  );
+  y -= 14;
+
+  // Embed Annotated Blueprint PNG
+  try {
+    const match = /^data:image\/png;base64,(.+)$/i.exec(options.annotatedImageDataUrl.trim());
+    if (match) {
+      const bin = atob(match[1]!);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      const img = await doc.embedPng(bytes);
+      const maxH = 310;
+      const scale = Math.min(contentW / img.width, maxH / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      page.drawRectangle({
+        x: margin,
+        y: y - drawH,
+        width: drawW,
+        height: drawH,
+        borderColor: hairline,
+        borderWidth: 0.75,
+      });
+      page.drawImage(img, { x: margin, y: y - drawH, width: drawW, height: drawH });
+      y -= drawH + 18;
+    }
+  } catch {
+    // Proceed to checklist even if image embedding fails
+  }
+
+  await appendMaterialChecklistToPdf(
+    doc,
+    page,
+    y,
+    [pageW, pageH],
+    margin,
+    options.materials,
+    options.currencySymbol,
+    font,
+    fontBold,
+    mono,
+    rgb,
+    unicode,
+  );
+
+  const bytes = await saveBrandedPdf(doc, {
+    footerLabel: `${SITE_CONFIG.name} Blueprint Takeoff · ${SITE_CONFIG.domain}`,
+    font,
+    unicode,
+  });
+  triggerPdfDownload(bytes, "rookberry-annotated-blueprint.pdf");
+}

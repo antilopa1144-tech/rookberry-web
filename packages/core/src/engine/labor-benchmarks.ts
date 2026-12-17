@@ -58,7 +58,7 @@ export function estimateLaborFromBom(
     if (qty <= 0) continue;
 
     let key = item.sourceTool;
-    if (key === "room-takeoff" || key === "custom" || key === "room-3d" || key === "ai-takeoff") {
+    if (key === "room-takeoff" || key === "custom" || key === "room-3d" || key === "ai-takeoff" || key === "plan-takeoff") {
       const lower = `${item.name} ${item.purchaseUnitLabel}`.toLowerCase();
       if (lower.includes("sheet") && (lower.includes("drywall") || lower.includes("gypsum") || lower.includes("plasterboard"))) key = "drywall";
       else if (lower.includes("paint") || lower.includes("primer") || lower.includes("emulsion")) key = "paint";

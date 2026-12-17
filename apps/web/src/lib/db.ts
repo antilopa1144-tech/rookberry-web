@@ -58,6 +58,7 @@ export type BomSourceTool =
   | "masonry"
   | "asphalt"
   | "gutter"
+  | "plan-takeoff"
   | "ai-takeoff"
   | "custom";
 

@@ -2,6 +2,7 @@ import {
   Box,
   BrickWall,
   Columns3,
+  Compass,
   Droplets,
   Fence,
   FileText,
@@ -26,6 +27,7 @@ import {
 export type LucideIconComponent = typeof Box;
 
 const ICON_MAP: Record<string, LucideIconComponent> = {
+  "plan-takeoff": Compass,
   "ai-takeoff": FileText,
   "room-3d": Box,
   "room-takeoff": SquareStack,
