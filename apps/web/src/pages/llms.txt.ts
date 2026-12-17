@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import { ANSWER_PAGES, PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 
 export const prerender = true;
 
@@ -32,6 +32,9 @@ export const GET: APIRoute = async () => {
   const templateSample = PROJECT_TEMPLATES.slice(0, 12)
     .map((t) => `- [${t.title}](${SITE_CONFIG.url}/templates/${t.slug}): ${t.description}`)
     .join("\n");
+  const answerSample = ANSWER_PAGES.slice(0, 12)
+    .map((a) => `- [${a.questionTitle}](${SITE_CONFIG.url}/answers/${a.slug}): ${a.evaluate().headlineMetric}`)
+    .join("\n");
   const euLines = NATIVE_EU_ROUTES.map(
     (r) => `- [${r.lang.toUpperCase()} — ${r.title}](${SITE_CONFIG.url}${r.path})`,
   ).join("\n");
@@ -53,6 +56,10 @@ ${toolLines}
 ## Worked Remodel Templates (${PROJECT_TEMPLATES.length} Pre-Filled Scenarios)
 - [Browse all ${PROJECT_TEMPLATES.length} Worked Templates](${SITE_CONFIG.url}/templates)
 ${templateSample}
+
+## Exact Dimension Answer Hub (${ANSWER_PAGES.length} Deterministic Specs)
+- [Browse all ${ANSWER_PAGES.length} Exact Material Answers](${SITE_CONFIG.url}/answers)
+${answerSample}
 
 ## Technical Trade Guides (${guides.length} Guides)
 ${guideLines}

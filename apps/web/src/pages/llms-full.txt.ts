@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import { ANSWER_PAGES, PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 
 export const prerender = true;
 
@@ -12,6 +12,10 @@ export const GET: APIRoute = async () => {
   const templateSection = PROJECT_TEMPLATES.map((t) => {
     const ev = t.evaluate();
     return `- **${t.title}** (${SITE_CONFIG.url}/templates/${t.slug}): ${ev.headlineMetric} (${ev.subMetric})`;
+  }).join("\n");
+  const answerSection = ANSWER_PAGES.map((a) => {
+    const ev = a.evaluate();
+    return `- **${a.questionTitle}** (${SITE_CONFIG.url}/answers/${a.slug}): ${ev.headlineMetric} — ${ev.quickAnswer}`;
   }).join("\n");
   const guideSection = guides
     .map((g) => `- **${g.data.title}** (${SITE_CONFIG.url}/guides/${g.id}): ${g.data.description}`)
@@ -83,7 +87,12 @@ ${templateSection}
 
 ---
 
-## 6. Field & Engineering Guides (${guides.length} Articles)
+## 6. Deterministic Exact Dimension Answers (${ANSWER_PAGES.length} Specs)
+${answerSection}
+
+---
+
+## 7. Field & Engineering Guides (${guides.length} Articles)
 ${guideSection}
 `;
   return new Response(body, {

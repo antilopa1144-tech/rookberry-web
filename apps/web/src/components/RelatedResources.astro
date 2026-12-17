@@ -1,6 +1,6 @@
 ---
 import { getCollection } from "astro:content";
-import { PROJECT_TEMPLATES } from "@kerfkit/core";
+import { ANSWER_PAGES, PROJECT_TEMPLATES } from "@kerfkit/core";
 
 interface Props {
   canonicalPath: string;
@@ -36,6 +36,7 @@ const EU_HUB_LINKS: Record<string, Array<{ href: string; label: string }>> = {
 const guides = await getCollection("guides");
 const matchedGuides = guides.filter((g) => g.data.relatedToolHref === canonicalPath).slice(0, 3);
 const matchedTemplates = PROJECT_TEMPLATES.filter((t) => t.toolHref === canonicalPath).slice(0, 4);
+const matchedAnswers = ANSWER_PAGES.filter((a) => a.toolHref === canonicalPath).slice(0, 6);
 const euAlternates = EU_HUB_LINKS[canonicalPath] ?? [];
 const isStudioRoute =
   canonicalPath.startsWith("/calculators/") ||
@@ -43,7 +44,7 @@ const isStudioRoute =
   canonicalPath.startsWith("/planners/");
 ---
 
-{isStudioRoute && (matchedGuides.length > 0 || matchedTemplates.length > 0 || euAlternates.length > 0) && (
+{isStudioRoute && (matchedGuides.length > 0 || matchedTemplates.length > 0 || matchedAnswers.length > 0 || euAlternates.length > 0) && (
   <aside
     aria-label="Related guides, templates, and regional editions"
     class="mx-auto w-full max-w-[1440px] px-4 pb-8 sm:px-6 lg:px-8"
@@ -93,6 +94,20 @@ const isStudioRoute =
           </div>
         )}
       </div>
+
+      {matchedAnswers.length > 0 && (
+        <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-structural)] pt-3 text-xs">
+          <span class="font-mono-num text-[11px] uppercase text-[var(--text-secondary)]">Quick Answers:</span>
+          {matchedAnswers.map((ans) => (
+            <a
+              href={`/answers/${ans.slug}`}
+              class="rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+            >
+              {ans.shortLabel}
+            </a>
+          ))}
+        </div>
+      )}
 
       {euAlternates.length > 0 && (
         <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-structural)] pt-3 text-xs">

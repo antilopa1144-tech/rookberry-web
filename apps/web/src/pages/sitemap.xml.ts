@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import { ANSWER_PAGES, PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 
 export const prerender = true;
 
@@ -11,6 +11,8 @@ export const GET: APIRoute = async () => {
     ...TOOL_CATALOG.map((t) => t.href),
     "/templates",
     ...PROJECT_TEMPLATES.map((t) => `/templates/${t.slug}`),
+    "/answers",
+    ...ANSWER_PAGES.map((a) => `/answers/${a.slug}`),
     "/widgets",
     "/partners",
     "/workshop",
