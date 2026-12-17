@@ -13,8 +13,12 @@ import {
 interface WorkerSecrets {
   AI_API_KEY?: string;
   CF_AIG_TOKEN?: string;
+  DEEPSEEK_API_KEY?: string;
+  DEEPSEEK_MODEL?: string;
   TURNSTILE_SECRET_KEY?: string;
 }
+
+const DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
 
 type AppEnv = Env & WorkerSecrets;
 
@@ -296,12 +300,64 @@ function extractTextString(raw: unknown): string {
   return "";
 }
 
+async function callDeepSeekChat(
+  env: AppEnv,
+  messages: Array<{
+    role: "system" | "user";
+    content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+  }>,
+  options: { jsonObject?: boolean; maxTokens?: number } = {},
+): Promise<string | null> {
+  if (!env.DEEPSEEK_API_KEY) return null;
+  const model = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+    },
+    signal: AbortSignal.timeout(22_000),
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      max_tokens: options.maxTokens ?? 1200,
+      ...(options.jsonObject ? { response_format: { type: "json_object" } } : {}),
+      messages,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`DeepSeek HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data?.choices?.[0]?.message?.content;
+  return typeof content === "string" && content.trim() ? content : null;
+}
+
 async function runTextModel(
   env: AppEnv,
   messages: Array<{ role: "system" | "user"; content: string }>,
   responseMode?: { type: "json_schema"; json_schema: Record<string, unknown> } | { type: "json_object" },
   maxTokens = 900,
 ): Promise<unknown> {
+  if (env.DEEPSEEK_API_KEY) {
+    try {
+      const ds = await callDeepSeekChat(env, messages, {
+        jsonObject: Boolean(responseMode),
+        maxTokens,
+      });
+      if (ds) return { response: ds };
+    } catch (err) {
+      console.log(
+        JSON.stringify({
+          event: "deepseek_fallback_workers_ai",
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  }
+
   const input = {
     messages,
     temperature: 0.1,
@@ -333,17 +389,39 @@ async function runVisionModel(
   userPrompt: string,
   imageDataUrl: string,
 ): Promise<unknown> {
+  const visionMessages: Array<{
+    role: "system" | "user";
+    content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+  }> = [
+    { role: "system", content: systemPrompt },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: userPrompt },
+        { type: "image_url", image_url: { url: imageDataUrl } },
+      ],
+    },
+  ];
+
+  if (env.DEEPSEEK_API_KEY) {
+    try {
+      const ds = await callDeepSeekChat(env, visionMessages, {
+        jsonObject: true,
+        maxTokens: 1600,
+      });
+      if (ds) return { response: ds };
+    } catch (err) {
+      console.log(
+        JSON.stringify({
+          event: "deepseek_vision_fallback_workers_ai",
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  }
+
   const input = {
-    messages: [
-      { role: "system", content: systemPrompt },
-      {
-        role: "user",
-        content: [
-          { type: "text", text: userPrompt },
-          { type: "image_url", image_url: { url: imageDataUrl } },
-        ],
-      },
-    ],
+    messages: visionMessages,
     temperature: 0.1,
     max_tokens: 1200,
     response_format: { type: "json_object" as const },
@@ -448,11 +526,13 @@ export default {
         country: cf?.country ?? null,
         colo: cf?.colo ?? null,
         aiGatewayId: env.AI_GATEWAY_ID ?? null,
+        aiProvider: env.DEEPSEEK_API_KEY ? "deepseek-v4.1-flash" : "cloudflare-workers-ai",
         workersAiEnabled: Boolean(env.AI),
+        deepseekConfigured: Boolean(env.DEEPSEEK_API_KEY),
         waitlistConfigured: Boolean(env.WAITLIST_KV),
         aiModels: {
-          text: TEXT_MODEL,
-          vision: VISION_MODEL,
+          text: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : TEXT_MODEL,
+          vision: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : VISION_MODEL,
           audio: AUDIO_MODEL,
         },
         turnstileSiteKeyConfigured: Boolean(env.TURNSTILE_SITE_KEY),
@@ -1278,6 +1358,142 @@ export default {
       }
       const aiData = (await aiRes.json()) as Record<string, unknown>;
       return jsonResponse({ ok: true, data: aiData });
+    }
+
+    // Hybrid AI Blueprint Auto-Takeoff: POST /api/ai/plan-detect
+    if (url.pathname === "/api/ai/plan-detect" && request.method === "POST") {
+      if (!env.AI && !env.DEEPSEEK_API_KEY) {
+        return jsonResponse({ ok: false, configured: false, error: "AI vision unavailable." }, 503);
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Too many AI plan requests." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+      }
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        return jsonResponse({ ok: false, error: quota.reason ?? "Daily AI limit reached." }, 429);
+      }
+      const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
+      if (!body.ok) return body.response;
+      const imageDataUrl = typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
+      if (!/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(imageDataUrl)) {
+        return jsonResponse({ ok: false, error: "Invalid blueprint image payload." }, 400);
+      }
+      const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
+      const canvasW = Math.max(100, Math.min(4000, Number(body.data.canvasWidth) || 960));
+      const canvasH = Math.max(100, Math.min(4000, Number(body.data.canvasHeight) || 600));
+      const candidates = Array.isArray(body.data.candidateRooms) ? body.data.candidateRooms.slice(0, 12) : [];
+
+      const systemPrompt = `You are an architectural takeoff AI analyzing a floorplan for construction estimating (market=${market}).
+Return JSON ONLY matching this schema:
+{
+  "calibration": { "p1": {"x": 0..1000, "y": 0..1000}, "p2": {"x": 0..1000, "y": 0..1000}, "realLengthMm": number, "label": string } | null,
+  "rooms": [
+    {
+      "label": string,
+      "room": string,
+      "trade": "flooring" | "tile" | "concrete_slab" | "roofing" | "paint_ceiling" | "drywall_ceiling",
+      "polygon": [{"x": 0..1000, "y": 0..1000}, ...]
+    }
+  ],
+  "pins": [
+    { "label": string, "room": string, "trade": "door" | "recessed_light" | "outlet" | "post", "points": [{"x": 0..1000, "y": 0..1000}] }
+  ],
+  "summary": string
+}
+Rules:
+1. All coordinates x,y MUST be normalized in 0..1000 relative to the image width/height.
+2. Read written dimensions (e.g. 24'-0", 15'x12', 7,200 mm, 7.20 m) to set realLengthMm accurately (1 ft = 304.8 mm, 1 m = 1000 mm).
+3. If candidateRooms boxes from CV are provided, align your room labels and trades tightly to those exact boundaries!
+4. Identify Bathrooms as "tile" and living/bedrooms/kitchens as "flooring".`;
+
+      const userPrompt = candidates.length > 0
+        ? `Analyze this architectural blueprint. Local CV already detected ${candidates.length} enclosed room regions (0..1000 coords): ${JSON.stringify(candidates)}. Label each room cleanly, read calibration scale span in mm, and mark visible doors/fixtures.`
+        : `Analyze this architectural blueprint. Read any overall dimension for scale calibration in mm, trace each room polygon (0..1000 coords), and mark visible doors/fixtures.`;
+
+      try {
+        const raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+        const parsed = extractJsonObject(raw);
+        if (!parsed) {
+          return jsonResponse({ ok: false, error: "Could not parse vision plan response." }, 422);
+        }
+        const toPx = (pt: unknown) => {
+          const obj = (pt && typeof pt === "object" ? pt : {}) as Record<string, unknown>;
+          const nx = Math.max(0, Math.min(1000, Number(obj.x) || 0));
+          const ny = Math.max(0, Math.min(1000, Number(obj.y) || 0));
+          return { x: Math.round((nx / 1000) * canvasW), y: Math.round((ny / 1000) * canvasH) };
+        };
+
+        let calibration: { p1: { x: number; y: number }; p2: { x: number; y: number }; realLengthMm: number } | null = null;
+        if (parsed.calibration && typeof parsed.calibration === "object") {
+          const c = parsed.calibration as Record<string, unknown>;
+          const mm = Number(c.realLengthMm);
+          if (Number.isFinite(mm) && mm >= 300 && mm <= 200000) {
+            calibration = {
+              p1: toPx(c.p1),
+              p2: toPx(c.p2),
+              realLengthMm: Math.round(mm),
+            };
+          }
+        }
+
+        const rawRooms = Array.isArray(parsed.rooms) ? parsed.rooms.slice(0, 14) : [];
+        const allowedAreaTrades = new Set(["flooring", "tile", "paint_ceiling", "drywall_ceiling", "concrete_slab", "roofing"]);
+        const traces: Array<Record<string, unknown>> = [];
+        rawRooms.forEach((rm, idx) => {
+          if (!rm || typeof rm !== "object") return;
+          const r = rm as Record<string, unknown>;
+          const pts = Array.isArray(r.polygon) ? r.polygon.map(toPx) : [];
+          if (pts.length < 3) return;
+          const trade = typeof r.trade === "string" && allowedAreaTrades.has(r.trade) ? r.trade : "flooring";
+          const roomName = typeof r.room === "string" && r.room.trim() ? r.room.trim().slice(0, 48) : `Room ${idx + 1}`;
+          const label = typeof r.label === "string" && r.label.trim() ? r.label.trim().slice(0, 64) : `${roomName} Floor`;
+          traces.push({
+            id: `ai-area-${Date.now()}-${idx}`,
+            label,
+            room: roomName,
+            kind: "area",
+            trade,
+            wastePercent: trade === "tile" ? 12 : 10,
+            points: pts,
+            closed: true,
+          });
+        });
+
+        const rawPins = Array.isArray(parsed.pins) ? parsed.pins.slice(0, 8) : [];
+        const allowedPinTrades = new Set(["door", "recessed_light", "outlet", "post"]);
+        rawPins.forEach((pn, idx) => {
+          if (!pn || typeof pn !== "object") return;
+          const p = pn as Record<string, unknown>;
+          const pts = Array.isArray(p.points) ? p.points.map(toPx) : [];
+          if (pts.length === 0) return;
+          const trade = typeof p.trade === "string" && allowedPinTrades.has(p.trade) ? p.trade : "door";
+          const roomName = typeof p.room === "string" && p.room.trim() ? p.room.trim().slice(0, 48) : "Main Plan";
+          const label = typeof p.label === "string" && p.label.trim() ? p.label.trim().slice(0, 64) : trade;
+          traces.push({
+            id: `ai-pin-${Date.now()}-${idx}`,
+            label,
+            room: roomName,
+            kind: "count",
+            trade,
+            points: pts,
+          });
+        });
+
+        await recordKvTelemetry(env.WAITLIST_KV, "ai_plan_detect");
+        return jsonResponse({
+          ok: true,
+          provider: env.DEEPSEEK_API_KEY ? "deepseek-v4.1-flash" : "cloudflare-workers-ai",
+          calibration,
+          traces,
+          summary: typeof parsed.summary === "string" ? parsed.summary.slice(0, 240) : `Detected ${traces.length} trace(s)`,
+        });
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : "AI blueprint detection failed." },
+          502,
+        );
+      }
     }
 
     // Hosted Interactive Client Quote Page (/q/:id)

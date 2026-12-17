@@ -8,6 +8,7 @@
     Download,
     FolderPlus,
     Layers,
+    Loader2,
     MapPin,
     Minus,
     Pentagon,
@@ -17,9 +18,12 @@
     Scale,
     Trash2,
     Upload,
+    Wand2,
   } from "@lucide/svelte";
   import {
+    buildOccupancyMaskFromRgba,
     computePlanTakeoff,
+    detectRoomsFromOccupancyMask,
     formatArea,
     formatLinear,
     PLAN_BLUEPRINT_PRESETS,
@@ -41,6 +45,7 @@
     renderPdfPageToBlueprint,
     type LoadedBlueprint,
   } from "../../lib/blueprint-loader";
+  import { detectPlanWithAi } from "../../lib/ai-client";
   import { downloadAnnotatedPlanPdf } from "../../lib/pdf-export";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
@@ -79,6 +84,95 @@
   let fileInputEl = $state<HTMLInputElement | null>(null);
   let addedMessage = $state<string | null>(null);
   let pdfBusy = $state(false);
+  let aiBusy = $state(false);
+  let aiStatus = $state<string | null>(null);
+
+  async function handleAutoDetectPlan() {
+    if (!blueprint || aiBusy) return;
+    aiBusy = true;
+    loadError = null;
+    aiStatus = null;
+
+    const cvW = 320;
+    const cvH = Math.max(120, Math.round((blueprint.height / Math.max(1, blueprint.width)) * cvW));
+    let cvRooms: ReturnType<typeof detectRoomsFromOccupancyMask> = [];
+    try {
+      const tmp = document.createElement("canvas");
+      tmp.width = cvW;
+      tmp.height = cvH;
+      const tCtx = tmp.getContext("2d");
+      if (tCtx) {
+        tCtx.drawImage(blueprint.canvas, 0, 0, cvW, cvH);
+        const imgData = tCtx.getImageData(0, 0, cvW, cvH);
+        const mask = buildOccupancyMaskFromRgba(imgData.data, cvW, cvH, 175);
+        cvRooms = detectRoomsFromOccupancyMask(mask, cvW, cvH);
+      }
+
+      const sendCanvas = document.createElement("canvas");
+      const maxDim = 1200;
+      const scale = Math.min(1, maxDim / Math.max(blueprint.width, blueprint.height));
+      sendCanvas.width = Math.max(1, Math.round(blueprint.width * scale));
+      sendCanvas.height = Math.max(1, Math.round(blueprint.height * scale));
+      const sCtx = sendCanvas.getContext("2d");
+      if (!sCtx) throw new Error("Canvas context unavailable.");
+      sCtx.fillStyle = "#ffffff";
+      sCtx.fillRect(0, 0, sendCanvas.width, sendCanvas.height);
+      sCtx.drawImage(blueprint.canvas, 0, 0, sendCanvas.width, sendCanvas.height);
+      const imageDataUrl = sendCanvas.toDataURL("image/jpeg", 0.86);
+
+      const res = await detectPlanWithAi({
+        imageDataUrl,
+        canvasWidth: blueprint.width,
+        canvasHeight: blueprint.height,
+        marketStandard: market,
+        candidateRooms: cvRooms.map((r) => ({ id: r.id, bounds: r.normalizedBounds })),
+      });
+
+      if (res.calibration) {
+        calibration = res.calibration;
+      }
+      if (res.traces.length > 0) {
+        traces = res.traces;
+        draftPoints = [];
+      } else if (cvRooms.length > 0) {
+        traces = cvRooms.map((r, i) => ({
+          id: `cv-area-${Date.now()}-${i}`,
+          label: r.labelHint,
+          room: r.labelHint,
+          kind: "area",
+          trade: "flooring",
+          wastePercent: 10,
+          closed: true,
+          points: r.polygon.map((pt) => ({
+            x: Math.round((pt.x / 1000) * blueprint!.width),
+            y: Math.round((pt.y / 1000) * blueprint!.height),
+          })),
+        }));
+      }
+      aiStatus = `${res.summary} (${res.provider})`;
+    } catch {
+      if (cvRooms.length > 0) {
+        traces = cvRooms.map((r, i) => ({
+          id: `cv-area-${Date.now()}-${i}`,
+          label: r.labelHint,
+          room: r.labelHint,
+          kind: "area",
+          trade: "flooring",
+          wastePercent: 10,
+          closed: true,
+          points: r.polygon.map((pt) => ({
+            x: Math.round((pt.x / 1000) * blueprint!.width),
+            y: Math.round((pt.y / 1000) * blueprint!.height),
+          })),
+        }));
+        aiStatus = `Local CV detected ${cvRooms.length} enclosed zone(s) (offline fallback).`;
+      } else {
+        loadError = "Auto-detect could not read enclosed rooms on this image.";
+      }
+    } finally {
+      aiBusy = false;
+    }
+  }
 
   function tradeColor(tradeId: PlanTradeId): string {
     return PLAN_TRADE_CATALOG.find((t) => t.id === tradeId)?.color ?? "#d96b27";
@@ -580,6 +674,20 @@
           </button>
           <button
             type="button"
+            disabled={aiBusy || !blueprint}
+            onclick={() => void handleAutoDetectPlan()}
+            class="inline-flex items-center gap-1 rounded-full border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-brass)] hover:border-[var(--accent-brass)] disabled:opacity-50"
+          >
+            {#if aiBusy}
+              <Loader2 class="h-3.5 w-3.5 animate-spin" />
+              Analyzing Plan…
+            {:else}
+              <Wand2 class="h-3.5 w-3.5" />
+              Auto-Detect Plan (AI)
+            {/if}
+          </button>
+          <button
+            type="button"
             onclick={() => loadSamplePreset(market)}
             class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
           >
@@ -619,6 +727,9 @@
 
       {#if loadError}
         <p class="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">{loadError}</p>
+      {/if}
+      {#if aiStatus}
+        <p class="font-mono-num rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">{aiStatus}</p>
       {/if}
 
       <div class="grid grid-cols-1 gap-3">

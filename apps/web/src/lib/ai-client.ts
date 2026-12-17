@@ -1,4 +1,4 @@
-import type { MarketStandard, RoomProjectInput, UnitSystem } from "@kerfkit/core";
+import type { MarketStandard, PlanScaleCalibration, PlanTrace, RoomProjectInput, UnitSystem } from "@kerfkit/core";
 
 export interface AiRoomParseResponse {
   ok: true;
@@ -218,4 +218,44 @@ export async function compressLogoToPngDataUrl(file: File, maxDimension = 260): 
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+export interface AiPlanDetectResponse {
+  ok: true;
+  provider: string;
+  calibration: PlanScaleCalibration | null;
+  traces: PlanTrace[];
+  summary: string;
+}
+
+export async function detectPlanWithAi(params: {
+  imageDataUrl: string;
+  canvasWidth: number;
+  canvasHeight: number;
+  marketStandard: MarketStandard;
+  candidateRooms?: Array<{ id: string; bounds: { minX: number; minY: number; maxX: number; maxY: number } }>;
+}): Promise<AiPlanDetectResponse> {
+  const res = await fetch("/api/ai/plan-detect", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    provider?: string;
+    calibration?: PlanScaleCalibration | null;
+    traces?: PlanTrace[];
+    summary?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? "AI blueprint detection failed.");
+  }
+  return {
+    ok: true,
+    provider: data.provider ?? "ai",
+    calibration: data.calibration ?? null,
+    traces: Array.isArray(data.traces) ? data.traces : [],
+    summary: data.summary ?? "Blueprint analyzed",
+  };
 }
