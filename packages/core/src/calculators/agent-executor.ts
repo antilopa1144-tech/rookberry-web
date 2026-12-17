@@ -217,7 +217,14 @@ function record(value: unknown): value is Record<string, unknown> {
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
-function checkTask(raw: unknown): AgentCalcTask {
+function checkTask(value: unknown): AgentCalcTask {
+  // The LLM sees the same room axes for paint and drywall. Keep existing saved plans compatible.
+  let raw = value;
+  if (record(value) && value.tool === "drywall" && "roomLengthMm" in value) {
+    if ("wallLengthMm" in value) throw new Error("Confirm the two sides of the drywall room.");
+    const { roomLengthMm, ...rest } = value;
+    raw = { ...rest, wallLengthMm: roomLengthMm };
+  }
   if (!record(raw) || typeof raw.tool !== "string" || !Object.hasOwn(taskDimensions, raw.tool)) {
     throw new Error("Choose a supported trade and provide its dimensions.");
   }
@@ -277,7 +284,32 @@ function checkTask(raw: unknown): AgentCalcTask {
   return { ...raw, room: text(raw.room,48) || "Main Space" } as AgentCalcTask;
 }
 
-export function parseAgentPlan(raw: unknown): AgentEstimatePlan {
+function validateRoomSides(tasks: AgentCalcTask[], brief: string) {
+  const rectangles: Array<[number, number]> = [];
+  for (const task of tasks) {
+    if ("roomLengthMm" in task) rectangles.push([task.roomLengthMm, task.roomWidthMm]);
+  }
+  // Check explicit side pairs even for a drywall-only brief. Never guess a correction.
+  const pairs = /(\d+(?:[.,]\d+)?)\s*(mm|мм|cm|см|m|м|ft|['′])?\s*(?:x|×|х|by)\s*(\d+(?:[.,]\d+)?)\s*(mm|мм|cm|см|m|м|ft|['′])(?![\p{L}\d²])/giu;
+  const mm = (n: string, unit: string) => Number(n.replace(",", ".")) *
+    (/^(mm|мм)$/i.test(unit) ? 1 : /^(cm|см)$/i.test(unit) ? 10 : /^[mм]$/i.test(unit) ? 1000 : 304.8);
+  for (const m of brief.matchAll(pairs)) rectangles.push([mm(m[1]!, m[2] ?? m[4]!), mm(m[3]!, m[4]!)]);
+  const near = (a: number, b: number) => Math.abs(a - b) <= 2;
+  for (const task of tasks) {
+    if (task.tool !== "drywall") continue;
+    const sides = [task.wallLengthMm, task.roomWidthMm];
+    for (const [x,y] of rectangles) {
+      if (sides.some((s,i) => near(s, 2 * (x + y)) &&
+          (near(sides[1-i]!, x) || near(sides[1-i]!, y)))) {
+        throw new Error(/[а-яё]/i.test(brief)
+          ? "Похоже, в расчёт попал периметр. Уточните длину и ширину комнаты для гипсокартона."
+          : "A drywall side looks like a perimeter. Confirm the room length and width for drywall.");
+      }
+    }
+  }
+}
+
+export function parseAgentPlan(raw: unknown, brief = ""): AgentEstimatePlan {
   if (!record(raw)) throw new Error("Expected a project plan.");
   const questions = Array.isArray(raw.clarifyingQuestions)
     ? [...new Set(raw.clarifyingQuestions.map(q => text(q,240)).filter(Boolean))].slice(0,4) : [];
@@ -298,12 +330,14 @@ export function parseAgentPlan(raw: unknown): AgentEstimatePlan {
   const tasks = raw.tasks ?? [];
   if (!Array.isArray(tasks) || tasks.length > 8) throw new Error("Split this estimate into at most eight tasks per request.");
   if (!tasks.length && !questions.length) throw new Error("Specify the trade and dimensions to estimate.");
+  const checked = questions.length ? [] : tasks.map(checkTask);
+  validateRoomSides(checked, brief);
   return {
     projectName: text(raw.projectName,80) || "Project estimate",
     clientName: text(raw.clientName,80) || undefined,
     summary: text(raw.summary,320),
     clarifyingQuestions: questions,
-    tasks: questions.length ? [] : tasks.map(checkTask),
+    tasks: checked,
     quoteTerms: terms,
   };
 }

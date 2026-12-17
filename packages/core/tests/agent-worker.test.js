@@ -70,6 +70,23 @@ describe("Worker estimating agent", () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
+  it("does not mistake the perimeter for one side of a drywall room", async () => {
+    const wall = { tool: "drywall", roomLengthMm: 11200, roomWidthMm: 3200, wallHeightMm: 2600,
+      boardType: "moisture", doorCount: 0, windowCount: 0 };
+    const ceiling = { tool: "paint", ceilingOnly: true, roomLengthMm: 2400, roomWidthMm: 3200, wallHeightMm: 2600 };
+    for (const [tasks, prompt] of [
+      [[wall, ceiling], "Use the room from earlier"],
+      [[wall], "Ванная 2,4 × 3,2 м, листы 600 × 600 мм"],
+      [[{ ...wall, roomLengthMm: 3200, roomWidthMm: 11200 }], "2.4 m by 3.2 m"],
+    ]) {
+      const data = await harness({ tasks }).request({ prompt });
+      expect(data.execution).toBeNull();
+      expect(data.plan.clarifyingQuestions[0]).toMatch(/периметр|perimeter/i);
+    }
+    const data = await harness({ tasks: [{ ...wall, roomLengthMm: 2400 }, ceiling] }).request({ prompt: "2.4 × 3.2 m" });
+    expect(data.execution.tasks[0]).toMatchObject({ headline: "11 sheets", subMetric: expect.stringContaining("29.12") });
+  });
+
   it("discards invented quote terms and any model-provided material costs", async () => {
     const { request } = harness({ tasks: [slab], prices: [99], quoteTerms: {
       laborRate: 85, laborHours: 24, markupPercent: 15, taxPercent: 8.25,

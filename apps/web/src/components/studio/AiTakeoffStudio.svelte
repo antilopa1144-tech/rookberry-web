@@ -98,6 +98,7 @@
   let customPrices = $state<Record<string, number>>({});
 
   // Pro Preview Estimating Agent State
+  let agentReady = $state(false);
   let agentLoading = $state(false);
   let agentError = $state<string | null>(null);
   let agentProvider = $state<string | null>(null);
@@ -286,6 +287,7 @@
   }
 
   onMount(() => {
+    agentReady = true;
     const params = new URLSearchParams(window.location.search);
     const regionParam = params.get("region") as MarketStandard | null;
     if (!regionStore.initialized || regionParam) {
@@ -341,7 +343,7 @@
         {#each presets as preset (preset.label)}
           <button
             type="button"
-            disabled={agentLoading}
+            disabled={!agentReady || agentLoading}
             onclick={() => { resetEstimate(); promptText = preset.prompt; }}
             class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
           >
@@ -351,7 +353,7 @@
         {#each examples.slice(0, 2) as example (example)}
           <button
             type="button"
-            disabled={agentLoading}
+            disabled={!agentReady || agentLoading}
             onclick={() => { resetEstimate(); promptText = example; }}
             class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-left text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent-blueprint)]"
           >
@@ -365,7 +367,7 @@
       Project Scope, Dimensions, Markup &amp; Labor
       <textarea
         rows={5}
-        disabled={agentLoading}
+        disabled={!agentReady || agentLoading}
         maxlength="3000"
         oninput={resetEstimate}
         bind:value={promptText}
@@ -376,11 +378,13 @@
 
     <button
       type="button"
-      disabled={agentLoading || !promptText.trim()}
+      disabled={!agentReady || agentLoading || !promptText.trim()}
       onclick={() => void runAgent(promptText, false)}
       class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-blueprint)] px-4 py-2.5 text-xs font-bold text-[var(--accent-blueprint-fg)] shadow-sm transition-opacity hover:opacity-95 disabled:opacity-55"
     >
-      {#if agentLoading}
+      {#if !agentReady}
+        Loading estimator…
+      {:else if agentLoading}
         <Loader2 class="h-4 w-4 animate-spin" />
         Assembling Multi-Trade Estimate…
       {:else}

@@ -1581,7 +1581,7 @@ Field reference (pick only the relevant task objects):
     // Conversions: 1 ft = 304.8 mm, 1 in = 25.4 mm, 1 m = 1000 mm.
     { "tool": "room_bundle", "room": string, "roomLengthMm": number, "roomWidthMm": number, "ceilingHeightMm": number, "doorCount": number, "windowCount": number, "trades": ["framing"|"drywall"|"insulation"|"paint"|"flooring"|"tile"|"baseboard"|"lighting"] },
     { "tool": "concrete", "room": string, "lengthMm": number, "widthMm": number, "thicknessMm": number, "supplyMode": "ready-mix" | "bags", "includeRebar": boolean, "includeFormwork": boolean, "includeSubBase": boolean },
-    { "tool": "drywall", "room": string, "wallLengthMm": number, "roomWidthMm": number, "wallHeightMm": number, "includeCeiling": boolean, "includeFinishing": boolean, "boardType": "standard"|"moisture"|"fire_x", "doorCount": number, "windowCount": number },
+    { "tool": "drywall", "room": string, "roomLengthMm": number, "roomWidthMm": number, "wallHeightMm": number, "includeCeiling": boolean, "includeFinishing": boolean, "boardType": "standard"|"moisture"|"fire_x", "doorCount": number, "windowCount": number },
     { "tool": "paint", "room": string, "roomLengthMm": number, "roomWidthMm": number, "wallHeightMm": number, "coats": 1 | 2 | 3, "includeCeiling": boolean, "includePrimer": boolean, "ceilingOnly": boolean, "doorCount": number, "windowCount": number },
     { "tool": "tile", "room": string, "roomLengthMm": number, "roomWidthMm": number, "tileLengthMm": number, "tileWidthMm": number, "boxCoverageM2": number, "pattern": "straight" | "offset-half" | "diagonal" },
     { "tool": "linear_cut", "room": string, "stockLengthMm": number, "sawKerfMm": number, "parts": [{ "label": string, "lengthMm": number, "quantity": number }] },
@@ -1606,7 +1606,7 @@ Strict Rules:
 1. NEVER compute or invent final bag/sheet/box counts — emit ONLY accurate SI mm dimensions so Rookberry's deterministic math engine calculates the quantities.
 2. Omit unspecified optional fields, including quote terms. Preserve zeros. Percentages use points (8% = 8). Never invent prices, hours, rates, discounts, openings or dimensions.
 3. If required dimensions, affected opening counts or scope are unclear, return tasks: [] and 1-3 short clarifyingQuestions in the user's language. Never quietly drop a trade. Return the complete revised plan on follow-ups, retaining client, dimensions and terms unless changed.
-4. Use room_bundle for standard whole-room trades only. Use separate drywall for moisture board, separate tile for each rectangular surface with specified tile size (e.g. floor and four walls), separate paint with ceilingOnly:true for just the ceiling (two coats without primer). Ask before using gross wall tile areas with openings. Box coverage is optional. Keep each surface separately labeled. Drywall includes sheets and screws. Set includeFinishing:true only if paint-ready finish (tape, compound and primer) is requested for that drywall. Omit or set false for tiled walls, panels alone, or no primer.
+4. Use room_bundle for standard whole-room trades only. Use separate drywall for moisture board, separate tile for each rectangular surface with specified tile size (e.g. floor and four walls), separate paint with ceilingOnly:true for just the ceiling (two coats without primer). Ask before using gross wall tile areas with openings. Box coverage is optional. Keep each surface separately labeled. For drywall, copy the two room sides exactly as for ceiling paint. Never use a perimeter or add wall lengths. All four walls are calculated by the tool. Drywall includes sheets and screws. Set includeFinishing:true only if paint-ready finish (tape, compound and primer) is requested for that drywall. Omit or set false for tiled walls, panels alone, or no primer.
 5. Keep projectName under 60 characters. Keep the summary under 180 characters in the user’s language. State assumptions only. Never report prices, costs or totals in prose. Never add material prices. Omit absent quote fields entirely. If the user only requests quantities, omit quoteTerms. Use explicit zero counts for confirmed no openings.`;
 
       try {
@@ -1625,7 +1625,7 @@ Strict Rules:
 
         let plan;
         try {
-          plan = parseAgentPlan(parsed);
+          plan = parseAgentPlan(parsed, prompt);
           // Model suggestions are not a source of rates. Only carry numbers from the user's own brief.
           const brief = [...historyMsgs.filter(m => m.role === "user").map(m => m.content), prompt].join(" ");
           const numbers = new Set(Array.from(brief.matchAll(/\d+(?:[.,]\d+)?/g), m => Number(m[0].replace(",", "."))));
