@@ -103,6 +103,9 @@ export interface PanelCutResult {
   reusableOffcuts: Array<PanelOffcutRect & { sheetIndex: number }>;
   unplacedParts: UnplacedPanelPart[];
   scenarios: PanelCutScenario[];
+  strategyUsed: string;
+  baselineSheets: number;
+  sheetsSavedVsBaseline: number;
   warnings: string[];
   mathProof: string[];
 }
@@ -320,11 +323,12 @@ interface MutableSheet {
   cutLengthMm: number;
 }
 
-type SortOrder = "area" | "maxSide" | "width" | "height";
+type SortOrder = "area" | "maxSide" | "perimeter" | "width" | "height";
 type SplitRule = "shorterAxis" | "longerAxis";
+type FitRule = "bssf" | "baf";
 
 const EPSILON = 0.05;
-const MAX_INSTANCES = 200;
+const MAX_INSTANCES = 400;
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -340,11 +344,19 @@ function canFitRect(
   part: PartInstance,
   rect: FreeRect,
   allowGlobalRotation: boolean,
-): Array<{ w: number; h: number; rotated: boolean; shortSideFit: number }> {
-  const orientations: Array<{ w: number; h: number; rotated: boolean; shortSideFit: number }> = [];
+): Array<{ w: number; h: number; rotated: boolean; shortSideFit: number; longSideFit: number; areaFit: number }> {
+  const orientations: Array<{ w: number; h: number; rotated: boolean; shortSideFit: number; longSideFit: number; areaFit: number }> = [];
   if (part.widthMm <= rect.w + EPSILON && part.heightMm <= rect.h + EPSILON) {
-    const shortSideFit = Math.min(rect.w - part.widthMm, rect.h - part.heightMm);
-    orientations.push({ w: part.widthMm, h: part.heightMm, rotated: false, shortSideFit });
+    const dw = rect.w - part.widthMm;
+    const dh = rect.h - part.heightMm;
+    orientations.push({
+      w: part.widthMm,
+      h: part.heightMm,
+      rotated: false,
+      shortSideFit: Math.min(dw, dh),
+      longSideFit: Math.max(dw, dh),
+      areaFit: Math.max(0, rect.w * rect.h - part.widthMm * part.heightMm),
+    });
   }
   const canRotateHere = allowGlobalRotation && part.canRotate;
   if (
@@ -353,8 +365,16 @@ function canFitRect(
     part.heightMm <= rect.w + EPSILON &&
     part.widthMm <= rect.h + EPSILON
   ) {
-    const shortSideFit = Math.min(rect.w - part.heightMm, rect.h - part.widthMm);
-    orientations.push({ w: part.heightMm, h: part.widthMm, rotated: true, shortSideFit });
+    const dw = rect.w - part.heightMm;
+    const dh = rect.h - part.widthMm;
+    orientations.push({
+      w: part.heightMm,
+      h: part.widthMm,
+      rotated: true,
+      shortSideFit: Math.min(dw, dh),
+      longSideFit: Math.max(dw, dh),
+      areaFit: Math.max(0, rect.w * rect.h - part.widthMm * part.heightMm),
+    });
   }
   return orientations;
 }
@@ -463,10 +483,15 @@ function runHeuristicPack(
   allowRotation: boolean,
   sortOrder: SortOrder,
   splitRule: SplitRule,
+  fitRule: FitRule,
 ): MutableSheet[] {
   const sorted = [...instances].sort((a, b) => {
     if (sortOrder === "maxSide") {
       return Math.max(b.widthMm, b.heightMm) - Math.max(a.widthMm, a.heightMm) ||
+        b.widthMm * b.heightMm - a.widthMm * a.heightMm;
+    }
+    if (sortOrder === "perimeter") {
+      return (b.widthMm + b.heightMm) - (a.widthMm + a.heightMm) ||
         b.widthMm * b.heightMm - a.widthMm * a.heightMm;
     }
     if (sortOrder === "width") {
@@ -498,7 +523,10 @@ function runHeuristicPack(
       for (let f = 0; f < sheet.free.length; f += 1) {
         const rect = sheet.free[f]!;
         for (const fit of canFitRect(part, rect, allowRotation)) {
-          const score = fit.shortSideFit * 10000 + Math.abs(rect.w - fit.w - (rect.h - fit.h));
+          const score =
+            fitRule === "baf"
+              ? fit.areaFit * 10 + fit.shortSideFit
+              : fit.shortSideFit * 10000 + fit.longSideFit;
           if (!sheetBest || score < sheetBest.score) {
             sheetBest = {
               sheetIdx: s,
@@ -640,41 +668,56 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     warnings.push(`${unplacedParts.length} part type(s) cannot fit on the selected sheet size.`);
   }
 
-  const sortOrders: SortOrder[] = ["area", "maxSide", "width", "height"];
-  const splitRules: SplitRule[] = ["shorterAxis", "longerAxis"];
+  const strategies: Array<{ sort: SortOrder; split: SplitRule; fit: FitRule; label: string }> = [
+    { sort: "area", split: "shorterAxis", fit: "bssf", label: "Area · BSSF · Shorter-Axis" },
+    { sort: "maxSide", split: "longerAxis", fit: "bssf", label: "Max-Side · BSSF · Longer-Axis" },
+    { sort: "area", split: "shorterAxis", fit: "baf", label: "Area · BAF · Shorter-Axis" },
+    { sort: "maxSide", split: "shorterAxis", fit: "baf", label: "Max-Side · BAF · Shorter-Axis" },
+    { sort: "perimeter", split: "longerAxis", fit: "baf", label: "Perimeter · BAF · Longer-Axis" },
+    { sort: "width", split: "longerAxis", fit: "bssf", label: "Width · BSSF · Longer-Axis" },
+    { sort: "height", split: "shorterAxis", fit: "bssf", label: "Height · BSSF · Shorter-Axis" },
+    { sort: "perimeter", split: "shorterAxis", fit: "bssf", label: "Perimeter · BSSF · Shorter-Axis" },
+  ];
 
   let bestPack: MutableSheet[] = [];
   let bestWasteScore = Number.POSITIVE_INFINITY;
+  let baselineSheets = 0;
+  let strategyUsed = strategies[0]!.label;
 
   if (instances.length > 0) {
-    for (const sortOrder of sortOrders) {
-      for (const splitRule of splitRules) {
-        const candidate = runHeuristicPack(
-          instances,
-          usableWidthMm,
-          usableHeightMm,
-          edgeTrimMm,
-          edgeTrimMm,
-          kerfMm,
-          allowRotation,
-          sortOrder,
-          splitRule,
-        );
-        const sheetAreaM2 = (stockWidthMm * stockHeightMm) / 1_000_000;
-        const totalArea = candidate.length * sheetAreaM2;
-        const usedArea = candidate.reduce(
-          (acc, s) =>
-            acc + s.placements.reduce((pAcc, p) => pAcc + (p.widthMm * p.heightMm) / 1_000_000, 0),
-          0,
-        );
-        const score = candidate.length * 1000 + Math.max(0, totalArea - usedArea);
-        if (score < bestWasteScore) {
-          bestWasteScore = score;
-          bestPack = candidate;
-        }
+    const singleAreaM2 = (stockWidthMm * stockHeightMm) / 1_000_000;
+    for (let i = 0; i < strategies.length; i += 1) {
+      const strat = strategies[i]!;
+      const candidate = runHeuristicPack(
+        instances,
+        usableWidthMm,
+        usableHeightMm,
+        edgeTrimMm,
+        edgeTrimMm,
+        kerfMm,
+        allowRotation,
+        strat.sort,
+        strat.split,
+        strat.fit,
+      );
+      if (i === 0) {
+        baselineSheets = candidate.length;
+      }
+      const totalArea = candidate.length * singleAreaM2;
+      const usedArea = candidate.reduce(
+        (acc, s) =>
+          acc + s.placements.reduce((pAcc, p) => pAcc + (p.widthMm * p.heightMm) / 1_000_000, 0),
+        0,
+      );
+      const score = candidate.length * 1000 + Math.max(0, totalArea - usedArea);
+      if (score < bestWasteScore) {
+        bestWasteScore = score;
+        bestPack = candidate;
+        strategyUsed = strat.label;
       }
     }
   }
+  const sheetsSavedVsBaseline = Math.max(0, baselineSheets - bestPack.length);
 
   const singleSheetAreaM2 = (stockWidthMm * stockHeightMm) / 1_000_000;
   const sheets: PanelStockSheetPlan[] = bestPack.map((sheet, idx) => {
@@ -756,7 +799,7 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
 
   const mathProof = [
     `Usable sheet area after ${edgeTrimMm} mm edge trim: ${usableWidthMm} × ${usableHeightMm} mm (${round(singleSheetAreaM2, 2)} m² gross).`,
-    `Nested ${totalPieces} panel(s) across ${totalSheets} stock sheet(s) using guillotine kerf deduction of ${kerfMm} mm.`,
+    `Nested ${totalPieces} panel(s) across ${totalSheets} stock sheet(s) using ${strategyUsed} guillotine packing (${kerfMm} mm kerf).`,
     `Net part area = ${usedAreaM2} m² of ${totalStockAreaM2} m² purchased (${wastePercent}% kerf + offcut drop).`,
   ];
 
@@ -776,6 +819,9 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     reusableOffcuts,
     unplacedParts,
     scenarios,
+    strategyUsed,
+    baselineSheets,
+    sheetsSavedVsBaseline,
     warnings,
     mathProof,
   };

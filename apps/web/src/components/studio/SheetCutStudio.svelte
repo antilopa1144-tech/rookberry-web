@@ -1146,6 +1146,16 @@
       </div>
 
       <!-- Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-0.5 text-[11px] text-[var(--text-secondary)]">
+        <span class="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-0.5">
+          Optimizer 2.0 · {result.strategyUsed}
+        </span>
+        {#if result.sheetsSavedVsBaseline > 0}
+          <span class="font-mono-num font-semibold text-emerald-700 dark:text-emerald-300">
+            Saves {result.sheetsSavedVsBaseline} sheet{result.sheetsSavedVsBaseline > 1 ? "s" : ""} vs baseline
+          </span>
+        {/if}
+      </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"

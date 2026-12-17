@@ -155,4 +155,31 @@ describe("calculatePanelCutLayout", () => {
     expect(cmp.freeSheets).toBe(1);
     expect(cmp.lockedSheets).toBe(0);
   });
+
+  it("nests a 250-part cabinet shop batch with Multi-Strategy Optimizer 2.0 in under 250ms", () => {
+    const start = performance.now();
+    const res = calculatePanelCutLayout({
+      stockWidthMm: 1220,
+      stockHeightMm: 2440,
+      kerfMm: 3.175,
+      edgeTrimMm: 6,
+      minReusableOffcutMm: 250,
+      allowRotation: true,
+      parts: [
+        { id: "c1", label: "Carcass Side", widthMm: 580, heightMm: 720, quantity: 60 },
+        { id: "c2", label: "Base Deck", widthMm: 580, heightMm: 760, quantity: 40 },
+        { id: "c3", label: "Adjustable Shelf", widthMm: 550, heightMm: 756, quantity: 60 },
+        { id: "c4", label: "Drawer Front", widthMm: 240, heightMm: 596, quantity: 50 },
+        { id: "c5", label: "Stretcher Rail", widthMm: 110, heightMm: 760, quantity: 40 },
+      ],
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(res.totalPieces).toBe(250);
+    expect(res.unplacedParts).toHaveLength(0);
+    expect(res.strategyUsed.length).toBeGreaterThan(5);
+    expect(res.baselineSheets).toBeGreaterThanOrEqual(res.totalSheets);
+    expect(res.sheetsSavedVsBaseline).toBe(res.baselineSheets - res.totalSheets);
+    expect(elapsedMs).toBeLessThan(250);
+  });
 });
