@@ -24,6 +24,11 @@ export interface HostedQuoteComment {
   createdAt: string;
 }
 
+export interface HostedQuotePhoto {
+  caption: string;
+  dataUrl: string;
+}
+
 export interface HostedQuoteRecord {
   id: string;
   editToken?: string;
@@ -55,6 +60,7 @@ export interface HostedQuoteRecord {
   lastViewedAt?: string;
   changeOrders?: HostedChangeOrder[];
   clientComments?: HostedQuoteComment[];
+  photos?: HostedQuotePhoto[];
   createdAt: string;
   status: "pending" | "approved";
   approval?: {
@@ -495,6 +501,18 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
     </div>
   </div>`;
 
+  const safePhotos = (quote.photos ?? []).filter(
+    (p) => p && typeof p.dataUrl === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(p.dataUrl) && p.dataUrl.length <= 95_000,
+  ).slice(0, 4);
+  const photosBlock = safePhotos.length > 0
+    ? `<div class="notes"><strong>Site Photos &amp; Markup (${safePhotos.length})</strong><div class="photo-grid">${safePhotos
+        .map(
+          (p) =>
+            `<figure class="photo-card"><img src="${escapeHtml(p.dataUrl)}" alt="${escapeHtml(p.caption || "Jobsite photo")}" loading="lazy" />${p.caption ? `<figcaption>${escapeHtml(p.caption)}</figcaption>` : ""}</figure>`,
+        )
+        .join("")}</div></div>`
+    : "";
+
   const isApproved = quote.status === "approved" && Boolean(quote.approval);
   const approvalBlock = isApproved
     ? `<div class="approved-box">
@@ -563,6 +581,10 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
     .comment-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
     .comment-item{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
     .comment-form{display:flex;flex-direction:column;gap:8px}
+    .photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+    .photo-card{margin:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+    .photo-card img{display:block;width:100%;height:180px;object-fit:cover;border-radius:6px}
+    .photo-card figcaption{margin-top:6px;font-size:12px;color:var(--muted)}
     .sign-box,.approved-box{margin-top:20px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fcfbf8}
     .approved-box{border-color:#86efac;background:var(--ok-bg)}
     .approved-title{font-weight:800;color:var(--ok);font-size:15px;margin-bottom:4px}
@@ -610,6 +632,7 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
       ${depositBlock}
       ${changeOrdersBlock}
       ${quote.notes ? `<div class="notes"><strong>${escapeHtml(t.scopeHeading)}:</strong><br/>${escapeHtml(quote.notes)}</div>` : ""}
+      ${photosBlock}
       ${commentsBlock}
       ${approvalBlock}
     </div>

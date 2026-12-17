@@ -1404,7 +1404,7 @@ Return JSON ONLY matching this schema:
 Rules:
 1. All coordinates x,y MUST be normalized in 0..1000 relative to the image width/height.
 2. Read written dimensions (e.g. 24'-0", 15'x12', 7,200 mm, 7.20 m) to set realLengthMm accurately (1 ft = 304.8 mm, 1 m = 1000 mm).
-3. If candidateRooms boxes from CV are provided, align your room labels and trades tightly to those exact boundaries!
+3. Candidate boxes from CV are rough hints only (open doors often merge adjacent rooms). Trace each distinct named room separately along interior partition walls—never merge separate rooms into one polygon or trace small fixtures like bathtubs/closets as separate rooms.
 4. Identify Bathrooms as "tile" and living/bedrooms/kitchens as "flooring".`;
 
       const userPrompt = candidates.length > 0
@@ -1555,9 +1555,20 @@ Rules:
           "Retry-After": String(rate.retryAfterSec),
         });
       }
-      const body = await parseJsonRequest(request, 64 * 1024);
+      const body = await parseJsonRequest(request, 400 * 1024);
       if (!body.ok) return body.response;
       const d = body.data;
+      const rawPhotos = Array.isArray(d.photos) ? d.photos.slice(0, 4) : [];
+      const photos = rawPhotos.flatMap((p) => {
+        if (!p || typeof p !== "object") return [];
+        const rec = p as Record<string, unknown>;
+        const dataUrl = typeof rec.dataUrl === "string" ? rec.dataUrl.trim() : "";
+        if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(dataUrl) || dataUrl.length > 95_000) {
+          return [];
+        }
+        const caption = typeof rec.caption === "string" ? rec.caption.trim().slice(0, 140) : "";
+        return [{ caption, dataUrl }];
+      });
       const rawLines = Array.isArray(d.lines) ? d.lines.slice(0, 120) : [];
       const lines: HostedQuoteLine[] = rawLines.map((l) => {
         const rec = (l && typeof l === "object" ? l : {}) as Record<string, unknown>;
@@ -1603,6 +1614,7 @@ Rules:
         viewCount: 0,
         changeOrders: [],
         clientComments: [],
+        photos: photos.length > 0 ? photos : undefined,
         createdAt: new Date().toISOString(),
         status: "pending",
       };

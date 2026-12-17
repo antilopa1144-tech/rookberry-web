@@ -10,6 +10,7 @@ export * from "./engine/project-model";
 export * from "./engine/labor-benchmarks";
 export * from "./i18n/ui-strings";
 export * from "./templates/project-templates";
+export * from "./templates/starter-assemblies";
 export * from "./layouts/linear-cut";
 export * from "./layouts/panel-cut";
 export * from "./export/dxf";

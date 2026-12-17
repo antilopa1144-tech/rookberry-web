@@ -44,6 +44,7 @@
     exportPriceBookCsv,
     exportWorkspaceBackupJson,
     getDb,
+    getProjectPhotos,
     getStoredActiveProjectId,
     importPriceBookCsv,
     importWorkspaceBackupJson,
@@ -53,9 +54,12 @@
     type StoredBomItem,
     type StoredPriceBookEntry,
     type StoredProject,
+    type StoredProjectPhoto,
     type StoredQuoteRevision,
     type StoredQuoteSettings,
   } from "../../lib/db";
+  import AssembliesBar from "./AssembliesBar.svelte";
+  import JobsitePhotoMarkup from "./JobsitePhotoMarkup.svelte";
   import {
     compressImageToDataUrl,
     compressLogoToPngDataUrl,
@@ -95,6 +99,7 @@
   let quoteSettings = $state<StoredQuoteSettings>(defaultQuoteSettings("us"));
   let lastQuoteProjectId = $state<string>("");
   let quoteRevisions = $state<StoredQuoteRevision[]>([]);
+  let projectPhotos = $state<StoredProjectPhoto[]>([]);
   let priceBookCount = $state(0);
   let priceBookEntries = $state<StoredPriceBookEntry[]>([]);
   let priceBookOpen = $state(false);
@@ -451,9 +456,11 @@
       quoteRevisions = revs.reverse().slice(0, 8);
       priceBookEntries = await listPriceBookEntries(projectMarket);
       priceBookCount = priceBookEntries.length;
+      projectPhotos = await getProjectPhotos(activeProjectId);
     } catch {
       quoteRevisions = [];
       priceBookEntries = [];
+      projectPhotos = [];
     }
   }
 
@@ -728,6 +735,7 @@
       qrUrl: quoteSettings.publishedQuoteUrl || undefined,
       whiteLabel: Boolean(quoteSettings.whiteLabelPdf),
       locale: regionStore.uiLang,
+      photos: projectPhotos.map((p) => ({ caption: p.caption, dataUrl: p.dataUrl })),
     });
   }
 
@@ -805,6 +813,7 @@
           preTaxSubtotal: quote.preTaxSubtotal,
           taxAmount: quote.taxAmount,
           grandTotal: quote.grandTotal,
+          photos: projectPhotos.map((p) => ({ caption: p.caption, dataUrl: p.dataUrl })),
         }),
       });
       const data = (await res.json()) as { ok?: boolean; id?: string; editToken?: string; url?: string; error?: string };
@@ -1440,6 +1449,13 @@
   </div>
 
   {#if activeTab === "bom"}
+    <AssembliesBar
+      projectId={activeProjectId}
+      market={projectMarket}
+      currentItems={items}
+      onItemsInserted={refreshAll}
+    />
+
     <!-- BOM Cost Table -->
     <div class="surface-card overflow-hidden">
       {#if items.length === 0}
@@ -2280,6 +2296,14 @@
             </div>
           </details>
         </div>
+
+        <JobsitePhotoMarkup
+          projectId={activeProjectId}
+          photos={projectPhotos}
+          onChange={async () => {
+            projectPhotos = await getProjectPhotos(activeProjectId);
+          }}
+        />
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">

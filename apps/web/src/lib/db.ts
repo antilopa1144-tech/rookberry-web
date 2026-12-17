@@ -161,6 +161,36 @@ export interface StoredQuoteRevision {
   }>;
 }
 
+export interface StoredProjectPhoto {
+  id: string;
+  projectId: string;
+  caption: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+export interface StoredAssemblyItem {
+  sourceTool: string;
+  room: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unitLabel: string;
+  packSummary?: string;
+  unitPrice?: number;
+  estimatedCost?: number;
+}
+
+export interface StoredAssembly {
+  id: string;
+  name: string;
+  description: string;
+  marketStandard: MarketStandard;
+  items: StoredAssemblyItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 class RookberryDatabase extends Dexie {
   projects!: Table<StoredProject, string>;
   bomItems!: Table<StoredBomItem, string>;
@@ -168,6 +198,8 @@ class RookberryDatabase extends Dexie {
   cutRevisions!: Table<StoredCutRevision, string>;
   priceBook!: Table<StoredPriceBookEntry, string>;
   quoteRevisions!: Table<StoredQuoteRevision, string>;
+  projectPhotos!: Table<StoredProjectPhoto, string>;
+  assemblies!: Table<StoredAssembly, string>;
 
   constructor() {
     super("rookberry_v1");
@@ -189,6 +221,16 @@ class RookberryDatabase extends Dexie {
       cutRevisions: "id, revNumber, createdAt",
       priceBook: "id, marketStandard, normalizedName, updatedAt",
       quoteRevisions: "id, projectId, revNumber, createdAt",
+    });
+    this.version(4).stores({
+      projects: "id, name, marketStandard, createdAt, updatedAt",
+      bomItems: "id, projectId, sourceTool, category, checked, createdAt",
+      cutProgress: "id, updatedAt",
+      cutRevisions: "id, revNumber, createdAt",
+      priceBook: "id, marketStandard, normalizedName, updatedAt",
+      quoteRevisions: "id, projectId, revNumber, createdAt",
+      projectPhotos: "id, projectId, createdAt",
+      assemblies: "id, marketStandard, updatedAt",
     });
   }
 }
@@ -482,18 +524,171 @@ export interface RookberryBackupPayload {
   cutRevisions: StoredCutRevision[];
   priceBook?: StoredPriceBookEntry[];
   quoteRevisions?: StoredQuoteRevision[];
+  projectPhotos?: StoredProjectPhoto[];
+  assemblies?: StoredAssembly[];
+}
+
+export async function getProjectPhotos(projectId: string): Promise<StoredProjectPhoto[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    return await db.projectPhotos.where("projectId").equals(projectId).sortBy("createdAt");
+  } catch {
+    return [];
+  }
+}
+
+function makeRecordId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function addProjectPhoto(
+  projectId: string,
+  entry: { caption: string; dataUrl: string },
+): Promise<StoredProjectPhoto | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const existingCount = await db.projectPhotos.where("projectId").equals(projectId).count();
+    if (existingCount >= 4) return null;
+    const rec: StoredProjectPhoto = {
+      id: makeRecordId("photo"),
+      projectId,
+      caption: entry.caption.trim().slice(0, 140) || `Site Photo ${existingCount + 1}`,
+      dataUrl: entry.dataUrl,
+      createdAt: Date.now(),
+    };
+    await db.projectPhotos.put(rec);
+    return rec;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateProjectPhotoCaption(id: string, caption: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  try {
+    await db.projectPhotos.update(id, { caption: caption.trim().slice(0, 140) });
+  } catch {
+    // Ignore storage update errors
+  }
+}
+
+export async function updateProjectPhotoDataUrl(id: string, dataUrl: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  try {
+    await db.projectPhotos.update(id, { dataUrl });
+  } catch {
+    // Ignore storage update errors
+  }
+}
+
+export async function deleteProjectPhoto(id: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  try {
+    await db.projectPhotos.delete(id);
+  } catch {
+    // Ignore delete errors
+  }
+}
+
+export async function getCustomAssemblies(): Promise<StoredAssembly[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    const rows = await db.assemblies.orderBy("updatedAt").reverse().toArray();
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomAssembly(input: {
+  name: string;
+  description: string;
+  marketStandard: MarketStandard;
+  items: StoredAssemblyItem[];
+}): Promise<StoredAssembly | null> {
+  const db = getDb();
+  if (!db) return null;
+  const now = Date.now();
+  const rec: StoredAssembly = {
+    id: makeRecordId("asm"),
+    name: input.name.trim().slice(0, 80) || "Custom Assembly",
+    description: input.description.trim().slice(0, 160),
+    marketStandard: input.marketStandard,
+    items: input.items.slice(0, 40),
+    createdAt: now,
+    updatedAt: now,
+  };
+  try {
+    await db.assemblies.put(rec);
+    return rec;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCustomAssembly(id: string): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  try {
+    await db.assemblies.delete(id);
+  } catch {
+    // Ignore delete errors
+  }
+}
+
+export async function insertAssemblyIntoProject(
+  projectId: string,
+  marketStandard: MarketStandard,
+  items: StoredAssemblyItem[],
+): Promise<number> {
+  const db = getDb();
+  if (!db || items.length === 0) return 0;
+  const now = Date.now();
+  const currencyCode = REGION_PRESETS[marketStandard].currency;
+  const rows: StoredBomItem[] = items.map((item, idx) => ({
+    id: `${makeRecordId("bom")}-${idx}`,
+    projectId,
+    sourceTool: (item.sourceTool as BomSourceTool) || "custom",
+    room: item.room || "Assembly",
+    name: item.name,
+    category: item.category,
+    purchaseCount: Math.max(1, Math.ceil(item.quantity)),
+    purchaseUnitLabel: item.unitLabel || "pcs",
+    packSizeLabel: item.packSummary || `${item.quantity} ${item.unitLabel}`,
+    exactLabel: `${item.quantity} ${item.unitLabel}`,
+    unitPrice: item.unitPrice ?? 0,
+    marketStandard,
+    currencyCode,
+    checked: false,
+    createdAt: now + idx,
+  }));
+  try {
+    await db.bomItems.bulkAdd(rows);
+    await db.projects.update(projectId, { updatedAt: Date.now() });
+    return rows.length;
+  } catch {
+    return 0;
+  }
 }
 
 export async function exportWorkspaceBackupJson(): Promise<string | null> {
   const db = getDb();
   if (!db) return null;
   try {
-    const [projects, bomItems, cutRevisions, priceBook, quoteRevisions] = await Promise.all([
+    const [projects, bomItems, cutRevisions, priceBook, quoteRevisions, projectPhotos, assemblies] = await Promise.all([
       db.projects.toArray(),
       db.bomItems.toArray(),
       db.cutRevisions.toArray(),
       db.priceBook.toArray().catch(() => []),
       db.quoteRevisions.toArray().catch(() => []),
+      db.projectPhotos.toArray().catch(() => []),
+      db.assemblies.toArray().catch(() => []),
     ]);
     const payload: RookberryBackupPayload = {
       format: "rookberry-backup",
@@ -504,6 +699,8 @@ export async function exportWorkspaceBackupJson(): Promise<string | null> {
       cutRevisions,
       priceBook,
       quoteRevisions,
+      projectPhotos,
+      assemblies,
     };
     return JSON.stringify(payload, null, 2);
   } catch {
@@ -537,12 +734,16 @@ export async function importWorkspaceBackupJson(rawText: string): Promise<
   const cutRevisions = Array.isArray(data.cutRevisions) ? data.cutRevisions : [];
   const priceBook = Array.isArray(data.priceBook) ? data.priceBook : [];
   const quoteRevisions = Array.isArray(data.quoteRevisions) ? data.quoteRevisions : [];
+  const projectPhotos = Array.isArray(data.projectPhotos) ? data.projectPhotos : [];
+  const assemblies = Array.isArray(data.assemblies) ? data.assemblies : [];
   try {
     if (projects.length > 0) await db.projects.bulkPut(projects);
     if (bomItems.length > 0) await db.bomItems.bulkPut(bomItems);
     if (cutRevisions.length > 0) await db.cutRevisions.bulkPut(cutRevisions);
     if (priceBook.length > 0) await db.priceBook.bulkPut(priceBook);
     if (quoteRevisions.length > 0) await db.quoteRevisions.bulkPut(quoteRevisions);
+    if (projectPhotos.length > 0) await db.projectPhotos.bulkPut(projectPhotos);
+    if (assemblies.length > 0) await db.assemblies.bulkPut(assemblies);
     if (projects[0]?.id) setActiveProjectId(projects[0].id);
     return {
       ok: true,

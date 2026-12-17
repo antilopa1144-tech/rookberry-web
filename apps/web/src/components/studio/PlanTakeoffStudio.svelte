@@ -125,7 +125,7 @@
         canvasWidth: blueprint.width,
         canvasHeight: blueprint.height,
         marketStandard: market,
-        candidateRooms: cvRooms.map((r) => ({ id: r.id, bounds: r.normalizedBounds })),
+        candidateRooms: cvRooms.length >= 2 ? cvRooms.map((r) => ({ id: r.id, bounds: r.normalizedBounds })) : [],
       });
 
       if (res.calibration) {
@@ -856,7 +856,7 @@
           </label>
           <div class="flex items-end justify-between gap-2">
             {#if mode === "area"}
-              <label class="inline-flex cursor-pointer items-center gap-1.5 pb-1 text-[11px] text-[var(--text-primary)]">
+              <label class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap pb-1 text-[11px] text-[var(--text-primary)]">
                 <input type="checkbox" bind:checked={activeIsDeduction} class="accent-red-600" />
                 Deduction
               </label>

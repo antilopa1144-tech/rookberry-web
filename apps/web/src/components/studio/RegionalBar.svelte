@@ -18,6 +18,7 @@
 
   let menuOpen = $state(false);
   let bomDrawerOpen = $state(false);
+  let isOffline = $state(false);
   let BomDrawerComp = $state<Component<{ open: boolean }> | null>(null);
   let containerEl = $state<HTMLDivElement | null>(null);
 
@@ -95,11 +96,19 @@
       }
       refreshBomCountIdle();
     };
+    const updateOnlineState = () => {
+      isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+    };
+    updateOnlineState();
+    window.addEventListener("online", updateOnlineState);
+    window.addEventListener("offline", updateOnlineState);
     window.addEventListener("click", handleDocClick);
     window.addEventListener("keydown", handleKey);
     window.addEventListener("rookberry:open-bom-drawer", handleOpenBomDrawer);
     document.addEventListener("astro:page-load", handlePageLoad);
     return () => {
+      window.removeEventListener("online", updateOnlineState);
+      window.removeEventListener("offline", updateOnlineState);
       window.removeEventListener("click", handleDocClick);
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("rookberry:open-bom-drawer", handleOpenBomDrawer);
@@ -127,6 +136,14 @@
 
 {#snippet controls()}
 <div bind:this={containerEl} class="relative flex items-center gap-1.5">
+  {#if isOffline}
+    <span
+      class="font-mono-num inline-flex h-7 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+      title="Working offline from local cache and IndexedDB"
+    >
+      Offline
+    </span>
+  {/if}
   <!-- Single Compact Region & Unit Popover Pill -->
   <button
     type="button"

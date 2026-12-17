@@ -698,6 +698,7 @@ export async function downloadClientQuotePdf(options: {
   qrUrl?: string;
   whiteLabel?: boolean;
   locale?: UiLang | string;
+  photos?: Array<{ caption: string; dataUrl: string }>;
 }) {
   const { PDFDocument, rgb } = await import("pdf-lib");
   const {
@@ -712,6 +713,7 @@ export async function downloadClientQuotePdf(options: {
     qrUrl,
     whiteLabel = false,
     locale,
+    photos = [],
   } = options;
   const t = getUiStrings(locale);
   const isShopOrder = mode === "shop_order";
@@ -1094,6 +1096,75 @@ export async function downloadClientQuotePdf(options: {
     }
   } else {
     y -= 16;
+  }
+
+  const validPhotos = (photos ?? []).filter(
+    (p) => p && typeof p.dataUrl === "string" && /^data:image\/(jpeg|jpg|png);base64,/i.test(p.dataUrl),
+  ).slice(0, 4);
+
+  if (validPhotos.length > 0) {
+    if (y < 210) {
+      page = doc.addPage([pageW, pageH]);
+      y = pageH - 46;
+    }
+    page.drawText(pdfText(`Jobsite Photos & Markup (${validPhotos.length})`, unicode), {
+      x: margin,
+      y,
+      size: 10,
+      font: fontBold,
+      color: ink,
+    });
+    y -= 14;
+    const cardW = (contentW - 14) / 2;
+    const cardH = 132;
+    for (let i = 0; i < validPhotos.length; i += 2) {
+      if (y - cardH - 22 < 56) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 46;
+      }
+      const pair = validPhotos.slice(i, i + 2);
+      for (let j = 0; j < pair.length; j++) {
+        const photo = pair[j]!;
+        const x = margin + j * (cardW + 14);
+        const m = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(photo.dataUrl.trim());
+        if (!m) continue;
+        try {
+          const isPng = m[1]!.toLowerCase() === "png";
+          const bin = atob(m[2]!);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          const embedded = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          const dims = embedded.scaleToFit(cardW - 8, cardH - 8);
+          page.drawRectangle({
+            x,
+            y: y - cardH,
+            width: cardW,
+            height: cardH,
+            color: paperSubtle,
+            borderColor: hairline,
+            borderWidth: 0.6,
+          });
+          page.drawImage(embedded, {
+            x: x + (cardW - dims.width) / 2,
+            y: y - cardH + (cardH - dims.height) / 2,
+            width: dims.width,
+            height: dims.height,
+          });
+          if (photo.caption) {
+            page.drawText(pdfText(photo.caption.slice(0, 48), unicode), {
+              x: x + 2,
+              y: y - cardH - 11,
+              size: 7.5,
+              font,
+              color: muted,
+            });
+          }
+        } catch {
+          // Skip malformed photo payload
+        }
+      }
+      y -= cardH + 22;
+    }
   }
 
   if (y < 76) {
