@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
 import { formatArea, formatMm } from "../units/dimension";
@@ -224,7 +225,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
   const grossWallAreaM2 = (totalWallWidthMm * wallHeightMm) / 1_000_000;
 
   // Exact full-width strips (drops) required around perimeter
-  const rawDrops = Math.max(1, Math.ceil(totalWallWidthMm / rollWidthMm));
+  const rawDrops = Math.max(1, purchaseCeil(totalWallWidthMm / rollWidthMm));
 
   // Conservative opening credit: headers/under-sill areas still require paper,
   // so credit only partial drop savings capped at 25% of total drops.
@@ -240,26 +241,26 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
   const baseDropMm = wallHeightMm + trimAllowanceMm;
   let dropCutLengthMm = baseDropMm;
   if (input.matchType === "straight" && patternRepeatMm > 0) {
-    dropCutLengthMm = Math.ceil(baseDropMm / patternRepeatMm) * patternRepeatMm;
+    dropCutLengthMm = purchaseCeil(baseDropMm / patternRepeatMm) * patternRepeatMm;
   } else if (input.matchType === "half_drop" && patternRepeatMm > 0) {
     // Half-drop shifts every second strip by 0.5 × repeat; single-roll cutting needs +0.5 repeat average margin
     dropCutLengthMm =
-      Math.ceil(baseDropMm / patternRepeatMm) * patternRepeatMm + patternRepeatMm * 0.5;
+      purchaseCeil(baseDropMm / patternRepeatMm) * patternRepeatMm + patternRepeatMm * 0.5;
   }
   const patternWastePerDropMm = Math.max(0, dropCutLengthMm - baseDropMm);
 
   const rollTooShortWarning = dropCutLengthMm > rollLengthMm;
   const dropsPerRoll = rollTooShortWarning
-    ? 1
+    ? 0
     : Math.max(1, Math.floor(rollLengthMm / dropCutLengthMm));
   const usableRollPercent = rollTooShortWarning
     ? 0
     : Math.min(100, Math.round(((dropsPerRoll * wallHeightMm) / rollLengthMm) * 100));
 
-  const exactRolls = netDrops / dropsPerRoll;
-  const baseRolls = Math.max(1, Math.ceil(exactRolls));
-  const recExtra = Math.max(1, Math.ceil(baseRolls * 0.1));
-  const safeExtra = Math.max(2, Math.ceil(baseRolls * 0.2));
+  const exactRolls = dropsPerRoll ? netDrops / dropsPerRoll : 0;
+  const baseRolls = purchaseCeil(exactRolls);
+  const recExtra = rollTooShortWarning ? 0 : Math.max(1, purchaseCeil(baseRolls * 0.1));
+  const safeExtra = rollTooShortWarning ? 0 : Math.max(2, purchaseCeil(baseRolls * 0.2));
 
   const scenarios: Record<ScenarioId, WallpaperScenario> = {
     tight: {
@@ -274,8 +275,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     recommended: {
       mode: "recommended",
       label: "Recommended",
-      wastePercent: Math.round((recExtra / baseRolls) * 100),
-      exactQuantity: Number((exactRolls + recExtra * 0.6).toFixed(2)),
+      wastePercent: Math.round((recExtra / (baseRolls || 1)) * 100),
+      exactQuantity: Number((exactRolls + recExtra).toFixed(2)),
       purchaseQuantity: baseRolls + recExtra,
       unitLabel: "rolls",
       assumption: `Adds +${recExtra} spare roll${recExtra === 1 ? "" : "s"} from the same dye lot for corners and repairs.`,
@@ -283,8 +284,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     safe: {
       mode: "safe",
       label: "Safe",
-      wastePercent: Math.round((safeExtra / baseRolls) * 100),
-      exactQuantity: Number((exactRolls + safeExtra * 0.8).toFixed(2)),
+      wastePercent: Math.round((safeExtra / (baseRolls || 1)) * 100),
+      exactQuantity: Number((exactRolls + safeExtra).toFixed(2)),
       purchaseQuantity: baseRolls + safeExtra,
       unitLabel: "rolls",
       assumption: `Adds +${safeExtra} extra rolls for complex pattern alignment around alcoves and future patches.`,
@@ -295,10 +296,10 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
   const rollsToOrder = activeScenario.purchaseQuantity;
 
   const isUs = raw.marketStandard === "us";
-  const pasteTubs = input.includePaste ? Math.max(1, Math.ceil(rollsToOrder / 5)) : 0;
+  const pasteTubs = input.includePaste ? Math.max(1, purchaseCeil(rollsToOrder / 5)) : 0;
   const primerCoverageM2 = isUs ? 32.5 : 25; // 350 sq ft/gal or 25 m²/2.5L
   const primerCans = input.includePrimer
-    ? Math.max(1, Math.ceil(grossWallAreaM2 / primerCoverageM2))
+    ? Math.max(1, purchaseCeil(grossWallAreaM2 / primerCoverageM2))
     : 0;
 
   const materials: WallpaperMaterialItem[] = [
@@ -344,7 +345,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     });
   }
 
-  const liningRolls = includeLiningPaper ? Math.max(1, Math.ceil((grossWallAreaM2 * 1.1) / 5.3)) : 0;
+  const liningRolls = includeLiningPaper ? Math.max(1, purchaseCeil((grossWallAreaM2 * 1.1) / 5.3)) : 0;
   if (includeLiningPaper && liningRolls > 0) {
     materials.push({
       id: "wallpaper-lining",
@@ -373,6 +374,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     });
   }
 
+  if (rollTooShortWarning) materials.length = 0;
   const estimatedCost = materials.reduce(
     (sum, m) => sum + m.purchaseCount * m.defaultUnitPrice,
     0,
@@ -397,7 +399,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     `Cut Length per Drop (${matchLabel}): ${formatMm(wallHeightMm, input.unitSystem)} wall + ${Math.round(trimAllowanceMm)} mm trim${
       patternWastePerDropMm > 0 ? ` + ${Math.round(patternWastePerDropMm)} mm repeat` : ""
     } = ${formatMm(dropCutLengthMm, input.unitSystem)} → ${dropsPerRoll} drop${dropsPerRoll === 1 ? "" : "s"} per roll.`,
-    `Rolls Needed: ceil(${netDrops} drops ÷ ${dropsPerRoll} drops/roll) = ${baseRolls} base rolls → ${rollsToOrder} rolls (${activeScenario.label}).`,
+    rollTooShortWarning ? "No full drop fits on the selected roll. Choose a longer roll." : `Rolls Needed: ceil(${netDrops} drops ÷ ${dropsPerRoll} drops/roll) = ${baseRolls} base rolls → ${rollsToOrder} rolls (${activeScenario.label}).`,
   ];
 
   return {

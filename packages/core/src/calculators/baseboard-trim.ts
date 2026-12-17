@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { getTerminology, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import {
@@ -224,8 +225,8 @@ function splitWallRunIfLong(
   if (runMm <= maxPiece) {
     return [{ id: idPrefix, label, lengthMm: round(runMm, 1), quantity: 1 }];
   }
-  const chunks = Math.ceil(runMm / maxPiece);
-  const eachMm = round(runMm / chunks, 1);
+  const chunks = purchaseCeil(runMm / maxPiece);
+  const eachMm = purchaseCeil(runMm / chunks * 10) / 10;
   return [{ id: idPrefix, label: `${label} (scarf)`, lengthMm: eachMm, quantity: chunks }];
 }
 
@@ -233,8 +234,8 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
   const isUs = raw.marketStandard === "us";
   const terms = getTerminology(raw.marketStandard);
 
-  const roomLengthMm = clamp(raw.roomLengthMm, 1000, 25_000);
-  const roomWidthMm = clamp(raw.roomWidthMm, 1000, 25_000);
+  const roomLengthMm = clamp(raw.roomLengthMm, 1000, 30_000);
+  const roomWidthMm = clamp(raw.roomWidthMm, 1000, 30_000);
   const cutoutLengthMm =
     raw.roomShape === "l-shape"
       ? clamp(raw.cutoutLengthMm || roomLengthMm * 0.35, 300, Math.max(300, roomLengthMm - 400))
@@ -319,7 +320,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
   const stockPrice =
     BASEBOARD_STOCK_LENGTHS[raw.marketStandard].find((s) => Math.abs(s.lengthMm - stockLengthMm) < 5)
       ?.price ?? 18;
-  const trimSticks = Math.max(cutList.stockCount, Math.ceil((netLinearMm * wasteFactor) / stockLengthMm));
+  const trimSticks = Math.max(cutList.stockCount, purchaseCeil((netLinearMm * wasteFactor) / stockLengthMm));
 
   const profileLabel =
     raw.profileType === "crown"
@@ -356,7 +357,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
     const totalCasingMm = doorCount * casingPerDoorMm;
     const casingStickMm = isUs ? 7 * MM_PER_FOOT : 2200;
     // Door legs must avoid mid-leg joints -> 2 full leg sticks + shared header pieces
-    const casingSticks = Math.max(doorCount * 2, Math.ceil((totalCasingMm * 1.1) / casingStickMm));
+    const casingSticks = Math.max(doorCount * 2, purchaseCeil((totalCasingMm * 1.1) / casingStickMm));
     materials.push({
       id: "trim-door-casing",
       category: "framing",
@@ -375,7 +376,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
 
   // Optional Quarter-Round / Shoe Molding (when profile is baseboard)
   if (includeShoeMolding && raw.profileType === "baseboard") {
-    const shoeSticks = Math.max(cutList.stockCount, Math.ceil((netLinearMm * 1.1) / stockLengthMm));
+    const shoeSticks = Math.max(cutList.stockCount, purchaseCeil((netLinearMm * 1.1) / stockLengthMm));
     materials.push({
       id: "trim-shoe",
       category: "framing",
@@ -394,7 +395,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
 
   // Optional construction adhesive
   if (includeAdhesive) {
-    const adhesiveTubes = Math.max(1, Math.ceil(netLinearMm / 1000 / 12));
+    const adhesiveTubes = Math.max(1, purchaseCeil(netLinearMm / 1000 / 12));
     materials.push({
       id: "trim-adhesive",
       category: "finishing",
@@ -411,7 +412,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
 
   if (includeCaulkAndFiller) {
     // Painter's acrylic caulk (1 tube per ~10 m of trim joint)
-    const caulkTubes = Math.max(1, Math.ceil(netLinearMm / 1000 / 10));
+    const caulkTubes = Math.max(1, purchaseCeil(netLinearMm / 1000 / 10));
     materials.push({
       id: "trim-caulk",
       category: "finishing",
@@ -427,8 +428,8 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
   }
 
   // Brad nails (18ga 2" / 50 mm, ~1 nail every 400 mm = 2.5/m)
-  const nailsNeeded = Math.max(50, Math.ceil((netLinearMm / 1000) * 3));
-  const nailBoxes = Math.max(1, Math.ceil(nailsNeeded / 500));
+  const nailsNeeded = Math.max(50, purchaseCeil((netLinearMm / 1000) * 3));
+  const nailBoxes = Math.max(1, purchaseCeil(nailsNeeded / 500));
   materials.push({
     id: "trim-nails",
     category: "fasteners",

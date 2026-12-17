@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -284,7 +285,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   if (raw.materialType === "vinyl-lap") {
     // 1 box of standard vinyl lap siding = 2 squares (200 sq ft = 18.58 m²)
     const boxM2 = 18.58;
-    const boxes = Math.max(1, Math.ceil(targetAreaM2 / boxM2));
+    const boxes = Math.max(1, purchaseCeil(targetAreaM2 / boxM2));
     materials.push({
       id: "siding-panels",
       category: "sheets",
@@ -300,7 +301,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   } else if (raw.materialType === "fiber-cement") {
     // HardiePlank 8.25" (7" exposure x 12') = ~0.65 m² net per plank; UK/EU Cedral = ~0.58 m²
     const plankM2 = isUs ? 0.65 : 0.58;
-    const planks = Math.max(1, Math.ceil(targetAreaM2 / plankM2));
+    const planks = Math.max(1, purchaseCeil(targetAreaM2 / plankM2));
     materials.push({
       id: "siding-panels",
       category: "sheets",
@@ -316,7 +317,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   } else {
     // Wood clapboard / UK-EU shiplap / Rhombusleiste (~0.52 m² net per board)
     const boardM2 = isUs ? 0.52 : 0.5;
-    const boards = Math.max(1, Math.ceil(targetAreaM2 / boardM2));
+    const boards = Math.max(1, purchaseCeil(targetAreaM2 / boardM2));
     materials.push({
       id: "siding-panels",
       category: "framing",
@@ -336,7 +337,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
 
   // Housewrap / breather membrane (US 9x100 = 83.6 m², EU/UK 1.5x50m = 75 m²)
   const wrapRollM2 = isUs ? 83.6 : 75;
-  const wrapRolls = Math.max(1, Math.ceil((grossAreaM2 * 1.12) / wrapRollM2));
+  const wrapRolls = Math.max(1, purchaseCeil((grossAreaM2 * 1.12) / wrapRollM2));
   materials.push({
     id: "siding-housewrap",
     category: "sheets",
@@ -353,7 +354,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   // Optional ventilated rainscreen furring strips / battens @ 400 mm (16") O.C.
   const battenLenM = (grossAreaM2 / 0.4) * 1.1;
   const battenStickM = isUs ? 8 * 0.3048 : 2.4;
-  const furringStripsCount = includeFurringStrips ? Math.max(1, Math.ceil(battenLenM / battenStickM)) : 0;
+  const furringStripsCount = includeFurringStrips ? Math.max(1, purchaseCeil(battenLenM / battenStickM)) : 0;
   if (includeFurringStrips && furringStripsCount > 0) {
     materials.push({
       id: "siding-furring",
@@ -371,7 +372,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
 
   // Optional 25 mm / 1" continuous exterior rigid foam sheathing
   const foamSheetM2 = isUs ? 2.97 : 2.88;
-  const rigidFoamSheets = includeRigidFoam ? Math.max(1, Math.ceil((netAreaM2 * 1.08) / foamSheetM2)) : 0;
+  const rigidFoamSheets = includeRigidFoam ? Math.max(1, purchaseCeil((netAreaM2 * 1.08) / foamSheetM2)) : 0;
   if (includeRigidFoam && rigidFoamSheets > 0) {
     materials.push({
       id: "siding-rigid-foam",
@@ -389,7 +390,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
 
   // Starter strip
   const starterStickM = isUs ? 12 * 0.3048 : 3.0;
-  const starterSticks = Math.max(1, Math.ceil((perimeterRunM * 1.05) / starterStickM));
+  const starterSticks = Math.max(1, purchaseCeil((perimeterRunM * 1.05) / starterStickM));
   materials.push({
     id: "siding-starter",
     category: "framing",
@@ -406,7 +407,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   // Corner posts
   const cornerPostLengthM = isUs ? 10 * 0.3048 : 3.0;
   const cornerTotalM = (outsideCorners + insideCorners) * (wallHeightMm / 1000);
-  const cornerPosts = Math.ceil((cornerTotalM * 1.05) / cornerPostLengthM);
+  const cornerPosts = purchaseCeil((cornerTotalM * 1.05) / cornerPostLengthM);
   if (cornerPosts > 0) {
     materials.push({
       id: "siding-corners",
@@ -424,7 +425,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
 
   // Window & Door J-channel / perimeter trim
   const trimStickM = isUs ? 12.5 * 0.3048 : 3.0;
-  const trimSticks = trimRunM > 0 ? Math.max(1, Math.ceil((trimRunM * 1.1) / trimStickM)) : 0;
+  const trimSticks = trimRunM > 0 ? Math.max(1, purchaseCeil((trimRunM * 1.1) / trimStickM)) : 0;
   if (trimSticks > 0) {
     materials.push({
       id: "siding-trim",
@@ -443,8 +444,8 @@ export function computeSiding(raw: SidingInput): SidingResult {
   }
 
   // Fasteners (~650 fasteners per 100 m² -> ~6.5/m²)
-  const fastenersNeeded = Math.ceil(netAreaM2 * 7.5);
-  const nailBoxes = Math.max(1, Math.ceil(fastenersNeeded / 1000));
+  const fastenersNeeded = purchaseCeil(netAreaM2 * 7.5);
+  const nailBoxes = Math.max(1, purchaseCeil(fastenersNeeded / 1000));
   materials.push({
     id: "siding-fasteners",
     category: "fasteners",
@@ -464,7 +465,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   // Optional butyl window/door flashing & housewrap seam tape
   const flashingNeededM = trimRunM * 1.15 + grossAreaM2 * 0.45;
   const tapeRollM = isUs ? 75 * 0.3048 : 25;
-  const flashingTapeRolls = includeFlashingTape ? Math.max(1, Math.ceil(flashingNeededM / tapeRollM)) : 0;
+  const flashingTapeRolls = includeFlashingTape ? Math.max(1, purchaseCeil(flashingNeededM / tapeRollM)) : 0;
   if (includeFlashingTape && flashingTapeRolls > 0) {
     materials.push({
       id: "siding-flashing-tape",
@@ -482,7 +483,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
 
   // Optional color-matched exterior caulk
   const caulkRunM = trimRunM + cornerTotalM;
-  const caulkTubes = includeCaulk && caulkRunM > 0 ? Math.max(1, Math.ceil(caulkRunM / 9)) : 0;
+  const caulkTubes = includeCaulk && caulkRunM > 0 ? Math.max(1, purchaseCeil(caulkRunM / 9)) : 0;
   if (includeCaulk && caulkTubes > 0) {
     materials.push({
       id: "siding-caulk",

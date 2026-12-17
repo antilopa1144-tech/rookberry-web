@@ -26,6 +26,8 @@ export interface PaintCalculatorInput {
   sheen?: PaintSheen;
   primerType?: PrimerType;
   includeTrimPaint?: boolean;
+  measuredRoom?: { openingsAreaM2: number; ceilingAreaM2: number; roomLengthMm: number; roomWidthMm: number;
+    wallHeightMm: number; doorCount: number; windowCount: number };
 }
 
 export interface PaintCalculatorResult {
@@ -125,14 +127,19 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   const primerType: PrimerType = raw.primerType ?? "pva_drywall";
   const includeTrimPaint = raw.includeTrimPaint ?? false;
 
+  const r = raw.measuredRoom;
+  const room = r && r.roomLengthMm === roomLengthMm && r.roomWidthMm === roomWidthMm &&
+    r.wallHeightMm === wallHeightMm && r.doorCount === doorCount && r.windowCount === windowCount &&
+    Number.isFinite(r.openingsAreaM2) && r.openingsAreaM2 >= 0 && Number.isFinite(r.ceilingAreaM2) &&
+    r.ceilingAreaM2 >= 0 && r.ceilingAreaM2 <= roomLengthMm * roomWidthMm / 1e6 ? r : undefined;
   const perimeterMm = 2 * (roomLengthMm + roomWidthMm);
   const grossWallM2 = (perimeterMm * wallHeightMm) / 1_000_000;
-  const openingsM2 = doorCount * 1.9 + windowCount * 1.4;
-  const totalNetWallsM2 = Math.max(2, grossWallM2 - openingsM2);
+  const openingsM2 = Math.min(grossWallM2, room?.openingsAreaM2 ?? (doorCount * 1.9 + windowCount * 1.4));
+  const totalNetWallsM2 = Math.max(0, grossWallM2 - openingsM2);
 
-  const accentWallAreaM2 = raw.accentWall ? (roomLengthMm * wallHeightMm) / 1_000_000 : 0;
-  const mainWallAreaM2 = Math.max(1, totalNetWallsM2 - accentWallAreaM2);
-  const ceilingAreaM2 = raw.includeCeiling ? (roomLengthMm * roomWidthMm) / 1_000_000 : 0;
+  const accentWallAreaM2 = raw.accentWall ? Math.min(totalNetWallsM2, roomLengthMm * wallHeightMm / 1_000_000) : 0;
+  const mainWallAreaM2 = totalNetWallsM2 - accentWallAreaM2;
+  const ceilingAreaM2 = raw.includeCeiling ? (room?.ceilingAreaM2 ?? (roomLengthMm * roomWidthMm) / 1_000_000) : 0;
 
   const textureMultiplier =
     raw.surfaceTexture === "porous" ? 1.3 : raw.surfaceTexture === "textured" ? 1.15 : 1.0;
@@ -277,7 +284,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     },
     {
       step: "2. Apply coats, surface porosity & buffer",
-      formula: `${formatArea(mainWallAreaM2, raw.unitSystem)} × ${raw.coats} coats × ${textureMultiplier.toFixed(2)} texture`,
+      formula: `${mainWallAreaM2.toFixed(3)} m² × ${raw.coats} coats × ${textureMultiplier.toFixed(2)} texture × ${wasteMult.toFixed(2)} ÷ 9.3 m²/L`,
       result: `${formatLiquid(wallPaintLiters, raw.marketStandard)} (${wallPaintPlan.displayName})`,
     },
   ];
@@ -301,7 +308,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     wallPaintPlan,
     ceilingPaintLiters: Math.round(ceilingPaintLiters * 100) / 100,
     primerLiters: Math.round(primerLiters * 100) / 100,
-    materials,
+    materials: materials.filter(m => m.purchaseCount > 0),
     mathProof,
   };
 }

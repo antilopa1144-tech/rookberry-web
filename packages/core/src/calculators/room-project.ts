@@ -336,10 +336,10 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
   const trades: RoomTradeTakeoff[] = [];
 
   // 1. Wall Framing
-  const totalWallPerimMm = Math.min(30_000, Math.round(perimeterM * 1000));
+  const totalWallPerimMm = 2 * (roomLengthMm + roomWidthMm);
   const framingOpenings: FramingOpeningInput[] = [];
   let cursorMm = 450;
-  for (let i = 0; i < Math.min(doorCount, 4); i++) {
+  for (let i = 0; i < doorCount; i++) {
     if (cursorMm + doorWidthMm + 250 <= totalWallPerimMm) {
       framingOpenings.push({
         id: `rp-fr-door-${i}`,
@@ -352,7 +352,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
       cursorMm += doorWidthMm + 450;
     }
   }
-  for (let i = 0; i < Math.min(windowCount, 4); i++) {
+  for (let i = 0; i < windowCount; i++) {
     if (cursorMm + windowWidthMm + 250 <= totalWallPerimMm) {
       framingOpenings.push({
         id: `rp-fr-win-${i}`,
@@ -381,7 +381,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     badge: `${framingInput.studSize} @ ${Math.round(framingInput.studSpacingMm)} mm`,
     enabled: tradesEnabled.framing,
     headlineMetric: `${framingRes.totalStudSticks} studs`,
-    summary: `Perimeter ${formatLinear(totalWallPerimMm / 1000, unitSystem)} · ${framingRes.platePieces} plates + ${framingRes.sheathingSheets} sheathing`,
+    summary: `${framingOpenings.length < doorCount + windowCount ? "Some openings do not fit. Check manually. " : ""}Perimeter ${formatLinear(totalWallPerimMm / 1000, unitSystem)} · ${framingRes.platePieces} plates + ${framingRes.sheathingSheets} sheathing`,
     deepLinkHref: `/calculators/wall-framing-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: framingInput }))}`,
     materials: framingMaterials,
     estimatedCost: round2(framingMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
@@ -425,16 +425,20 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     roomWidthMm,
     wallHeightMm: ceilingHeightMm,
     openings: drywallOpenings,
-    includeFraming: raw.drywallIncludeFraming,
+    includeFraming: raw.drywallIncludeFraming && !tradesEnabled.framing,
+    outsideCornersCount: roomShape === "l-shape" ? 1 : 0,
     includeFinishing: true,
     scenario: raw.scenario,
   };
   const drywallRes = computeDrywall(drywallInput);
-  const drywallMaterials = drywallRes.materials.map((m) => ({ ...m, id: `rp-drywall-${m.id}` }));
+  const drywallMaterials = drywallRes.materials
+    .filter(item => !(item.id === "drywall-primer" && tradesEnabled.paint && raw.paintIncludePrimer &&
+      (!raw.drywallIncludeCeiling || raw.paintIncludeCeiling)))
+    .map((m) => ({ ...m, id: `rp-drywall-${m.id}` }));
   trades.push({
     id: "drywall",
     title: market === "uk" ? "Plasterboard & Drylining" : "Drywall & Finishing",
-    badge: "Walls & Ceiling",
+    badge: raw.drywallIncludeCeiling ? "Walls & Ceiling" : "Walls only",
     enabled: tradesEnabled.drywall,
     headlineMetric: `${drywallRes.activeScenario.purchaseSheets} ${drywallRes.activeScenario.purchaseSheets === 1 ? "sheet" : "sheets"}`,
     summary: `Coverage ${formatArea(drywallRes.geometry.totalCoverageAreaM2, unitSystem)} · ${drywallInput.scope === "room-and-ceiling" ? "Walls + Ceiling" : "Walls only"}`,
@@ -449,7 +453,9 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
   const insInput = {
     ...createDefaultInsulationInput(market, unitSystem),
     application: "wall" as const,
-    areaLengthMm: Math.round(perimeterM * 1000),
+    areaLengthMm: totalWallPerimMm,
+    includeBaffles: false,
+    includeWireSupports: false,
     areaWidthMm: ceilingHeightMm,
     openingsAreaM2,
     scenario: raw.scenario,
@@ -476,6 +482,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     wallHeightMm: ceilingHeightMm,
     doorCount,
     windowCount,
+    measuredRoom: { roomLengthMm, roomWidthMm, wallHeightMm: ceilingHeightMm, openingsAreaM2, ceilingAreaM2, doorCount, windowCount },
     coats: raw.paintCoats,
     includeCeiling: raw.paintIncludeCeiling,
     includePrimer: raw.paintIncludePrimer,
@@ -537,7 +544,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
   // 6. Floor Tile (uses exact L-shape net floor area when roomShape === "l-shape")
   const effectiveTileLengthMm =
     roomShape === "l-shape"
-      ? Math.max(600, Math.round((floorAreaM2 * 1_000_000) / roomWidthMm))
+      ? (floorAreaM2 * 1_000_000) / roomWidthMm
       : roomLengthMm;
   const tileInput = {
     ...createDefaultTileInput(market, unitSystem),
@@ -554,7 +561,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     badge: raw.tilePattern,
     enabled: tradesEnabled.tile,
     headlineMetric: `${tileRes.activeScenario.purchaseBoxes} ${tileRes.activeScenario.purchaseBoxes === 1 ? "box" : "boxes"}`,
-    summary: `Floor ${formatArea(floorAreaM2, unitSystem)} · ${tileRes.activeScenario.purchaseTiles} tiles + adhesive & grout`,
+    summary: `${roomShape === "l-shape" ? "Equal-area rectangle, verify cuts. " : ""}Floor ${formatArea(floorAreaM2, unitSystem)} · ${tileRes.activeScenario.purchaseTiles} tiles + adhesive & grout`,
     deepLinkHref: `/calculators/tile-calculator?s=${encodeURIComponent(encodeShareState({ v: 1, input: tileInput }))}`,
     materials: tileMaterials,
     estimatedCost: round2(
@@ -599,12 +606,12 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     roomWidthMm,
     ceilingHeightMm,
   };
-  const lightRes = computeLighting(lightInput);
+  const lightRes = computeLighting(lightInput, floorAreaM2);
   const lightMaterials = lightRes.materials.map((m) => ({ ...m, id: `rp-light-${m.id}` }));
   trades.push({
     id: "lighting",
     title: "Recessed Ceiling Lighting",
-    badge: `${lightRes.columns}×${lightRes.rows} grid`,
+    badge: roomShape === "l-shape" ? "Net area, check layout" : `${lightRes.columns}×${lightRes.rows} grid`,
     enabled: tradesEnabled.lighting,
     headlineMetric: `${lightRes.actualCount} fixtures`,
     summary: `Target ${lightRes.targetLux} lx · ~${lightRes.achievedLux} lx achieved + dimmer & cable`,

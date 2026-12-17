@@ -376,7 +376,7 @@
           Wallpaper Rolls ({result.activeScenario.label})
         </div>
         <div class="font-mono-num text-3xl font-bold text-[var(--text-primary)]">
-          {result.rollsToOrder} rolls
+          {result.rollTooShortWarning ? "Longer roll needed" : `${result.rollsToOrder} rolls`}
         </div>
         <div class="font-mono-num text-xs text-[var(--text-secondary)]">
           {result.netDrops} drops · {result.dropsPerRoll} drops/roll · {pricing.label}
@@ -570,7 +570,7 @@
   </aside>
 
   <StickyEstimateBar
-    headline={`${result.rollsToOrder} rolls`}
+    headline={result.rollTooShortWarning ? "Longer roll needed" : `${result.rollsToOrder} rolls`}
     sublabel={`${result.netDrops} drops · ${pricing.label}`}
     onAdd={handleAddToBom}
     {addedMessage}

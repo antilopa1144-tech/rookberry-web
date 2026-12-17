@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { getTerminology, REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import { pickOptimalContainers } from "../engine/packaging";
@@ -476,8 +477,8 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   // 1. Floor Finish
   if (raw.floorFinish === "tile") {
     const boxM2 = tileStd.tiles[0]!.boxCoverageM2;
-    const boxes = Math.max(1, Math.ceil((floorAreaM2 * wasteFactor) / boxM2));
-    const adhesiveBags = Math.max(1, Math.ceil((floorAreaM2 * 5.5 * 1.1) / tileStd.adhesiveBagKg));
+    const boxes = Math.max(1, purchaseCeil((floorAreaM2 * wasteFactor) / boxM2));
+    const adhesiveBags = Math.max(1, purchaseCeil((floorAreaM2 * 5.5 * 1.1) / tileStd.adhesiveBagKg));
     materials.push(
       {
         id: "room-floor-tile",
@@ -506,7 +507,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
     );
   } else {
     const boxM2 = raw.floorFinish === "lvp" ? (isUs ? 2.2 : 2.1) : (isUs ? 1.85 : 1.9);
-    const boxes = Math.max(1, Math.ceil((floorAreaM2 * wasteFactor) / boxM2));
+    const boxes = Math.max(1, purchaseCeil((floorAreaM2 * wasteFactor) / boxM2));
     materials.push({
       id: "room-floor-plank",
       category: "sheets",
@@ -524,7 +525,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   // 2. Wall Finish
   if (raw.wallFinish === "bathroom-tile") {
     const wallBoxM2 = tileStd.tiles[0]!.boxCoverageM2;
-    const boxes = Math.max(1, Math.ceil((netWallAreaM2 * wasteFactor) / wallBoxM2));
+    const boxes = Math.max(1, purchaseCeil((netWallAreaM2 * wasteFactor) / wallBoxM2));
     materials.push({
       id: "room-wall-tile",
       category: "sheets",
@@ -541,7 +542,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
     // Standard 2400x600mm (1.44 m²) or 8'x2' (1.486 m²) acoustic wood slat panel
     const panelM2 = isUs ? 1.486 : 1.44;
     const featureWallAreaM2 = ((roomLengthMm * ceilingHeightMm) / 1_000_000);
-    const panels = Math.max(1, Math.ceil((featureWallAreaM2 * 1.05) / panelM2));
+    const panels = Math.max(1, purchaseCeil((featureWallAreaM2 * 1.05) / panelM2));
     materials.push({
       id: "room-wall-slats",
       category: "sheets",
@@ -575,7 +576,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   // 3. Baseboard / Skirting (exclude tiled bathroom walls)
   if (raw.wallFinish !== "bathroom-tile") {
     const stickM = isUs ? 12 * 0.3048 : 2.4;
-    const sticks = Math.max(1, Math.ceil((baseboardRunM * 1.1) / stickM));
+    const sticks = Math.max(1, purchaseCeil((baseboardRunM * 1.1) / stickM));
     materials.push({
       id: "room-baseboard",
       category: "framing",

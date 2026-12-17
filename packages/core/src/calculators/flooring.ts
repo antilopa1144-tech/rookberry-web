@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
 import { formatArea, formatMm } from "../units/dimension";
@@ -355,7 +356,7 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
     const step = pWid;
     const ratio = Math.max(3, Math.round(pLen / pWid));
     const effLen = ratio * step;
-    const cols = Math.ceil(diagSpan / step) + 2;
+    const cols = purchaseCeil(diagSpan / step) + 2;
     for (let i = -Math.floor(cols / 2); i <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; i += 1) {
       for (let j = -Math.floor(cols / 2); j <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; j += ratio) {
         // Horizontal block A in local herringbone grid
@@ -567,7 +568,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     (input.layDirection === "lengthwise" ? roomWidthMm : roomLengthMm) - 2 * expansionGapMm;
   const effectiveSpanMm = Math.max(plankWidthMm, spanAcrossMm);
   const exactCourses = effectiveSpanMm / plankWidthMm;
-  const coursesCount = Math.ceil(exactCourses);
+  const coursesCount = purchaseCeil(exactCourses);
   const remainderMm = effectiveSpanMm - Math.floor(exactCourses) * plankWidthMm;
   const lastRowWidthMm = remainderMm < 0.5 ? plankWidthMm : remainderMm;
   const narrowRipWarning = lastRowWidthMm < 50 && input.pattern !== "diagonal" && input.pattern !== "herringbone";
@@ -580,7 +581,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     assumption: string,
   ): FlooringScenario => {
     const grossWithWasteM2 = netAreaM2 * (1 + wastePercent / 100);
-    const boxes = Math.max(1, Math.ceil(grossWithWasteM2 / boxCoverageM2));
+    const boxes = Math.max(1, purchaseCeil(grossWithWasteM2 / boxCoverageM2));
     return {
       mode,
       label,
@@ -620,7 +621,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
   // Underlayment rolls
   const underlaymentRollM2 = raw.marketStandard === "us" ? 9.29 : 15; // 100 sq ft or 15 m²
   const underlaymentRolls = input.includeUnderlayment
-    ? Math.max(1, Math.ceil((netAreaM2 * 1.05) / underlaymentRollM2))
+    ? Math.max(1, purchaseCeil((netAreaM2 * 1.05) / underlaymentRollM2))
     : 0;
 
   // Transition strips (T-molding / reducer per doorway)
@@ -630,7 +631,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
   const trimLinearM = Math.max(0, perimeterM - doorwayCount * 0.9) * 1.1;
   const trimStickLengthM = raw.marketStandard === "us" ? 2.438 : 2.4; // 8 ft or 2.4 m
   const quarterRoundSticks = input.includeQuarterRound
-    ? Math.max(1, Math.ceil(trimLinearM / trimStickLengthM))
+    ? Math.max(1, purchaseCeil(trimLinearM / trimStickLengthM))
     : 0;
 
   const isUs = raw.marketStandard === "us";
@@ -695,7 +696,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
 
   if (includeVaporBarrier) {
     const polyRollM2 = isUs ? 9.29 : 15; // 100 sq ft vs 15 m2 6-mil poly
-    const polyRolls = Math.max(1, Math.ceil((netAreaM2 * 1.1) / polyRollM2));
+    const polyRolls = Math.max(1, purchaseCeil((netAreaM2 * 1.1) / polyRollM2));
     materials.push({
       id: "flooring-vapor-barrier",
       name: isUs ? "6-mil Poly Concrete Moisture Vapor Barrier (100 sq ft)" : "0.2 mm PE Subfloor Damp-Proof Membrane (15 m²)",
@@ -710,7 +711,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
 
   if (includeSelfLeveler) {
     // 50 lb / 20 kg self-leveler pours ~1.5 m² at 6 mm average skim depth + primer
-    const bagsNeeded = Math.max(1, Math.ceil(netAreaM2 / 1.5));
+    const bagsNeeded = Math.max(1, purchaseCeil(netAreaM2 / 1.5));
     materials.push({
       id: "flooring-self-leveler",
       name: isUs ? "Self-Leveling Underlayment Compound (50 lb Bag) + Primer" : "Self-Leveling Floor Screed Compound (20 kg Bag) + Primer",

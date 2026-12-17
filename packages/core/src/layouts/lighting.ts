@@ -92,15 +92,15 @@ export function createDefaultLightingInput(
   };
 }
 
-export function computeLighting(raw: LightingCalculatorInput): LightingCalculatorResult {
+export function computeLighting(raw: LightingCalculatorInput, netAreaM2?: number): LightingCalculatorResult {
   const isUs = raw.marketStandard === "us";
-  const roomLengthMm = clamp(raw.roomLengthMm, 1200, 25_000);
-  const roomWidthMm = clamp(raw.roomWidthMm, 1200, 25_000);
+  const roomLengthMm = clamp(raw.roomLengthMm, 1200, 30_000);
+  const roomWidthMm = clamp(raw.roomWidthMm, 1200, 30_000);
   const ceilingHeightMm = clamp(raw.ceilingHeightMm, 2000, 6_000);
   const fixtureLumens = clamp(raw.fixtureLumens, 300, 3000);
   const beamAngleDeg = clamp(raw.beamAngleDeg, 30, 140);
 
-  const roomAreaM2 = (roomLengthMm * roomWidthMm) / 1_000_000;
+  const roomAreaM2 = netAreaM2 ?? (roomLengthMm * roomWidthMm) / 1_000_000;
   const includeDimmerSwitch = raw.includeDimmerSwitch ?? true;
   const includeWiringRomex = raw.includeWiringRomex ?? true;
   const targetLux = ROOM_LUX_TARGETS[raw.roomType].targetLux;

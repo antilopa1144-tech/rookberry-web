@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import {
   getTerminology,
   REGION_PRESETS,
@@ -327,21 +328,22 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     ((perimeterMm * wallHeightMm) / 1_000_000) * sides;
   const ceilingAreaM2 =
     raw.scope === "room-and-ceiling"
-      ? (wallLengthMm * roomWidthMm) / 1_000_000
+      ? Math.max(0, (wallLengthMm * roomWidthMm - raw.openings.filter(o => o.id === "rm-l-ceiling-cutout").reduce((a,o) => a + o.widthMm * o.heightMm,0)) / 1_000_000)
       : 0;
 
-  const totalOpeningsCount = raw.openings.reduce(
+  const wallOpenings = raw.openings.filter(o => o.id !== "rm-l-ceiling-cutout");
+  const totalOpeningsCount = wallOpenings.reduce(
     (sum, o) => sum + Math.max(0, Math.round(o.count)),
     0,
   );
-  const rawOpeningsAreaM2 = raw.openings.reduce((sum, o) => {
+  const rawOpeningsAreaM2 = wallOpenings.reduce((sum, o) => {
     const count = Math.max(0, Math.round(o.count));
     return sum + ((Math.max(0, o.widthMm) * Math.max(0, o.heightMm)) / 1_000_000) * count * sides;
   }, 0);
 
   const grossTotalM2 = grossWallAreaM2 + ceilingAreaM2;
-  const openingsAreaM2 = Math.min(rawOpeningsAreaM2, Math.max(0, grossTotalM2 - 0.5));
-  const netAreaM2 = Math.max(0.5, grossTotalM2 - openingsAreaM2);
+  const openingsAreaM2 = Math.min(rawOpeningsAreaM2, grossWallAreaM2);
+  const netAreaM2 = Math.max(0, grossTotalM2 - openingsAreaM2);
   const totalCoverageAreaM2 = netAreaM2 * layers;
 
   // Showcase 2D cut layout for primary wall (and used as exact floor for single-wall w/o openings)
@@ -368,7 +370,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     (acc, id) => {
       const meta = SCENARIOS[id];
       const exactWithWaste = exactSheets * (1 + meta.wastePercent / 100);
-      let purchaseSheets = Math.max(1, Math.ceil(exactWithWaste));
+      let purchaseSheets = purchaseCeil(exactWithWaste);
       if (isSingleSimpleWall && id !== "tight") {
         purchaseSheets = Math.max(purchaseSheets, primarySheetLayout.baseSheets);
       }
@@ -423,15 +425,15 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   if (raw.includeFraming) {
     const plateMultiplier = raw.marketStandard === "us" ? 3 : 2; // double top + bottom plate in US framing
     const trackLengthMm = perimeterMm * plateMultiplier * 1.05;
-    const trackPieces = Math.max(1, Math.ceil(trackLengthMm / studLengthMm));
+    const trackPieces = Math.max(1, purchaseCeil(trackLengthMm / studLengthMm));
 
     // Calculate studs per wall segment independently (every wall starts & ends with a stud)
     let wallStuds = 0;
     for (const segMm of wallSegmentsMm) {
-      wallStuds += Math.floor(segMm / studSpacingMm) + 1;
+      wallStuds += purchaseCeil(segMm / studSpacingMm) + 1;
     }
     const openingExtraStuds = totalOpeningsCount * 2; // king + jack framing studs
-    const studCount = Math.ceil((wallStuds + openingExtraStuds) * 1.05);
+    const studCount = purchaseCeil((wallStuds + openingExtraStuds) * 1.05);
     const studLenLabel = formatMm(studLengthMm, raw.unitSystem, { metricUnit: "m" });
     const spacingLabel =
       raw.marketStandard === "us"
@@ -470,7 +472,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   }
 
   // 3. Fasteners
-  const screwsNeeded = Math.ceil(totalCoverageAreaM2 * std.screwsPerM2 * 1.05);
+  const screwsNeeded = purchaseCeil(totalCoverageAreaM2 * std.screwsPerM2 * 1.05);
   const screwPlan = pickOptimalSinglePack(
     screwsNeeded,
     std.screwBoxOptions.map((o) => ({ size: o.count, label: o.label })),
@@ -490,8 +492,8 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
 
   // 4. Finishing (Tape, Joint Compound, Primer)
   if (raw.includeFinishing) {
-    const tapeMeters = totalCoverageAreaM2 * std.tapeMPerM2 * 1.1;
-    const tapeRolls = Math.max(1, Math.ceil(tapeMeters / std.tapeRollM));
+    const tapeMeters = netAreaM2 * std.tapeMPerM2 * 1.1;
+    const tapeRolls = Math.max(1, purchaseCeil(tapeMeters / std.tapeRollM));
     materials.push({
       id: "joint-tape",
       category: "finishing",
@@ -505,7 +507,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       affiliateQuery: `${terms.tape} ${std.tapeRollLabel}`,
     });
 
-    const compoundDemandM2 = totalCoverageAreaM2 * 1.1 * finishMeta.mudMultiplier;
+    const compoundDemandM2 = netAreaM2 * 1.1 * finishMeta.mudMultiplier;
     const compoundPlan = pickOptimalSinglePack(
       compoundDemandM2,
       std.compoundPacks.map((p) => ({
@@ -536,7 +538,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
 
     if (outsideCornersCount > 0) {
       const beadLenMm = raw.marketStandard === "us" ? 8 * MM_PER_FOOT : 2500;
-      const beadSticks = Math.max(1, Math.ceil((outsideCornersCount * wallHeightMm) / beadLenMm));
+      const beadSticks = Math.max(1, purchaseCeil((outsideCornersCount * wallHeightMm) / beadLenMm));
       materials.push({
         id: "corner-beads",
         category: "finishing",
@@ -554,7 +556,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       });
     }
 
-    const primerLiters = (totalCoverageAreaM2 / std.primerCoverageM2PerL) * 1.1;
+    const primerLiters = (netAreaM2 / std.primerCoverageM2PerL) * 1.1;
     const primerPlan = pickOptimalContainers(primerLiters, std.primerContainers);
     materials.push({
       id: "drywall-primer",
@@ -572,13 +574,13 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
 
   const cornerBeadSticks =
     raw.includeFinishing && outsideCornersCount > 0
-      ? Math.max(1, Math.ceil((outsideCornersCount * wallHeightMm) / (raw.marketStandard === "us" ? 8 * MM_PER_FOOT : 2500)))
+      ? Math.max(1, purchaseCeil((outsideCornersCount * wallHeightMm) / (raw.marketStandard === "us" ? 8 * MM_PER_FOOT : 2500)))
       : 0;
 
-  if (includeInsulation) {
-    const wallOnlyNetAreaM2 = Math.max(0.5, grossWallAreaM2 - openingsAreaM2);
+  if (includeInsulation && grossWallAreaM2 > openingsAreaM2) {
+    const wallOnlyNetAreaM2 = Math.max(0, grossWallAreaM2 - openingsAreaM2) / sides;
     const packAreaM2 = raw.marketStandard === "us" ? 4.46 : 4.5; // 48 sq ft vs 4.5 m2 acoustic pack
-    const insulPacks = Math.max(1, Math.ceil((wallOnlyNetAreaM2 * 1.05) / packAreaM2));
+    const insulPacks = Math.max(1, purchaseCeil((wallOnlyNetAreaM2 * 1.05) / packAreaM2));
     materials.push({
       id: "acoustic-insulation",
       category: "finishing",
@@ -598,13 +600,13 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       step: "1. Gross surface area",
       formula:
         raw.scope === "room-and-ceiling"
-          ? `${wallSegmentsMm.length} walls × ${formatMm(wallHeightMm, raw.unitSystem)} + ceiling`
-          : `${wallSegmentsMm.length} wall${wallSegmentsMm.length > 1 ? "s" : ""} × ${formatMm(wallHeightMm, raw.unitSystem)}${sides === 2 ? " × 2 sides" : ""}`,
+          ? `${formatMm(perimeterMm, raw.unitSystem)} × ${formatMm(wallHeightMm, raw.unitSystem)} + ceiling`
+          : `${formatMm(perimeterMm, raw.unitSystem)} × ${formatMm(wallHeightMm, raw.unitSystem)}${sides === 2 ? " × 2 sides" : ""}`,
       result: formatArea(grossTotalM2, raw.unitSystem),
     },
     {
       step: "2. Deduct openings & apply layers",
-      formula: `${formatArea(grossTotalM2, raw.unitSystem)} - ${formatArea(openingsAreaM2, raw.unitSystem)}${layers === 2 ? " × 2 layers" : ""}`,
+      formula: `(${formatArea(grossTotalM2, raw.unitSystem)} - ${formatArea(openingsAreaM2, raw.unitSystem)})${layers === 2 ? " × 2 layers" : ""}`,
       result: formatArea(totalCoverageAreaM2, raw.unitSystem),
     },
     {
@@ -620,6 +622,10 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   ];
 
   const warnings: string[] = [...primarySheetLayout.warnings];
+  if (rawOpeningsAreaM2 >= grossWallAreaM2) warnings.push("Opening area reaches the entire wall. Verify dimensions. Only the remaining ceiling can be covered.");
+  if (!netAreaM2) materials.length = 0;
+  if (layers > 1 && raw.includeFinishing) warnings.push("Finishing covers the exposed layer only. Check any treatment required between layers.");
+
   if (raw.includeFraming && wallHeightMm > studLengthMm) {
     warnings.push(
       `Wall height (${formatMm(wallHeightMm, raw.unitSystem)}) exceeds selected stud length (${formatMm(studLengthMm, raw.unitSystem)}). Switch to taller framing stock.`,

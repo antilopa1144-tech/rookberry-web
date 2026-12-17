@@ -98,7 +98,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-13 · 3-1/2\" Batt",
       rValueUs: 13,
       thicknessMm: 89,
-      packCoverageM2: 3.72, // 40 sq ft
+      packCoverageM2: 40 * 0.3048 ** 2, // 40 sq ft
       packUnitLabel: "bag",
       packSizeLabel: "40 sq ft bag",
       defaultPackPrice: 0,
@@ -111,7 +111,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-19 · 6-1/4\" Batt",
       rValueUs: 19,
       thicknessMm: 159,
-      packCoverageM2: 4.55, // 49 sq ft
+      packCoverageM2: 49 * 0.3048 ** 2, // 49 sq ft
       packUnitLabel: "bag",
       packSizeLabel: "49 sq ft bag",
       defaultPackPrice: 0,
@@ -124,9 +124,9 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-30 · 9-1/2\" Batt",
       rValueUs: 30,
       thicknessMm: 241,
-      packCoverageM2: 2.9, // 31.25 sq ft
+      packCoverageM2: 31.25 * 0.3048 ** 2, // 31.25 sq ft
       packUnitLabel: "bag",
-      packSizeLabel: "31.3 sq ft bag",
+      packSizeLabel: "31.25 sq ft bag",
       defaultPackPrice: 0,
       minCavityDepthMm: 235,
     },
@@ -137,7 +137,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-49 · Cellulose",
       rValueUs: 49,
       thicknessMm: 343,
-      packCoverageM2: 1.67, // ~18 sq ft per 25 lb bag @ R-49
+      packCoverageM2: 18 * 0.3048 ** 2, // ~18 sq ft per 25 lb bag @ R-49
       packUnitLabel: "bag",
       packSizeLabel: "25 lb bag (18 sq ft)",
       defaultPackPrice: 0,
@@ -150,7 +150,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-38 · Blown Glass",
       rValueUs: 38,
       thicknessMm: 343,
-      packCoverageM2: 2.88, // ~31 sq ft per bag @ R-38
+      packCoverageM2: 31 * 0.3048 ** 2, // ~31 sq ft per bag @ R-38
       packUnitLabel: "bag",
       packSizeLabel: "31 sq ft bag",
       defaultPackPrice: 0,
@@ -163,7 +163,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       shortLabel: "R-10 · 2\" XPS Foam",
       rValueUs: 10,
       thicknessMm: 51,
-      packCoverageM2: 2.97, // 32 sq ft sheet
+      packCoverageM2: 32 * 0.3048 ** 2, // 32 sq ft sheet
       packUnitLabel: "board",
       packSizeLabel: "4×8 ft board",
       defaultPackPrice: 0,
@@ -420,7 +420,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     marketSpecs.find((s) => s.method === raw.method) ??
     marketSpecs[0]!;
 
-  const areaLengthMm = clamp(raw.areaLengthMm, 600, 60_000);
+  const areaLengthMm = clamp(raw.areaLengthMm, 600, 120_000);
   const areaWidthMm = clamp(raw.areaWidthMm, 600, 60_000);
   const openingsAreaM2 = raw.application === "wall" ? clamp(raw.openingsAreaM2, 0, 120) : 0;
   const cavitySpacingMm = clamp(raw.cavitySpacingMm, 300, 1200);
@@ -433,7 +433,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
     raw.includeWireSupports ?? raw.application === "crawlspace";
 
   const grossAreaM2 = (areaLengthMm * areaWidthMm) / 1_000_000;
-  const netAreaM2 = Math.max(0.5, grossAreaM2 - openingsAreaM2);
+  const netAreaM2 = Math.max(0, grossAreaM2 - openingsAreaM2);
 
   // Framing timber reduces open cavity bay area for between-stud batt installs
   const usesFramingDeduction =
@@ -453,7 +453,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
 
   const scenarios: InsulationScenarioSummary[] = SCENARIO_LIST.map((meta) => {
     const requiredAreaM2 = effectiveAreaM2 * (1 + meta.wastePercent / 100);
-    const purchasePacks = Math.max(1, purchaseCeil(requiredAreaM2 / spec.packCoverageM2));
+    const purchasePacks = purchaseCeil(requiredAreaM2 / spec.packCoverageM2);
     const purchasedAreaM2 = round(purchasePacks * spec.packCoverageM2, 2);
     return {
       id: meta.id,
@@ -608,12 +608,11 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
   }
   if (raw.application === "attic_floor" && ((isUs && rValueUs < 38) || (!isUs && uValueWm2K > 0.16))) {
     warnings.push(
-      isUs
-        ? "Most US IECC climate zones recommend R-38 to R-60 for open attic floors."
-        : "UK Part L / EU loft standards typically target U <= 0.16 W/m²·K (270–300 mm).",
+      "Check the whole roof assembly against local energy requirements for your climate and project type.",
     );
   }
 
+  if (!netAreaM2) { materials.length = 0; warnings.push("Openings reach or exceed the wall area. Check dimensions before ordering."); }
   const mathProof: MathProofStep[] = [
     {
       step: "Net Surface Area",

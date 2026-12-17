@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -197,21 +198,21 @@ export function createDefaultFramingInput(
 
 function sizeHeaderForSpan(widthMm: number, isUs: boolean): { depthMm: number; label: string; unitPriceMultiplier: number } {
   if (widthMm <= 1220) {
-    return { depthMm: 140, label: isUs ? "2×6" : "47×150 mm", unitPriceMultiplier: 0.72 };
+    return { depthMm: isUs ? 140 : 150, label: isUs ? "2×6" : "47×150 mm", unitPriceMultiplier: 0.72 };
   }
   if (widthMm <= 1830) {
-    return { depthMm: 184, label: isUs ? "2×8" : "47×200 mm", unitPriceMultiplier: 0.86 };
+    return { depthMm: isUs ? 184 : 200, label: isUs ? "2×8" : "47×200 mm", unitPriceMultiplier: 0.86 };
   }
   if (widthMm <= 2440) {
-    return { depthMm: 235, label: isUs ? "2×10" : "47×225 mm", unitPriceMultiplier: 1.0 };
+    return { depthMm: isUs ? 235 : 225, label: isUs ? "2×10" : "47×225 mm", unitPriceMultiplier: 1.0 };
   }
-  return { depthMm: 286, label: isUs ? "2×12" : "47×250 mm", unitPriceMultiplier: 1.24 };
+  return { depthMm: isUs ? 286 : 250, label: isUs ? "2×12" : "47×250 mm", unitPriceMultiplier: 1.24 };
 }
 
 export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorResult {
   const isUs = raw.marketStandard === "us";
-  const wallLengthMm = clamp(raw.wallLengthMm, 600, 30_000);
-  const wallHeightMm = clamp(raw.wallHeightMm, 1200, 5_000);
+  const wallLengthMm = clamp(raw.wallLengthMm, 600, 120_000);
+  const wallHeightMm = clamp(raw.wallHeightMm, 1200, 6_000);
   const studSpacingMm = clamp(raw.studSpacingMm, 300, 800);
   const wallType: WallType = raw.wallType ?? "exterior";
   const cornerCount = Math.max(0, Math.min(2, Math.round(raw.cornerCount ?? 2))) as 0 | 1 | 2;
@@ -220,21 +221,21 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   const includeHousewrap = raw.includeHousewrap ?? (wallType === "exterior" && raw.includeSheathing);
   const includeInsulation = raw.includeInsulation ?? (wallType === "exterior");
 
-  const plateThicknessMm = 38.1; // 1.5"
+  const plateThicknessMm = isUs ? 38.1 : 45;
   const numPlates = raw.doubleTopPlate ? 3 : 2;
   const studLengthMm = Math.max(600, wallHeightMm - numPlates * plateThicknessMm);
 
   const stdStudStocksMm = isUs
     ? [8, 10, 12, 14, 16].map((ft) => ft * MM_PER_FOOT)
     : [2400, 3000, 3600, 4200, 4800];
-  const matchedStudStockMm = stdStudStocksMm.find((len) => len >= studLengthMm - 0.5) ?? null;
+  const matchedStudStockMm = stdStudStocksMm.find((len) => len >= studLengthMm - 1e-9) ?? null;
   const stockLenMm = matchedStudStockMm ?? stdStudStocksMm[stdStudStocksMm.length - 1]!;
   const exceedsStudStock = matchedStudStockMm === null;
 
-  const openings = raw.openings.slice(0, 10).map((o) => {
-    const offsetMm = clamp(o.offsetMm, 100, Math.max(100, wallLengthMm - 300));
+  const openings = raw.openings.slice(0, 32).map((o) => {
+    const offsetMm = clamp(o.offsetMm, 100, Math.max(100, wallLengthMm - 400));
     const widthMm = clamp(o.widthMm, 300, Math.max(300, wallLengthMm - offsetMm - 100));
-    const sillHeightMm = o.kind === "door" ? 0 : clamp(o.sillHeightMm, 0, wallHeightMm - 500);
+    const sillHeightMm = o.kind === "door" ? 0 : clamp(o.sillHeightMm, 0, wallHeightMm - 650);
     const heightMm = clamp(o.heightMm, 400, wallHeightMm - sillHeightMm - 250);
     return { ...o, offsetMm, widthMm, heightMm, sillHeightMm };
   });
@@ -245,12 +246,12 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     const insideOpening = openings.some((o) => x > o.offsetMm + 20 && x < o.offsetMm + o.widthMm - 20);
     if (!insideOpening) studPositionsMm.push(round(x, 1));
   }
-  studPositionsMm.push(round(wallLengthMm - 38.1, 1));
+  studPositionsMm.push(round(wallLengthMm - plateThicknessMm, 1));
 
   // Build opening frames
   const openingFrames: FramingOpeningFrame[] = openings.map((o) => {
-    const kingLeft = round(o.offsetMm - 38.1, 1);
-    const kingRight = round(o.offsetMm + o.widthMm + 38.1, 1);
+    const kingLeft = round(o.offsetMm - plateThicknessMm, 1);
+    const kingRight = round(o.offsetMm + o.widthMm + plateThicknessMm, 1);
     const jackLeft = round(o.offsetMm, 1);
     const jackRight = round(o.offsetMm + o.widthMm, 1);
     const cripplesAboveX: number[] = [];
@@ -288,17 +289,17 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   const cornerStudCount = cornerCount * 2;
   const openingsWidthMm = openingFrames.reduce((sum, f) => sum + f.widthMm, 0);
   const blockingLinearMm = includeBlocking ? Math.max(0, wallLengthMm - openingsWidthMm) : 0;
-  const blockingPieces = includeBlocking ? Math.max(1, Math.ceil(blockingLinearMm / stockLenMm)) : 0;
+  const blockingPieces = includeBlocking ? Math.max(1, purchaseCeil(blockingLinearMm / stockLenMm)) : 0;
 
   // Cripples pack roughly 2–3 per full stud stock
-  const crippleStock = Math.ceil(crippleStudCount * 0.45);
+  const crippleStock = purchaseCeil(crippleStudCount * 0.45);
   const wasteFactor = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const baseStudSticks = fullStudCount + kingStudCount + jackStudCount + crippleStock + cornerStudCount + blockingPieces;
-  const totalStudSticks = Math.max(2, Math.ceil(baseStudSticks * wasteFactor));
+  const totalStudSticks = Math.max(2, purchaseCeil(baseStudSticks * wasteFactor));
 
   const plateLengthTotalMm = wallLengthMm * numPlates;
   const plateStockLenMm = isUs ? 12 * MM_PER_FOOT : 3000;
-  const platePieces = Math.max(2, Math.ceil((plateLengthTotalMm * wasteFactor) / plateStockLenMm));
+  const platePieces = Math.max(2, purchaseCeil((plateLengthTotalMm * wasteFactor) / plateStockLenMm));
 
   // Header lumber (2 plies across opening widths + bearing, span-sized)
   const totalHeaderMm = openingFrames.reduce((sum, f) => sum + (f.widthMm + 150) * 2, 0);
@@ -312,18 +313,28 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       : stdStudStocksMm[0]!;
   const exceedsHeaderStock = maxOpeningSpanMm > 0 && matchedHeaderStockMm === null;
   const headerStockLenMm = matchedHeaderStockMm ?? stdStudStocksMm[stdStudStocksMm.length - 1]!;
-  const headerBoards =
-    totalHeaderMm > 0 && !exceedsHeaderStock
-      ? Math.max(1, Math.ceil(totalHeaderMm / headerStockLenMm))
-      : 0;
+  // A two-ply header needs two uninterrupted pieces. Pack cuts with a 3 mm kerf.
+  const freeLengths: number[] = [];
+  if (!exceedsHeaderStock) {
+    const cuts = openingFrames.flatMap(f => [f.widthMm + 150, f.widthMm + 150]).sort((a,b) => b-a);
+    for (const length of cuts) {
+      const idx = freeLengths.findIndex(free => free >= length);
+      if (idx < 0) freeLengths.push(headerStockLenMm - length - 3);
+      else freeLengths[idx] = freeLengths[idx]! - length - 3;
+    }
+  }
+  const headerBoards = freeLengths.length;
   const exceedsStockLength = exceedsStudStock || exceedsHeaderStock;
 
   // Board Feet: 2x4 = (2*4)/12 = 0.6667 BF/ft, 2x6 = (2*6)/12 = 1.0 BF/ft
-  const bfPerFoot = raw.studSize === "2x6" ? 1.0 : 2 / 3;
+  const bfPerFoot = isUs ? (raw.studSize === "2x6" ? 1 : 2 / 3)
+    : 45 * (raw.studSize === "2x6" ? 145 : 95) / (12 * 25.4 ** 2);
+  const headerBfPerFoot = isUs ? Number(maxHeaderSpec.label.split("×")[1]) / 6
+    : 47 * maxHeaderSpec.depthMm / (12 * 25.4 ** 2);
   const totalLinearFt =
-    (totalStudSticks * (stockLenMm / 1000) + platePieces * (plateStockLenMm / 1000)) * LINEAR_FT_PER_M +
-    headerBoards * (headerStockLenMm / MM_PER_FOOT) * 1.66;
-  const totalBoardFeet = Math.round(totalLinearFt * bfPerFoot);
+    (totalStudSticks * (stockLenMm / 1000) + platePieces * (plateStockLenMm / 1000)) * LINEAR_FT_PER_M;
+  const headerFeet = headerBoards * headerStockLenMm / MM_PER_FOOT;
+  const totalBoardFeet = Math.round(totalLinearFt * bfPerFoot + headerFeet * headerBfPerFoot);
 
   const wallAreaM2 = (wallLengthMm * wallHeightMm) / 1_000_000;
   const openingsAreaM2 = openingFrames.reduce(
@@ -332,9 +343,14 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   );
   const netCavityAreaM2 = Math.max(0.2, wallAreaM2 - openingsAreaM2);
   const sheetAreaM2 = isUs ? 2.9729 : raw.marketStandard === "uk" ? 2.9768 : 3.125; // 4x8 ft vs 1220x2440 vs 1250x2500
-  const sheathingSheets = raw.includeSheathing ? Math.max(1, Math.ceil((wallAreaM2 * wasteFactor) / sheetAreaM2)) : 0;
+  const sheathingSheets = raw.includeSheathing ? Math.max(1, purchaseCeil((wallAreaM2 * wasteFactor) / sheetAreaM2)) : 0;
 
   const warnings: string[] = [];
+  if (openingFrames.length) warnings.push("Header sizes and bearing are takeoff allowances. Check loads, species, supports and local structural requirements.");
+  const overlaps = openings.some((a,i) => openings.slice(i+1).some(b =>
+    Math.max(a.offsetMm,b.offsetMm) < Math.min(a.offsetMm+a.widthMm,b.offsetMm+b.widthMm)));
+  if (overlaps) warnings.push("Openings overlap along the wall. Separate their framing zones before ordering.");
+
   if (exceedsStudStock) {
     warnings.push(
       `Required stud cut length (${round(studLengthMm, 1)} mm) exceeds longest standard single-piece stock (${isUs ? "16 ft" : "4800 mm"}). Specify engineered LVL / steel studs or reduce unsupported wall height.`,
@@ -368,7 +384,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
         {
           id: "frame-plates",
           category: "framing",
-          name: `${raw.studSize} Top & Bottom Plates (${formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" })})`,
+          name: `${isUs ? raw.studSize : raw.studSize === "2x6" ? "45×145 mm" : "45×95 mm"} Top & Bottom Plates (${formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" })})`,
           subtitle: raw.doubleTopPlate ? "Single bottom + double top plate" : "Single bottom + single top plate",
           exactQtyLabel: formatLinear(plateLengthTotalMm / 1000, raw.unitSystem),
           purchaseCount: platePieces,
@@ -411,7 +427,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     });
 
     const sheathingNailsCount = sheathingSheets * 40;
-    const sheathingNailBoxes = Math.max(1, Math.ceil(sheathingNailsCount / 500));
+    const sheathingNailBoxes = Math.max(1, purchaseCeil(sheathingNailsCount / 500));
     materials.push({
       id: "frame-sheathing-nails",
       category: "fasteners",
@@ -426,7 +442,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     });
   }
 
-  const nailsBox = Math.max(1, Math.ceil((totalStudSticks * 6) / 500));
+  const nailsBox = Math.max(1, purchaseCeil((totalStudSticks * 6) / 500));
   if (!exceedsStockLength) {
     materials.push({
       id: "frame-nails",
@@ -444,8 +460,8 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
 
   if (!exceedsStockLength && includeSillGasket) {
     const rollMm = isUs ? 50 * MM_PER_FOOT : 15_000;
-    const gasketRolls = Math.max(1, Math.ceil(wallLengthMm / rollMm));
-    const anchorBolts = Math.max(2, Math.ceil(wallLengthMm / 1200) + 1);
+    const gasketRolls = Math.max(1, purchaseCeil(wallLengthMm / rollMm));
+    const anchorBolts = Math.max(2, purchaseCeil(wallLengthMm / 1200) + 1);
     materials.push({
       id: "frame-sill-gasket",
       category: "finishing",
@@ -465,7 +481,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   if (!exceedsStockLength && includeHousewrap && raw.includeSheathing) {
     const wrapAreaM2 = wallAreaM2 * 1.15; // +15% lap seams & window returns
     const rollAreaM2 = isUs ? 83.6 : 75; // 9x100 ft = 900 sq ft vs 1.5x50 m = 75 m2
-    const wrapRolls = Math.max(1, Math.ceil(wrapAreaM2 / rollAreaM2));
+    const wrapRolls = Math.max(1, purchaseCeil(wrapAreaM2 / rollAreaM2));
     materials.push({
       id: "frame-housewrap",
       category: "finishing",
@@ -483,7 +499,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
   if (!exceedsStockLength && includeInsulation) {
     const packAreaM2 = isUs ? 3.716 : 5.0; // 40 sq ft batt bag vs 5.0 m2 EU pack
     const insulAreaM2 = netCavityAreaM2 * 1.05;
-    const battPacks = Math.max(1, Math.ceil(insulAreaM2 / packAreaM2));
+    const battPacks = Math.max(1, purchaseCeil(insulAreaM2 / packAreaM2));
     const rLabel = isUs
       ? raw.studSize === "2x6"
         ? "R-19 / R-21 (2×6)"
@@ -505,6 +521,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     });
   }
 
+  if (overlaps) materials.length = 0;
   const mathProof: MathProofStep[] = [
     {
       step: "1. Layout & opening framing studs",
@@ -523,7 +540,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     },
     {
       step: "4. Total lumber volume",
-      formula: `${totalLinearFt.toFixed(1)} linear ft (${raw.studSize})`,
+      formula: `${totalLinearFt.toFixed(1)} ft × ${bfPerFoot.toFixed(3)} BF/ft + ${headerFeet.toFixed(1)} ft × ${headerBfPerFoot.toFixed(3)} BF/ft`,
       result: `${totalBoardFeet} Board Feet`,
     },
     {

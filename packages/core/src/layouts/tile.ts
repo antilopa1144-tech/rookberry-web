@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import { pickOptimalSinglePack } from "../engine/packaging";
@@ -421,8 +422,8 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
   if (raw.pattern === "diagonal") {
     // 45-degree rotated grid (for square/near-square preview; exact tile count uses geometric area + diagonal waste)
     const diagStep = (Math.max(tileLengthMm, tileWidthMm) + groutWidthMm) / Math.SQRT2;
-    const cols = Math.ceil(roomLengthMm / diagStep) + 2;
-    const rows = Math.ceil(roomWidthMm / diagStep) + 2;
+    const cols = purchaseCeil(roomLengthMm / diagStep) + 2;
+    const rows = purchaseCeil(roomWidthMm / diagStep) + 2;
     const cells: DiagonalPreviewCell[] = [];
 
     for (let r = -1; r <= rows; r += 1) {
@@ -453,7 +454,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       }
     }
     diagonalPreview = { halfDiagMm: round(diagStep, 1), cells };
-    baseTiles = Math.ceil((roomAreaM2 / singleTileAreaM2) * 1.05);
+    baseTiles = purchaseCeil((roomAreaM2 / singleTileAreaM2) * 1.05);
     leftEdgeMin = round(diagStep * 0.5, 1);
     rightEdgeMin = leftEdgeMin;
     topEdgeMin = leftEdgeMin;
@@ -503,7 +504,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     });
 
     // Cut pieces < 50% of a tile often waste the remainder; conservative whole+half-reuse rule
-    baseTiles = Math.max(1, wholeTiles + Math.ceil(Math.max(cutAreaReuseSum * 1.15, cutTiles * 0.6)));
+    baseTiles = Math.max(1, wholeTiles + purchaseCeil(Math.max(cutAreaReuseSum * 1.15, cutTiles * 0.6)));
   }
 
   const patternExtraWaste = raw.pattern === "diagonal" ? 5 : 0;
@@ -511,9 +512,9 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
   const scenarios = (["tight", "recommended", "safe"] as const).reduce(
     (acc, id) => {
       const wastePct = SCENARIOS[id].wastePercent + patternExtraWaste;
-      const purchaseTiles = Math.max(1, Math.ceil(baseTiles * (1 + wastePct / 100)));
+      const purchaseTiles = Math.max(1, purchaseCeil(baseTiles * (1 + wastePct / 100)));
       const purchaseAreaM2 = purchaseTiles * singleTileAreaM2;
-      const purchaseBoxes = Math.max(1, Math.ceil(purchaseAreaM2 / boxCoverageM2));
+      const purchaseBoxes = Math.max(1, purchaseCeil(purchaseAreaM2 / boxCoverageM2));
       acc[id] = {
         id,
         label:
@@ -561,7 +562,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     const isLargeFormat = Math.max(tileLengthMm, tileWidthMm) > 350;
     const adhesiveKgPerM2 = isLargeFormat ? 6.5 : 4.5;
     const adhesiveKg = roomAreaM2 * adhesiveKgPerM2 * 1.1;
-    const adhesiveBags = Math.max(1, Math.ceil(adhesiveKg / std.adhesiveBagKg));
+    const adhesiveBags = Math.max(1, purchaseCeil(adhesiveKg / std.adhesiveBagKg));
 
     const groutFraction =
       ((tileLengthMm + tileWidthMm + groutWidthMm) * groutWidthMm) /
@@ -573,7 +574,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     );
 
     const spacersNeeded = Math.max(50, (wholeTiles + cutTiles) * 4);
-    const spacerPacks = Math.max(1, Math.ceil(spacersNeeded / std.spacersPackCount));
+    const spacerPacks = Math.max(1, purchaseCeil(spacersNeeded / std.spacersPackCount));
 
     materials.push(
       {
@@ -617,8 +618,8 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     );
 
     if (includeLevelingClips) {
-      const clipPlan = Math.max(1, Math.ceil(spacersNeeded / 100));
-      const wedgeCount = Math.max(100, Math.min(250, Math.ceil(spacersNeeded * 0.35)));
+      const clipPlan = Math.max(1, purchaseCeil(spacersNeeded / 100));
+      const wedgeCount = Math.max(100, Math.min(250, purchaseCeil(spacersNeeded * 0.35)));
       materials.push({
         id: "tile-leveling-clips",
         category: "fasteners",
@@ -635,7 +636,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
 
     if (includeSiliconeCaulk) {
       const perimeterM = (2 * (roomLengthMm + roomWidthMm)) / 1000;
-      const caulkTubes = Math.max(1, Math.ceil(perimeterM / 9));
+      const caulkTubes = Math.max(1, purchaseCeil(perimeterM / 9));
       materials.push({
         id: "tile-silicone",
         category: "finishing",
@@ -653,7 +654,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
 
   if (includeWaterproofing) {
     const rollM2 = raw.marketStandard === "us" ? 5.0 : 5.0; // 54 sq ft / 5 m2 Ditra or RedGard gallon
-    const membraneUnits = Math.max(1, Math.ceil((roomAreaM2 * 1.1) / rollM2));
+    const membraneUnits = Math.max(1, purchaseCeil((roomAreaM2 * 1.1) / rollM2));
     materials.push({
       id: "tile-waterproofing",
       category: "finishing",
@@ -672,7 +673,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
 
   if (edgeTrimLengthMm > 0) {
     const stickMm = raw.marketStandard === "us" ? 2438 : 2500; // 8 ft Schluter profile or 2.5 m EU trim
-    const trimPieces = Math.max(1, Math.ceil((edgeTrimLengthMm * 1.08) / stickMm));
+    const trimPieces = Math.max(1, purchaseCeil((edgeTrimLengthMm * 1.08) / stickMm));
     materials.push({
       id: "tile-edge-trim",
       category: "finishing",
@@ -700,7 +701,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     },
     {
       step: "3. Add pattern waste & round to store boxes",
-      formula: `${baseTiles} × ${(1 + activeScenario.effectiveWastePercent / 100).toFixed(2)} = ${activeScenario.purchaseTiles} tiles ÷ ${formatArea(boxCoverageM2, raw.unitSystem)}/box`,
+      formula: `${baseTiles} × ${(1 + activeScenario.effectiveWastePercent / 100).toFixed(2)} = ${activeScenario.purchaseTiles} tiles × ${formatArea(singleTileAreaM2, raw.unitSystem)}/tile ÷ ${formatArea(boxCoverageM2, raw.unitSystem)}/box`,
       result: `${activeScenario.purchaseBoxes} boxes`,
     },
   ];

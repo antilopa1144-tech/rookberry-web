@@ -19,7 +19,7 @@ describe("computeFraming", () => {
       openings: [],
     });
 
-    expect(res.studLengthMm).toBeCloseTo(3885.7, 1);
+    expect(res.studLengthMm).toBeCloseTo(4000 - 3 * 45, 1);
     expect(res.studStockLenMm).toBe(4200);
     expect(res.exceedsStockLength).toBe(false);
     expect(res.materials.some((m) => m.id === "frame-studs" && m.name.includes("4.2 m"))).toBe(true);
@@ -33,7 +33,7 @@ describe("computeFraming", () => {
       openings: [],
     });
 
-    expect(res.studLengthMm).toBeCloseTo(4885.7, 1);
+    expect(res.studLengthMm).toBeCloseTo(5000 - 3 * 45, 1);
     expect(res.studStockLenMm).toBeNull();
     expect(res.exceedsStockLength).toBe(true);
     expect(res.materials).toEqual([]);

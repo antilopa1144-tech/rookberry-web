@@ -403,7 +403,7 @@
     <div class="flex flex-wrap gap-4 text-xs font-medium text-[var(--text-primary)]">
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.includeCeiling} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
-        Paint Ceiling
+        Paint Ceiling (2 coats)
       </label>
       <label class="inline-flex items-center gap-2">
         <input type="checkbox" bind:checked={input.accentWall} class="h-4 w-4 accent-[var(--accent-blueprint)]" />
