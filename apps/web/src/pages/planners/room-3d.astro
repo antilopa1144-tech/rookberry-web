@@ -2,18 +2,45 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import Room3DPlanner from "../../components/studio/Room3DPlanner.svelte";
+import FaqSection from "../../components/FaqSection.astro";
 
 const pageUrl = `${SITE_CONFIG.url}/planners/room-3d`;
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "3D Room & Bathroom Material Planner",
-  applicationCategory: "DesignApplication",
-  operatingSystem: "Any",
-  url: pageUrl,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-};
+const faqs = [
+  {
+    q: "How are doors and windows deducted from 3D room drywall and paint quantities?",
+    a: "Door and window openings cut directly out of each wall surface in millimeter geometry before computing net cladding area and trim lengths, preventing over-ordering.",
+  },
+  {
+    q: "Can I export the 3D room layout for CAD or client presentations?",
+    a: "Yes. You can export a standard binary .GLB 3D scene of the room directly from the planner, or send the itemized room quantities to the Client Proposal PDF generator.",
+  },
+  {
+    q: "Does the 3D planner support L-shaped rooms and US/UK/EU material sizes?",
+    a: "Yes. Switch between rectangular and L-shaped alcoves and toggle US Fractional Imperial, UK Metric, or EU DIN board and tile formats cleanly.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "3D Room & Bathroom Material Planner",
+    applicationCategory: "DesignApplication",
+    operatingSystem: "Any",
+    url: pageUrl,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
 ---
 
 <WorkspaceLayout
@@ -26,4 +53,8 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <Room3DPlanner client:load />
+
+  <div slot="below-fold">
+    <FaqSection faqs={faqs} />
+  </div>
 </WorkspaceLayout>

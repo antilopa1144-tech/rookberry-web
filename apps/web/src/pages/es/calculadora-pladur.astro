@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/drywall-calculator" },
@@ -10,16 +12,30 @@ const hreflangs = [
   { lang: "es", path: "/es/calculadora-pladur" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculadora de Pladur PYL (Placas, Pasta y Tornillos)",
-  inLanguage: "es",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/es/calculadora-pladur`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "¿Cuántos m² cubre una placa de pladur estándar?",
+    a: "Una placa de 1200 × 2000 mm cubre 2,4 m², mientras que la placa de 1200 × 2500 mm cubre 3,0 m².",
+  },
+  {
+    q: "¿Qué porcentaje de desperdicio se aplica en tabiquería seca?",
+    a: "Para habitaciones rectangulares con pocos huecos basta un 10 %; en pasillos o trasdosados con muchas ventanas es preferible un 15 %.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculadora de Pladur PYL (Placas, Pasta y Tornillos)",
+    inLanguage: "es",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/es/calculadora-pladur`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -35,10 +51,13 @@ const jsonLd = {
 >
   <DrywallStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Medidas habituales de placa PYL y niveles Q1–Q4</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Las placas estándar de yeso laminado en España y UE suelen ser de 1200 × 2000 mm (2,4 m²) o 1200 × 2500 mm (3,0 m²), con montaje cada 400 o 600 mm entre montantes. Más calculadoras métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Medidas habituales de placa PYL y niveles Q1–Q4</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Las placas estándar de yeso laminado en España y UE suelen ser de 1200 × 2000 mm (2,4 m²) o 1200 × 2500 mm (3,0 m²), con montaje cada 400 o 600 mm entre montantes. Más calculadoras métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Preguntas frecuentes sobre pladur" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

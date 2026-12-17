@@ -2,8 +2,24 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import AiTakeoffStudio from "../../components/studio/AiTakeoffStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
 
 const pageUrl = `${SITE_CONFIG.url}/tools/ai-takeoff`;
+
+const faqs = [
+  {
+    q: "How does Rookberry AI Estimating prevent hallucinated material quantities?",
+    a: "Rookberry separates language understanding from arithmetic: AI parses room dimensions and trade scope into SI millimeter JSON, while deterministic TypeScript engines compute exact package quantities (Math.ceil) across Tight, Recommended, and Safe scenarios.",
+  },
+  {
+    q: "Which trades can I combine in one multi-trade brief?",
+    a: "You can combine concrete slabs, drywall sheets, interior paint, ceramic/porcelain tile, wood or composite decks, flooring, wall framing, roofing, fencing, pavers, and insulation in a single job brief.",
+  },
+  {
+    q: "Can I push the generated estimate directly into a client quote PDF?",
+    a: "Yes. One click moves the combined BOM, room labels, markup, and labor rates into your local Project Quote workspace (/projects) for Letter/A4 PDF export or hosted client e-signature links.",
+  },
+];
 
 const jsonLd = [
   {
@@ -14,6 +30,15 @@ const jsonLd = [
     operatingSystem: "Any",
     url: pageUrl,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
   },
 ];
 ---
@@ -28,4 +53,8 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <AiTakeoffStudio client:load />
+
+  <div slot="below-fold">
+    <FaqSection faqs={faqs} />
+  </div>
 </WorkspaceLayout>

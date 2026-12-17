@@ -14,16 +14,28 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 
+const canonicalUrl = `${SITE_CONFIG.url}/guides/${entry.id}`;
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "Article",
+  "@type": "TechArticle",
   headline: entry.data.title,
   description: entry.data.description,
   datePublished: entry.data.publishedDate,
+  dateModified: SITE_CONFIG.lastReviewed,
+  mainEntityOfPage: canonicalUrl,
+  author: {
+    "@type": "Organization",
+    name: SITE_CONFIG.name,
+    url: SITE_CONFIG.url,
+  },
   publisher: {
     "@type": "Organization",
     name: SITE_CONFIG.name,
     url: SITE_CONFIG.url,
+    logo: {
+      "@type": "ImageObject",
+      url: new URL("/icon-512.png", SITE_CONFIG.url).toString(),
+    },
   },
 };
 ---

@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/concrete-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-betonu" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Kalkulator Betonu 3D (m³ i worki 25 kg)",
-  inLanguage: "pl",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/pl/kalkulator-betonu`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Ile worków betonu 25 kg potrzeba na 1 m³?",
+    a: "Jeden worek 25 kg daje ok. 12,5 litra mieszanki, więc na 1 m³ przypada 80 worków (88 worków z 10% zapasem).",
+  },
+  {
+    q: "Kiedy lepiej zamówić beton z gruszki zamiast worków?",
+    a: "Powyżej 1,5 m³ (ponad 120 worków 25 kg) betonowóz z pompą lub rynną jest zwykle szybszy i tańszy.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Kalkulator Betonu 3D (m³ i worki 25 kg)",
+    inLanguage: "pl",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/pl/kalkulator-betonu`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <ConcreteStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Wydajność worków 25 kg i zamawianie betonowozu (Polska / UE)</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Jeden worek suchego betonu B20/B25 o wadze 25 kg daje około 12,5 litra gotowej mieszanki (80 worków na 1 m³). Przy zapotrzebowaniu powyżej 1,5 m³ bardziej opłacalne jest zamówienie betonu towarowego z gruszki. Wszystkie polskie narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">centrum kalkulatorów (/pl)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Wydajność worków 25 kg i zamawianie betonowozu (Polska / UE)</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Jeden worek suchego betonu B20/B25 o wadze 25 kg daje około 12,5 litra gotowej mieszanki (80 worków na 1 m³). Przy zapotrzebowaniu powyżej 1,5 m³ bardziej opłacalne jest zamówienie betonu towarowego z gruszki. Wszystkie polskie narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">centrum kalkulatorów (/pl)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Najczęstsze pytania o beton" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

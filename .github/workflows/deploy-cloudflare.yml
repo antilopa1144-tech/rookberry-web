@@ -79,3 +79,8 @@ jobs:
         if: steps.cf_check.outputs.ready == 'true'
         run: |
           curl -fsSL https://rookberry.com/api/health | grep -q '"service":"rookberry-web"'
+
+      - name: Notify IndexNow (Bing / ChatGPT Search)
+        if: steps.cf_check.outputs.ready == 'true'
+        continue-on-error: true
+        run: node scripts/ping-indexnow.mjs

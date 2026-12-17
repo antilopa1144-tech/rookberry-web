@@ -1,0 +1,169 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import FaqSection from "../components/FaqSection.astro";
+import { buildFaqSchema } from "../lib/seo-schema";
+
+const pageUrl = `${SITE_CONFIG.url}/standards`;
+
+const faqs = [
+  {
+    q: "Why does Rookberry compute all dimensions internally in SI base units?",
+    a: "Using exact millimeters, square meters, cubic meters, kilograms, and liters prevents rounding drift across mixed fractional Imperial inputs (e.g., 1/16 inch) and European DIN / UK metric material specifications.",
+  },
+  {
+    q: "How are discrete packages rounded across Tight, Recommended, and Safe scenarios?",
+    a: "Physical package counts (sheets, boards, boxes, concrete bags, buckets) are kept unrounded through waste multipliers and rounded strictly upward via Math.ceil only at the final store purchase step.",
+  },
+  {
+    q: "Do calculator presets replace licensed engineering or local permit codes?",
+    a: "No. Presets encode widely adopted estimating defaults (IRC, ACI, EN, DIN, BS, NEC), but local municipal amendments, soil bearing capacity, snow loads, and structural stamps always govern.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: "Engineering Standards, SI Formulas & Building Code Reference",
+    description:
+      "Authoritative reference for Rookberry SI math formulas, discrete Math.ceil store-pack rounding, waste tiers, and US/UK/EU building codes.",
+    url: pageUrl,
+    dateModified: SITE_CONFIG.lastReviewed,
+    author: { "@type": "Organization", name: SITE_CONFIG.name, url: SITE_CONFIG.url },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_CONFIG.name,
+      logo: { "@type": "ImageObject", url: new URL("/icon-512.png", SITE_CONFIG.url).toString() },
+    },
+  },
+  buildFaqSchema(faqs),
+];
+
+const STANDARDS_ROWS = [
+  {
+    discipline: "Concrete Slabs & Footings",
+    usCode: "ACI 332 / IRC R402",
+    ukEuCode: "EN 206 / BS 8500",
+    keyDefaults: "US 40/60/80 lb yields (0.30/0.45/0.60 cu ft); UK/EU 25 kg = 0.0125 m³; Tight 5%, Rec 10%, Safe 15%.",
+    href: "/calculators/concrete-calculator",
+  },
+  {
+    discipline: "Stairs & Railings",
+    usCode: "IRC R311.7",
+    ukEuCode: "UK Part K / DIN 18065",
+    keyDefaults: 'Max riser 7-3/4" (US) / 220 mm (UK) / 200 mm (EU); min run 10" (US) / 220 mm (UK); Blondel 2R+G check.',
+    href: "/calculators/stair-stringer-calculator",
+  },
+  {
+    discipline: "Drywall & Partition Walls",
+    usCode: "GA-214 / ASTM C1396",
+    ukEuCode: "DIN 18181 / BS 5234",
+    keyDefaults: 'US 4×8–4×12 ft; UK 1200×2400 mm; EU 1250×2000 / 1200×2500 mm; Q1–Q4 / Level 3–5 compound.',
+    href: "/calculators/drywall-calculator",
+  },
+  {
+    discipline: "Ceramic & Porcelain Tile",
+    usCode: "TCNA Handbook",
+    ukEuCode: "BS 5385 / DIN 18157",
+    keyDefaults: "Straight +10%, brick/diagonal +12–15% cuts; C2 adhesive ~4.5 kg/m² with 8–10 mm notched trowel.",
+    href: "/calculators/tile-calculator",
+  },
+  {
+    discipline: "Electrical Branch Voltage Drop",
+    usCode: "NEC Chapter 9",
+    ukEuCode: "BS 7671 / IEC 60364",
+    keyDefaults: "Copper 0.0172 Ω·mm²/m, Aluminum 0.0282 Ω·mm²/m; 3% branch drop limit verification.",
+    href: "/calculators/wire-gauge-calculator",
+  },
+  {
+    discipline: "Thermal Insulation Envelope",
+    usCode: "IECC R-Value Zones",
+    ukEuCode: "Part L / GEG U-Value",
+    keyDefaults: "Exact RSI ↔ R-value & U-value (W/m²K = 1 / R_total_SI) batt/roll pack coverage.",
+    href: "/calculators/insulation-calculator",
+  },
+];
+---
+
+<BaseLayout
+  title={`Calculation Standards, SI Formulas & Code References — ${SITE_CONFIG.name}`}
+  description="Transparent documentation of Rookberry calculation math in SI units, Math.ceil store packaging, Tight/Recommended/Safe tiers, and US IRC, UK Part K/L, and EU DIN/EN standards."
+  canonicalPath="/standards"
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-5xl space-y-8 px-4 pt-8 pb-16 sm:px-6">
+    <header class="surface-card space-y-3 border-l-4 border-l-[var(--accent-blueprint)] p-6 sm:p-8">
+      <div class="font-mono-num text-xs font-semibold uppercase tracking-wider text-[var(--accent-blueprint)]">
+        Engineering Methodology · Last Reviewed {SITE_CONFIG.lastReviewed}
+      </div>
+      <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+        Calculation Standards, SI Math &amp; Code Reference
+      </h1>
+      <p class="max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        Every calculator and cut-list optimizer in {SITE_CONFIG.name} runs on a pure TypeScript math core tested with automated unit suites. Regional presets pass physical dimensions into identical SI equations (`mm`, `m²`, `m³`, `kg`, `L`) — formulas are never duplicated per country.
+      </p>
+    </header>
+
+    <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="surface-card p-5">
+        <div class="font-mono-num text-xs font-bold uppercase text-[var(--accent-brass)]">Axis 01 · Pure SI Math</div>
+        <h2 class="mt-2 text-base font-bold text-[var(--text-primary)]">Zero Display Drift</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          All inputs convert to exact millimeters using `1 in = 25.4 mm`. Geometry stays unrounded until final packaging.
+        </p>
+      </div>
+      <div class="surface-card p-5">
+        <div class="font-mono-num text-xs font-bold uppercase text-[var(--accent-brass)]">Axis 02 · Store Packaging</div>
+        <h2 class="mt-2 text-base font-bold text-[var(--text-primary)]">Upward Math.ceil Rounding</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Whole sheets, boards, tile boxes, paint cans, and concrete bags round upward with `Math.ceil` only after applying scenario waste.
+        </p>
+      </div>
+      <div class="surface-card p-5">
+        <div class="font-mono-num text-xs font-bold uppercase text-[var(--accent-brass)]">Axis 03 · 3 Scenarios</div>
+        <h2 class="mt-2 text-base font-bold text-[var(--text-primary)]">Tight · Recommended · Safe</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          Compare low-offcut shop runs (`Tight`) against typical field allowances (`Recommended`) and irregular spaces (`Safe`) with visible Math Proof.
+        </p>
+      </div>
+    </section>
+
+    <section class="surface-card overflow-hidden">
+      <div class="border-b border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 px-5 py-3.5">
+        <h2 class="text-base font-bold text-[var(--text-primary)]">Referenced Construction Standards by Trade</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+            <tr>
+              <th class="px-5 py-2.5 font-semibold">Trade Studio</th>
+              <th class="px-5 py-2.5 font-semibold">US Standard</th>
+              <th class="px-5 py-2.5 font-semibold">UK / EU Standard</th>
+              <th class="px-5 py-2.5 font-semibold">Built-In Assumptions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
+            {STANDARDS_ROWS.map((row) => (
+              <tr>
+                <td class="px-5 py-3 font-semibold">
+                  <a href={row.href} class="text-[var(--accent-blueprint)] hover:underline">{row.discipline} →</a>
+                </td>
+                <td class="font-mono-num px-5 py-3">{row.usCode}</td>
+                <td class="font-mono-num px-5 py-3">{row.ukEuCode}</td>
+                <td class="px-5 py-3 text-[var(--text-secondary)]">{row.keyDefaults}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="surface-card space-y-2 border-l-4 border-l-[var(--status-waste)] p-5 text-xs text-[var(--text-secondary)]">
+      <strong class="text-[var(--text-primary)]">Estimating Scope &amp; Professional Verification:</strong>
+      Rookberry tools provide material takeoff and preliminary geometry checks based on standard presets. Structural spans, soil conditions, seismic/wind zones, electrical protection devices, and local permit requirements must always be verified against municipal codes and licensed professionals. Machine-readable summary available at <a href="/llms-full.txt" class="font-semibold text-[var(--accent-blueprint)] underline">/llms-full.txt</a>.
+    </section>
+
+    <FaqSection faqs={faqs} />
+  </article>
+</BaseLayout>

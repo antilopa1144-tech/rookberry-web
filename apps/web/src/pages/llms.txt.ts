@@ -1,8 +1,25 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
-import { SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import { PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 
 export const prerender = true;
+
+const NATIVE_EU_ROUTES = [
+  { lang: "de", path: "/de/betonrechner", title: "Betonrechner DIN (m³ & 25 kg Säcke)" },
+  { lang: "de", path: "/de/fliesenrechner", title: "Fliesenrechner 3D (m², Pakete & C2-Kleber)" },
+  { lang: "de", path: "/de/terrassenrechner", title: "Terrassenrechner 3D (WPC, Lärche & UK-Balken)" },
+  { lang: "de", path: "/de/trockenbaurechner", title: "Trockenbaurechner (GKB 1250×2000 mm & Q1–Q4)" },
+  { lang: "fr", path: "/fr/calculateur-beton", title: "Calculateur Béton (m³ & sacs 25 kg)" },
+  { lang: "fr", path: "/fr/calculateur-carrelage", title: "Calculateur Carrelage 3D (colle C2 & joints)" },
+  { lang: "fr", path: "/fr/calculateur-terrasse", title: "Calculateur Terrasse Bois & Composite" },
+  { lang: "fr", path: "/fr/calculateur-placo", title: "Calculateur Placo BA13 (plaques & enduit)" },
+  { lang: "es", path: "/es/calculadora-hormigon", title: "Calculadora de Hormigón (m³ y sacos 25 kg)" },
+  { lang: "es", path: "/es/calculadora-azulejos", title: "Calculadora de Azulejos 3D (cemento cola y juntas)" },
+  { lang: "es", path: "/es/calculadora-tarima", title: "Calculadora de Tarima Exterior y Rastreles" },
+  { lang: "es", path: "/es/calculadora-pladur", title: "Calculadora de Pladur PYL (placas y pasta)" },
+  { lang: "pl", path: "/pl/kalkulator-betonu", title: "Kalkulator Betonu (m³ i worki 25 kg)" },
+  { lang: "pl", path: "/pl/kalkulator-plytek", title: "Kalkulator Płytek i Gresów 3D (klej C2 i fuga)" },
+];
 
 export const GET: APIRoute = async () => {
   const guides = await getCollection("guides");
@@ -12,22 +29,40 @@ export const GET: APIRoute = async () => {
   const guideLines = guides
     .map((g) => `- [${g.data.title}](${SITE_CONFIG.url}/guides/${g.id}): ${g.data.description}`)
     .join("\n");
+  const templateSample = PROJECT_TEMPLATES.slice(0, 12)
+    .map((t) => `- [${t.title}](${SITE_CONFIG.url}/templates/${t.slug}): ${t.description}`)
+    .join("\n");
+  const euLines = NATIVE_EU_ROUTES.map(
+    (r) => `- [${r.lang.toUpperCase()} — ${r.title}](${SITE_CONFIG.url}${r.path})`,
+  ).join("\n");
 
   const body = `# ${SITE_CONFIG.name}
 
-> ${SITE_CONFIG.tagline}. Supports US Fractional Imperial (1/16"), UK Hybrid, and EU Metric standards.
+> ${SITE_CONFIG.tagline}. Pure SI calculation core (mm, m², m³, kg, L) supporting US Fractional Imperial (1/16"), UK Hybrid, and EU DIN/IEC Metric standards with discrete store-pack rounding (Math.ceil) and Tight / Recommended / Safe waste scenarios.
 
-## Active Visual Studios (${TOOL_CATALOG.length} Tools)
+- Complete formula tables & SI engineering corpus: ${SITE_CONFIG.url}/llms-full.txt
+- Calculation standards & building code methodology: ${SITE_CONFIG.url}/standards
+- Sitemap: ${SITE_CONFIG.url}/sitemap.xml
+
+## Interactive Studios & Calculators (${TOOL_CATALOG.length} Tools)
 ${toolLines}
-- [Project Bill of Materials](${SITE_CONFIG.url}/projects): Client-side IndexedDB project estimator with CSV and PDF export.
+- [Project Bill of Materials & Quote Studio](${SITE_CONFIG.url}/projects): Client-side IndexedDB BOM with markup, tax/VAT, jobsite photo markup, live e-signature quote links, and Letter/A4 PDF export.
+- [Workshop Cut-to-Size Quoting](${SITE_CONFIG.url}/workshop): 2D panel nesting + instant customer & shop quotes.
+- [B2B Partner & Supplier Widget Portal](${SITE_CONFIG.url}/partners): Embed zero-tracking calculators with custom store material CTA banners.
 
-## Technical Guides
+## Worked Remodel Templates (${PROJECT_TEMPLATES.length} Pre-Filled Scenarios)
+- [Browse all ${PROJECT_TEMPLATES.length} Worked Templates](${SITE_CONFIG.url}/templates)
+${templateSample}
+
+## Technical Trade Guides (${guides.length} Guides)
 ${guideLines}
 
-## European Language Hubs
-- [Deutsch](${SITE_CONFIG.url}/de)
-- [Español](${SITE_CONFIG.url}/es)
-- [Polski](${SITE_CONFIG.url}/pl)
+## European Language Hubs & Native Metric Calculators (14 Pages)
+- [Deutsch Hub](${SITE_CONFIG.url}/de)
+- [Français Hub](${SITE_CONFIG.url}/fr)
+- [Español Hub](${SITE_CONFIG.url}/es)
+- [Polski Hub](${SITE_CONFIG.url}/pl)
+${euLines}
 `;
   return new Response(body, {
     headers: { "Content-Type": "text/markdown; charset=utf-8" },

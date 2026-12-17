@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import TileStudio from "../../components/studio/TileStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/tile-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-plytek" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Kalkulator Płytek i Gresów 3D (m², paczki, klej C2 i fuga)",
-  inLanguage: "pl",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/pl/kalkulator-plytek`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Jaki zapas płytek doliczyć na docinki?",
+    a: "Przy układzie prostym przyjmuje się 8–10% zapasu, przy cegiełce 12%, a w karo (45°) lub dużych formatach gresu 15%.",
+  },
+  {
+    q: "Ile kleju C2 potrzeba na 1 m² płytek?",
+    a: "Średnie zużycie kleju elastycznego przy pacy zębatej 8–10 mm wynosi około 4–5 kg/m².",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Kalkulator Płytek i Gresów 3D (m², paczki, klej C2 i fuga)",
+    inLanguage: "pl",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/pl/kalkulator-plytek`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <TileStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Zapas na docinki i zużycie kleju C2TE</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Dla układu prostego przyjmuje się zazwyczaj 8–10% zapasu na docinki, a przy układaniu w karo lub cegiełkę 12–15%. Paca zębata 8–10 mm zużywa ok. 4–5 kg kleju C2 na m². Zobacz pozostałe narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">polskim centrum kalkulatorów (/pl)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Zapas na docinki i zużycie kleju C2TE</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Dla układu prostego przyjmuje się zazwyczaj 8–10% zapasu na docinki, a przy układaniu w karo lub cegiełkę 12–15%. Paca zębata 8–10 mm zużywa ok. 4–5 kg kleju C2 na m². Zobacz pozostałe narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">polskim centrum kalkulatorów (/pl)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Najczęstsze pytania o płytki" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

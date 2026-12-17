@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import DeckStudio from "../../components/studio/DeckStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/deck-calculator" },
@@ -10,16 +12,30 @@ const hreflangs = [
   { lang: "es", path: "/es/calculadora-tarima" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculateur Terrasse Bois & Composite 3D",
-  inLanguage: "fr",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/fr/calculateur-terrasse`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Quel entraxe de lambourdes pour une terrasse bois ou composite ?",
+    a: "L'entraxe maximal courant est de 40 cm pour le composite ou bois exotique et de 45 à 50 cm pour le pin traité classe 4.",
+  },
+  {
+    q: "Quel espace laisser entre deux lames de terrasse ?",
+    a: "Un jeu de 5 à 6 mm permet le drainage des eaux pluviales et la dilatation naturelle du matériau.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculateur Terrasse Bois & Composite 3D",
+    inLanguage: "fr",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/fr/calculateur-terrasse`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -35,10 +51,13 @@ const jsonLd = {
 >
   <DeckStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Entraxe des lambourdes &amp; joints de dilatation (DTU 51.4)</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Respectez un entraxe maximal de 400 mm pour les lames composites ou exotiques (450–500 mm pour le pin classe 4) et un jeu de 5 à 6 mm entre lames. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Entraxe des lambourdes &amp; joints de dilatation (DTU 51.4)</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Respectez un entraxe maximal de 400 mm pour les lames composites ou exotiques (450–500 mm pour le pin classe 4) et un jeu de 5 à 6 mm entre lames. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Questions fréquentes sur la terrasse" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

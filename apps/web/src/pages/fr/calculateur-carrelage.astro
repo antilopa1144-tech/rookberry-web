@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import TileStudio from "../../components/studio/TileStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/tile-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-plytek" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculateur Carrelage 3D (Cartons, Colle C2 & Joints)",
-  inLanguage: "fr",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/fr/calculateur-carrelage`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Quelle marge de chute ajouter pour du carrelage ?",
+    a: "Comptez 8 à 10 % de marge en pose droite, 12 % en pose décalée et jusqu'à 15 % en diagonale 45° ou pour les grands formats.",
+  },
+  {
+    q: "Quelle quantité de colle C2 par m² ?",
+    a: "En double encollage avec un peigne de 8 à 10 mm, prévoyez en moyenne 4 à 5 kg de mortier-colle par m².",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculateur Carrelage 3D (Cartons, Colle C2 & Joints)",
+    inLanguage: "fr",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/fr/calculateur-carrelage`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <TileStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Marge de découpe et double encollage</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Prévoyez 8 à 10 % de chute en pose droite et 12 à 15 % en pose décalée ou diagonale 45°. Pour les formats supérieurs à 30×30 cm, le double encollage avec un mortier-colle déformable C2S1 assure une adhérence optimale. Voir tous les outils sur <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">/fr</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Marge de découpe et double encollage</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Prévoyez 8 à 10 % de chute en pose droite et 12 à 15 % en pose décalée ou diagonale 45°. Pour les formats supérieurs à 30×30 cm, le double encollage avec un mortier-colle déformable C2S1 assure une adhérence optimale. Voir tous les outils sur <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">/fr</a>.
+      </p>
+    </section>
+    <FaqSection heading="Questions fréquentes sur le carrelage" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/concrete-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-betonu" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculateur Béton 3D (m³ & Sacs 25 kg)",
-  inLanguage: "fr",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/fr/calculateur-beton`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Combien de sacs de béton de 25 kg faut-il pour 1 m³ ?",
+    a: "Un sac de 25 kg produit environ 12,5 L de béton gâché. Il faut donc 80 sacs pour 1 m³ (ou 88 sacs avec 10 % de marge).",
+  },
+  {
+    q: "Quelle épaisseur prévoir pour une dalle de terrasse en béton ?",
+    a: "Une dalle piétonne repose généralement sur 10 à 12 cm de béton armé par un treillis soudé sur lit de gravier compacté.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculateur Béton 3D (m³ & Sacs 25 kg)",
+    inLanguage: "fr",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/fr/calculateur-beton`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <ConcreteStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Combien de sacs de béton de 25 kg pour 1 m³ ?</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Un sac de béton prêt à gâcher de 25 kg produit environ 12,5 litres de béton compacté — il faut donc 80 sacs par m³. Au-delà de 1,5 m³, la livraison en toupie est généralement plus rapide et économique. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">Hub Français (/fr)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Combien de sacs de béton de 25 kg pour 1 m³ ?</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Un sac de béton prêt à gâcher de 25 kg produit environ 12,5 litres de béton compacté — il faut donc 80 sacs par m³. Au-delà de 1,5 m³, la livraison en toupie est généralement plus rapide et économique. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">Hub Français (/fr)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Questions fréquentes sur le dosage béton" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

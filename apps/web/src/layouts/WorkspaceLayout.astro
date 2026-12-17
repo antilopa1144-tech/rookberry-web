@@ -1,8 +1,10 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import { SITE_CONFIG } from "@kerfkit/core";
+import { buildBreadcrumbSchema } from "../lib/seo-schema";
 import RegionalBar from "../components/studio/RegionalBar.svelte";
 import StudioSidebar from "../components/studio/StudioSidebar.svelte";
+import RelatedResources from "../components/RelatedResources.astro";
 import "../styles/global.css";
 import ThemeInit from "./ThemeInit.astro";
 
@@ -41,7 +43,12 @@ const {
 const heading = canonicalPath === "/planners/room-3d" ? "3D room planner" : originalHeading;
 const concrete = canonicalPath === "/calculators/concrete-calculator";
 const canonicalUrl = new URL(canonicalPath, SITE_CONFIG.url).toString();
-const jsonLdList = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const rawJsonLd = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const hasBreadcrumb = rawJsonLd.some((s) => s["@type"] === "BreadcrumbList");
+const jsonLdList =
+  canonicalPath !== "/" && !noindex && !hasBreadcrumb
+    ? [...rawJsonLd, buildBreadcrumbSchema(canonicalPath, title)]
+    : rawJsonLd;
 const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || "";
 ---
 
@@ -118,6 +125,8 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || ""
           </div>
         )}
 
+        <RelatedResources canonicalPath={canonicalPath} />
+
         <footer class="mt-auto border-t border-[var(--border-structural)] bg-[var(--bg-surface)]/55">
           <div class={`mx-auto flex ${maxWidthClass} flex-col justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:px-6 lg:px-8`}>
             <div>
@@ -129,6 +138,7 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || ""
               <a href="/guides" class="hover:text-[var(--text-primary)]">Guides</a>
               <a href="/projects" class="hover:text-[var(--text-primary)]">Projects</a>
               <a href="/pro" class="font-semibold text-[var(--accent-brass)] hover:underline">Pro</a>
+              <a href="/standards" class="hover:text-[var(--text-primary)]">Standards</a>
               <a href="/about" class="hover:text-[var(--text-primary)]">About</a>
               <a href="/privacy" class="hover:text-[var(--text-primary)]">Privacy</a>
               <a href="/terms" class="hover:text-[var(--text-primary)]">Terms</a>

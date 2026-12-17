@@ -1,0 +1,112 @@
+---
+import { getCollection } from "astro:content";
+import { PROJECT_TEMPLATES } from "@kerfkit/core";
+
+interface Props {
+  canonicalPath: string;
+}
+
+const { canonicalPath } = Astro.props;
+
+const EU_HUB_LINKS: Record<string, Array<{ href: string; label: string }>> = {
+  "/calculators/concrete-calculator": [
+    { href: "/de/betonrechner", label: "DE · Betonrechner (m³)" },
+    { href: "/fr/calculateur-beton", label: "FR · Calculateur Béton" },
+    { href: "/es/calculadora-hormigon", label: "ES · Calculadora Hormigón" },
+    { href: "/pl/kalkulator-betonu", label: "PL · Kalkulator Betonu" },
+  ],
+  "/calculators/tile-calculator": [
+    { href: "/de/fliesenrechner", label: "DE · Fliesenrechner 3D" },
+    { href: "/fr/calculateur-carrelage", label: "FR · Calculateur Carrelage" },
+    { href: "/es/calculadora-azulejos", label: "ES · Calculadora Azulejos" },
+    { href: "/pl/kalkulator-plytek", label: "PL · Kalkulator Płytek" },
+  ],
+  "/calculators/deck-calculator": [
+    { href: "/de/terrassenrechner", label: "DE · Terrassenrechner" },
+    { href: "/fr/calculateur-terrasse", label: "FR · Calculateur Terrasse" },
+    { href: "/es/calculadora-tarima", label: "ES · Calculadora Tarima" },
+  ],
+  "/calculators/drywall-calculator": [
+    { href: "/de/trockenbaurechner", label: "DE · Trockenbaurechner" },
+    { href: "/fr/calculateur-placo", label: "FR · Calculateur Placo BA13" },
+    { href: "/es/calculadora-pladur", label: "ES · Calculadora Pladur PYL" },
+  ],
+};
+
+const guides = await getCollection("guides");
+const matchedGuides = guides.filter((g) => g.data.relatedToolHref === canonicalPath).slice(0, 3);
+const matchedTemplates = PROJECT_TEMPLATES.filter((t) => t.toolHref === canonicalPath).slice(0, 4);
+const euAlternates = EU_HUB_LINKS[canonicalPath] ?? [];
+const isStudioRoute =
+  canonicalPath.startsWith("/calculators/") ||
+  canonicalPath.startsWith("/tools/") ||
+  canonicalPath.startsWith("/planners/");
+---
+
+{isStudioRoute && (matchedGuides.length > 0 || matchedTemplates.length > 0 || euAlternates.length > 0) && (
+  <aside
+    aria-label="Related guides, templates, and regional editions"
+    class="mx-auto w-full max-w-[1440px] px-4 pb-8 sm:px-6 lg:px-8"
+  >
+    <div class="surface-card space-y-4 p-5 sm:p-6">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border-structural)] pb-3">
+        <h2 class="text-sm font-bold text-[var(--text-primary)]">
+          Worked Templates, Guides &amp; Reference Methodology
+        </h2>
+        <a href="/standards" class="text-xs font-semibold text-[var(--accent-blueprint)] hover:underline">
+          View SI Math &amp; Code Standards →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {matchedGuides.length > 0 && (
+          <div class="space-y-2">
+            <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Engineering Guides
+            </div>
+            <ul class="space-y-1.5 text-xs">
+              {matchedGuides.map((g) => (
+                <li>
+                  <a href={`/guides/${g.id}`} class="font-semibold text-[var(--accent-blueprint)] hover:underline">
+                    {g.data.title} →
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {matchedTemplates.length > 0 && (
+          <div class="space-y-2">
+            <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              Pre-Filled Remodel Templates
+            </div>
+            <ul class="space-y-1.5 text-xs">
+              {matchedTemplates.map((t) => (
+                <li>
+                  <a href={`/templates/${t.slug}`} class="font-semibold text-[var(--text-primary)] hover:text-[var(--accent-brass)] hover:underline">
+                    {t.title} →
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {euAlternates.length > 0 && (
+        <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-structural)] pt-3 text-xs">
+          <span class="font-mono-num text-[11px] uppercase text-[var(--text-secondary)]">European Editions:</span>
+          {euAlternates.map((alt) => (
+            <a
+              href={alt.href}
+              class="rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-primary)] hover:border-[var(--accent-blueprint)]"
+            >
+              {alt.label}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  </aside>
+)}

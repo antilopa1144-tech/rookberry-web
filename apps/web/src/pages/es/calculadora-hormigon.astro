@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/concrete-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-betonu" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculadora de Hormigón 3D (m³ y Sacos 25 kg)",
-  inLanguage: "es",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/es/calculadora-hormigon`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "¿Cuántos sacos de hormigón de 25 kg se necesitan para 1 m³?",
+    a: "Un saco de 25 kg rinde aprox. 12,5 litros, por lo que hacen falta unos 80 sacos por cada metro cúbico (88 sacos con 10 % de margen).",
+  },
+  {
+    q: "¿Qué espesor debe tener una solera de hormigón exterior?",
+    a: "Para terrazas peatonales suele ser de 10 cm con mallazo; para entrada de vehículos se recomiendan 12–15 cm sobre base de grava compactada.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculadora de Hormigón 3D (m³ y Sacos 25 kg)",
+    inLanguage: "es",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/es/calculadora-hormigon`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <ConcreteStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Rendimiento por saco de hormigón seco de 25 kg</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Cada saco de hormigón seco de 25 kg rinde aproximadamente 12,5 litros de mezcla (unos 80 sacos por m³). Descubre las 31 calculadoras técnicas en español en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Rendimiento por saco de hormigón seco de 25 kg</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Cada saco de hormigón seco de 25 kg rinde aproximadamente 12,5 litros de mezcla (unos 80 sacos por m³). Descubre las 31 calculadoras técnicas en español en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
+      </p>
+    </section>
+    <FaqSection heading="Preguntas frecuentes sobre hormigón" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

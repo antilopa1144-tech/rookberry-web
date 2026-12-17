@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import TileStudio from "../../components/studio/TileStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/tile-calculator" },
@@ -11,16 +13,30 @@ const hreflangs = [
   { lang: "pl", path: "/pl/kalkulator-plytek" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculadora de Azulejos y Porcelánico 3D",
-  inLanguage: "es",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/es/calculadora-azulejos`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "¿Qué porcentaje de merma conviene añadir al pedir azulejos?",
+    a: "Añade un 10 % en colocación recta, 12 % a matajuntas y hasta un 15 % en diagonal o formatos porcelánicos grandes.",
+  },
+  {
+    q: "¿Cuánto cemento cola se gasta por m²?",
+    a: "Con llana dentada de 8–10 mm y doble encolado, el consumo habitual oscila entre 4 y 5 kg por m².",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculadora de Azulejos y Porcelánico 3D",
+    inLanguage: "es",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/es/calculadora-azulejos`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -36,10 +52,13 @@ const jsonLd = {
 >
   <TileStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Merma recomendada en alicatado y solado</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Añade un 10 % en colocación recta, 12 % a matajuntas (1/3) y hasta 15 % en diagonal a 45°. Explora más herramientas métricas en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Merma recomendada en alicatado y solado</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Añade un 10 % en colocación recta, 12 % a matajuntas (1/3) y hasta 15 % en diagonal a 45°. Explora más herramientas métricas en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
+      </p>
+    </section>
+    <FaqSection heading="Preguntas frecuentes sobre azulejos" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

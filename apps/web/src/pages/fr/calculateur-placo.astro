@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/drywall-calculator" },
@@ -10,16 +12,30 @@ const hreflangs = [
   { lang: "es", path: "/es/calculadora-pladur" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculateur Placo BA13 (Plaques, Bande à Joint & Vis)",
-  inLanguage: "fr",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/fr/calculateur-placo`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Combien de m² couvre une plaque de Placo BA13 ?",
+    a: "Une plaque standard de 120 × 250 cm couvre 3,0 m². Avec 10 % de marge de découpe, prévoyez environ 1 plaque pour 2,7 m² nets.",
+  },
+  {
+    q: "Combien de vis TTPC prévoir par plaque BA13 ?",
+    a: "Comptez environ 30 à 40 vis TTPC 25 mm ou 35 mm par plaque selon l'entraxe (60 cm en cloison, 40 cm en plafond).",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculateur Placo BA13 (Plaques, Bande à Joint & Vis)",
+    inLanguage: "fr",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/fr/calculateur-placo`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -35,10 +51,13 @@ const jsonLd = {
 >
   <DrywallStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Formats standards BA13 &amp; entraxe ossature</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      En France et Belgique, les plaques BA13 mesurent couramment 1200 × 2500 mm (3,0 m²) pour une pose sur montants espacés de 600 mm (ou 400 mm en plafond). Accédez à tous nos outils sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Formats standards BA13 &amp; entraxe ossature</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        En France et Belgique, les plaques BA13 mesurent couramment 1200 × 2500 mm (3,0 m²) pour une pose sur montants espacés de 600 mm (ou 400 mm en plafond). Accédez à tous nos outils sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Questions fréquentes sur le Placo BA13" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

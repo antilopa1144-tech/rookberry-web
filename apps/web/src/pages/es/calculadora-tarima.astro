@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import DeckStudio from "../../components/studio/DeckStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/deck-calculator" },
@@ -10,16 +12,30 @@ const hreflangs = [
   { lang: "es", path: "/es/calculadora-tarima" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Calculadora de Tarima Exterior y Pérgola 3D",
-  inLanguage: "es",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/es/calculadora-tarima`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "¿A qué distancia van los rastreles de tarima exterior?",
+    a: "Lo habitual es colocar rastreles cada 350–400 mm en tarima tecnológica WPC y cada 400–500 mm en pino tratado o madera tropical.",
+  },
+  {
+    q: "¿Cuánta junta de dilatación dejar entre lamas?",
+    a: "Deja entre 5 y 6 mm entre lamas para facilitar el drenaje y absorber cambios térmicos y de humedad.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Calculadora de Tarima Exterior y Pérgola 3D",
+    inLanguage: "es",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/es/calculadora-tarima`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -35,10 +51,13 @@ const jsonLd = {
 >
   <DeckStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Separación de rastreles y junta de dilatación</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Para tarima tecnológica WPC se recomienda una separación entre rastreles de 350–400 mm y juntas de 5 mm para drenaje y dilatación térmica. Consulta el resto de herramientas métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Separación de rastreles y junta de dilatación</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Para tarima tecnológica WPC se recomienda una separación entre rastreles de 350–400 mm y juntas de 5 mm para drenaje y dilatación térmica. Consulta el resto de herramientas métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Preguntas frecuentes sobre tarima" faqs={faqs} />
+  </div>
 </WorkspaceLayout>

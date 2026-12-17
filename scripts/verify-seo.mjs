@@ -59,6 +59,43 @@ for (const loc of locMatches) {
   if (noindexMatch) errors.push(`${loc}: sitemap URL has noindex!`);
   if (h1Count !== 1) errors.push(`${loc}: expected 1 <h1>, found ${h1Count}`);
 
+  // Validate JSON-LD structured data blocks and BreadcrumbList on non-home pages
+  const ldMatches = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+  const schemaTypes = new Set();
+  for (const m of ldMatches) {
+    try {
+      const parsed = JSON.parse(m[1]);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      for (const node of list) {
+        if (node && typeof node === "object" && node["@type"]) {
+          schemaTypes.add(String(node["@type"]));
+        }
+      }
+    } catch {
+      errors.push(`${loc}: invalid JSON-LD script block`);
+    }
+  }
+  const pathname = new URL(loc).pathname.replace(/\/$/, "") || "/";
+  if (pathname !== "/" && !schemaTypes.has("BreadcrumbList")) {
+    errors.push(`${loc}: missing BreadcrumbList JSON-LD schema`);
+  }
+
+  // Validate hreflang alternate URLs resolve in dist
+  for (const altMatch of html.matchAll(/<link\s+rel="alternate"\s+hreflang="[^"]+"\s+href="([^"]+)"/gi)) {
+    try {
+      const altUrl = new URL(altMatch[1]);
+      if (altUrl.origin === new URL(loc).origin) {
+        const cleanAlt = altUrl.pathname.replace(/^\/|\/$/g, "");
+        const altFile = cleanAlt ? path.join(distDir, cleanAlt, "index.html") : path.join(distDir, "index.html");
+        if (!fs.existsSync(altFile)) {
+          errors.push(`${loc}: broken hreflang target "${altMatch[1]}"`);
+        }
+      }
+    } catch {
+      errors.push(`${loc}: malformed hreflang href "${altMatch[1]}"`);
+    }
+  }
+
   // Check internal hrefs resolve to built static routes
   for (const hrefMatch of html.matchAll(/href="(\/[^"#?]*)"/g)) {
     const href = hrefMatch[1];

@@ -2,6 +2,8 @@
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 
 const hreflangs = [
   { lang: "en", path: "/calculators/drywall-calculator" },
@@ -10,16 +12,30 @@ const hreflangs = [
   { lang: "es", path: "/es/calculadora-pladur" },
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Trockenbaurechner (GKB/GKBI 1250×2000 mm, Q1–Q4 Spachtel)",
-  inLanguage: "de",
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "Any",
-  url: `${SITE_CONFIG.url}/de/trockenbaurechner`,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const faqs = [
+  {
+    q: "Wie viel m² hat eine gängige GKB-Einmannplatte?",
+    a: "Die handliche Bauplatte 1250 × 2000 mm deckt exakt 2,5 m²; eine raumhohe Platte 1250 × 2600 mm deckt 3,25 m².",
+  },
+  {
+    q: "Welche Spachtelqualität (Q1–Q4) wird für Streiflicht oder Tapezieren gebraucht?",
+    a: "Q2 reicht für Raufaser und dicke Tapeten, Q3 eignet sich für matte Farben und feines Vlies, Q4 für glatte Spachteltechniken oder Streiflicht.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Trockenbaurechner (GKB/GKBI 1250×2000 mm, Q1–Q4 Spachtel)",
+    inLanguage: "de",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/de/trockenbaurechner`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
 ---
 
 <WorkspaceLayout
@@ -35,10 +51,13 @@ const jsonLd = {
 >
   <DrywallStudio initialMarket="eu" client:load />
 
-  <section slot="below-fold" class="surface-card space-y-4 p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Plattenmaße &amp; Qualitätsstufen Q1–Q4 nach DIN</h2>
-    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-      Die handliche Einmannplatte im Baumarkt misst 1250 × 2000 mm (2,5 m²), raumhohe GKB-Platten messen 1250 × 2600 mm. Im Badezimmer wird imprägniertes GKBI (Grün) eingesetzt. Alle deutschen Tools im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
-    </p>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Plattenmaße &amp; Qualitätsstufen Q1–Q4 nach DIN</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Die handliche Einmannplatte im Baumarkt misst 1250 × 2000 mm (2,5 m²), raumhohe GKB-Platten messen 1250 × 2600 mm. Im Badezimmer wird imprägniertes GKBI (Grün) eingesetzt. Alle deutschen Tools im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
+      </p>
+    </section>
+    <FaqSection heading="Häufige Fragen zum Trockenbau" faqs={faqs} />
+  </div>
 </WorkspaceLayout>
