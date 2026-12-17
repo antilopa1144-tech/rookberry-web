@@ -14,6 +14,9 @@ export interface StoredQuoteSettings {
   taxPercent: number;
   taxLabor: boolean;
   notes: string;
+  whiteLabelPdf?: boolean;
+  publishedQuoteId?: string;
+  publishedQuoteUrl?: string;
 }
 
 export interface StoredProject {

@@ -1,3 +1,11 @@
+import {
+  randomCode,
+  recordKvTelemetry,
+  renderHostedQuoteHtml,
+  type HostedQuoteLine,
+  type HostedQuoteRecord,
+} from "./src/worker-quotes";
+
 interface WorkerSecrets {
   AI_API_KEY?: string;
   CF_AIG_TOKEN?: string;
@@ -1266,6 +1274,168 @@ export default {
       }
       const aiData = (await aiRes.json()) as Record<string, unknown>;
       return jsonResponse({ ok: true, data: aiData });
+    }
+
+    // Hosted Interactive Client Quote Page (/q/:id)
+    if (url.pathname.startsWith("/q/") && request.method === "GET") {
+      const qId = url.pathname.slice(3).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+      if (!qId || !env.WAITLIST_KV) {
+        return new Response("Quote not found.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+      const raw = await env.WAITLIST_KV.get(`quote:${qId}`);
+      if (!raw) {
+        return new Response("Quote link expired or not found.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+      const record = JSON.parse(raw) as HostedQuoteRecord;
+      return new Response(renderHostedQuoteHtml(record), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    // Hosted Quote API: POST /api/quotes
+    if (url.pathname === "/api/quotes" && request.method === "POST") {
+      if (!env.WAITLIST_KV) {
+        return jsonResponse({ ok: false, error: "Quote hosting storage unavailable." }, 503);
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Rate limited. Try again shortly." }, 429, {
+          "Retry-After": String(rate.retryAfterSec),
+        });
+      }
+      const body = await parseJsonRequest(request, 64 * 1024);
+      if (!body.ok) return body.response;
+      const d = body.data;
+      const rawLines = Array.isArray(d.lines) ? d.lines.slice(0, 120) : [];
+      const lines: HostedQuoteLine[] = rawLines.map((l) => {
+        const rec = (l && typeof l === "object" ? l : {}) as Record<string, unknown>;
+        return {
+          room: typeof rec.room === "string" ? rec.room.slice(0, 48) : undefined,
+          name: typeof rec.name === "string" ? rec.name.slice(0, 120) : "Material",
+          quantity: Math.max(0, Number(rec.quantity) || 0),
+          unitLabel: typeof rec.unitLabel === "string" ? rec.unitLabel.slice(0, 24) : "pcs",
+          clientUnitPrice: Math.max(0, Number(rec.clientUnitPrice) || 0),
+          clientLineTotal: Math.max(0, Number(rec.clientLineTotal) || 0),
+        };
+      });
+      const id = randomCode(8);
+      const record: HostedQuoteRecord = {
+        id,
+        quoteNumber: typeof d.quoteNumber === "string" && d.quoteNumber.trim() ? d.quoteNumber.trim().slice(0, 32) : `Q-${id.slice(0, 4)}`,
+        projectName: typeof d.projectName === "string" ? d.projectName.slice(0, 80) : "Project Estimate",
+        companyName: typeof d.companyName === "string" ? d.companyName.slice(0, 80) : "Contractor Estimate",
+        clientName: typeof d.clientName === "string" ? d.clientName.slice(0, 80) : "Client",
+        currencyCode: typeof d.currencyCode === "string" ? d.currencyCode.slice(0, 6) : "USD",
+        currencySymbol: typeof d.currencySymbol === "string" ? d.currencySymbol.slice(0, 4) : "$",
+        taxLabel: typeof d.taxLabel === "string" ? d.taxLabel.slice(0, 24) : "Tax",
+        taxPercent: Math.max(0, Math.min(50, Number(d.taxPercent) || 0)),
+        validDays: Math.max(1, Math.min(365, Math.round(Number(d.validDays) || 30))),
+        notes: typeof d.notes === "string" ? d.notes.slice(0, 1200) : "",
+        locale: typeof d.locale === "string" ? d.locale.slice(0, 10) : "en",
+        lines,
+        laborTotal: Math.max(0, Number(d.laborTotal) || 0),
+        preTaxSubtotal: Math.max(0, Number(d.preTaxSubtotal) || 0),
+        taxAmount: Math.max(0, Number(d.taxAmount) || 0),
+        grandTotal: Math.max(0, Number(d.grandTotal) || 0),
+        createdAt: new Date().toISOString(),
+        status: "pending",
+      };
+      await env.WAITLIST_KV.put(`quote:${id}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+      await recordKvTelemetry(env.WAITLIST_KV, "quote_published");
+      return jsonResponse({ ok: true, id, url: `${url.origin}/q/${id}` });
+    }
+
+    // Hosted Quote Status / Approval API: GET /api/quotes/:id and POST /api/quotes/:id/approve
+    if (url.pathname.startsWith("/api/quotes/")) {
+      if (!env.WAITLIST_KV) {
+        return jsonResponse({ ok: false, error: "Quote storage unavailable." }, 503);
+      }
+      const rest = url.pathname.slice("/api/quotes/".length);
+      if (rest.endsWith("/approve") && request.method === "POST") {
+        const qId = rest.slice(0, -"/approve".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+        const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const body = await parseJsonRequest(request, 96 * 1024);
+        if (!body.ok) return body.response;
+        const signerName = typeof body.data.signerName === "string" ? body.data.signerName.trim().slice(0, 100) : "";
+        if (signerName.length < 2) {
+          return jsonResponse({ ok: false, error: "Please provide signer name (at least 2 characters)." }, 400);
+        }
+        const sigRaw = typeof body.data.signatureDataUrl === "string" ? body.data.signatureDataUrl : undefined;
+        const signatureDataUrl =
+          sigRaw && /^data:image\/png;base64,[A-Za-z0-9+/=]{20,85000}$/.test(sigRaw) ? sigRaw : undefined;
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        record.status = "approved";
+        record.approval = {
+          signerName,
+          approvedAt: new Date().toISOString(),
+          signatureDataUrl,
+        };
+        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+        await recordKvTelemetry(env.WAITLIST_KV, "quote_approved");
+        return jsonResponse({ ok: true, status: record.status, approval: record.approval });
+      }
+      if (request.method === "GET") {
+        const qId = rest.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
+        const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        return jsonResponse({ ok: true, quote: { id: record.id, status: record.status, approval: record.approval, grandTotal: record.grandTotal } });
+      }
+    }
+
+    // Cross-Device Workspace Sync API: POST /api/sync & GET /api/sync/:code
+    if (url.pathname === "/api/sync" && request.method === "POST") {
+      if (!env.WAITLIST_KV) {
+        return jsonResponse({ ok: false, error: "Sync storage unavailable." }, 503);
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Too many sync saves." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+      }
+      const rawText = await readBoundedText(request, 512 * 1024);
+      if (rawText === null) return jsonResponse({ ok: false, error: "Workspace payload exceeds 512 KB." }, 413);
+      let parsed: { format?: string; version?: number } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400);
+      }
+      if (!parsed || parsed.format !== "rookberry-backup" || parsed.version !== 1) {
+        return jsonResponse({ ok: false, error: "Expected rookberry-backup v1 JSON." }, 400);
+      }
+      const code = randomCode(6);
+      await env.WAITLIST_KV.put(`sync:${code}`, rawText, { expirationTtl: 60 * 60 * 24 * 7 });
+      await recordKvTelemetry(env.WAITLIST_KV, "sync_saved");
+      return jsonResponse({ ok: true, code, expiresInDays: 7 });
+    }
+
+    if (url.pathname.startsWith("/api/sync/") && request.method === "GET") {
+      if (!env.WAITLIST_KV) {
+        return jsonResponse({ ok: false, error: "Sync storage unavailable." }, 503);
+      }
+      const code = url.pathname.slice("/api/sync/".length).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+      const rawText = code ? await env.WAITLIST_KV.get(`sync:${code}`) : null;
+      if (!rawText) return jsonResponse({ ok: false, error: "Sync code expired or not found." }, 404);
+      return jsonResponse({ ok: true, backupJson: rawText });
+    }
+
+    // Privacy-Safe Server Funnel Telemetry: POST /api/telemetry
+    if (url.pathname === "/api/telemetry" && request.method === "POST") {
+      const body = await parseJsonRequest(request, 2048);
+      if (!body.ok) return body.response;
+      const ev = typeof body.data.event === "string" ? body.data.event.replace(/[^a-z0-9_]/gi, "").slice(0, 32) : "";
+      const allowedEvents = new Set(["quote_published", "quote_approved", "pdf_exported", "sync_saved", "widget_copied", "bom_added", "room_takeoff"]);
+      if (allowedEvents.has(ev)) {
+        await recordKvTelemetry(env.WAITLIST_KV, ev);
+      }
+      return jsonResponse({ ok: true });
     }
 
     if (url.pathname.startsWith("/api/")) {

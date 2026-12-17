@@ -74,3 +74,28 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Self-serve brand tint, theme, region lock, compact/full preview, zero-tracking badge, clean attribution link, and dedicated static OG cards per flagship tool.
 - [x] **Wave 20 — Pro Launch Readiness, Telemetry & Automated Playwright E2E Release Gate**:
   - Honest `/pro` live-vs-early-access split, "Request Free Takeoff Audit" CTA, privacy-safe funnel telemetry, Privacy/Terms legal polish, and automated E2E + visual regression suite.
+
+---
+
+## Phase D — Monetization Engine, Hosted Client Quotes, Multi-Language & Organic Growth (Waves 21–30)
+
+- [x] **Wave 21 — Hosted Interactive Client Quotes (`/q/<id>`) + Mobile E-Signature (`worker.ts`, `worker-quotes.ts`)**:
+  - Publish sanitized client quote snapshots (`WAITLIST_KV`, 90d TTL) with interactive HTML5 signature pad, instant approval persistence, and status polling from `/projects`.
+- [ ] **Wave 22 — Programmatic SEO Project Templates (`/templates` + 20 Pre-Filled Job Pages)**:
+  - 20 static high-intent templates with exact SI calculations, BOM schedules, FAQs, and 1-click studio launch links.
+- [ ] **Wave 23 — 5-Language i18n Engine (`EN/DE/ES/PL/FR`) + Native Quote PDFs + `scripts/i18n-sync.mjs`**:
+  - Decoupled UI/PDF language selector, localized client quote & shop order PDFs, French `/fr` hub, and automated AI glossary-aware translation CLI.
+- [ ] **Wave 24 — Multi-Strategy 2D Sheet Nesting Optimizer 2.0 (`panel-cut.ts`)**:
+  - Pure zero-DOM TypeScript multi-heuristic search (6 BSSF/BAF strategies, `< 50 ms` on 250+ parts) with sheet-savings comparison badge.
+- [x] **Wave 25 — PDF Engine 3.0 (Vector QR Code, White-Label Toggle & QuickBooks CSV) (`qr-matrix.ts`, `pdf-export.ts`)**:
+  - Pure TypeScript Reed-Solomon vector QR matrix linking PDF proposals to `/q/<id>`, White-Label PDF mode, and QuickBooks/Excel CSV export.
+- [x] **Wave 26 — Initial Bundle Optimization (`concrete-model.ts`)**:
+  - Replace static `three` import in `concrete-model.ts` with pure-TS perspective projection (0 eager Three.js imports across `apps/web/src`).
+- [ ] **Wave 27 — Regional Installation Labor Benchmarks (`labor-benchmarks.ts`)**:
+  - Trade-by-trade installation hour estimator with 1-click Auto-Estimate Labor button in Quote mode.
+- [x] **Wave 28 — Cross-Device Workspace Sync Code (`/api/sync`)**:
+  - Passwordless 6-character encrypted-edge backup transfer between mobile and desktop via Cloudflare KV.
+- [ ] **Wave 29 — Privacy-Safe Server Funnel Telemetry (`/api/telemetry`)**:
+  - Zero-cookie KV daily counters for core conversion milestones.
+- [ ] **Wave 30 — Final Pro Upgrade, Growth Readiness & Live E2E Gate**:
+  - Update `/pro` positioning and run full build + SEO + live production WebGL/Quote verification across all routes.

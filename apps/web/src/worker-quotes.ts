@@ -1,0 +1,378 @@
+export interface HostedQuoteLine {
+  room?: string;
+  name: string;
+  quantity: number;
+  unitLabel: string;
+  clientUnitPrice: number;
+  clientLineTotal: number;
+}
+
+export interface HostedQuoteRecord {
+  id: string;
+  quoteNumber: string;
+  projectName: string;
+  companyName: string;
+  clientName: string;
+  currencyCode: string;
+  currencySymbol: string;
+  taxLabel: string;
+  taxPercent: number;
+  validDays: number;
+  notes: string;
+  locale: string;
+  lines: HostedQuoteLine[];
+  laborTotal: number;
+  preTaxSubtotal: number;
+  taxAmount: number;
+  grandTotal: number;
+  createdAt: string;
+  status: "pending" | "approved";
+  approval?: {
+    signerName: string;
+    approvedAt: string;
+    signatureDataUrl?: string;
+  };
+}
+
+const SHORT_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export function randomCode(len: number): string {
+  const buf = new Uint8Array(len);
+  crypto.getRandomValues(buf);
+  let out = "";
+  for (let i = 0; i < len; i++) {
+    out += SHORT_ALPHABET[buf[i]! % SHORT_ALPHABET.length]!;
+  }
+  return out;
+}
+
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export interface KvStoreLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+export async function recordKvTelemetry(
+  kv: KvStoreLike | undefined,
+  event: string,
+): Promise<void> {
+  if (!kv) return;
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `telemetry:${day}:${event}`;
+    const prev = Number((await kv.get(key)) ?? "0") || 0;
+    await kv.put(key, String(prev + 1), { expirationTtl: 60 * 60 * 24 * 60 });
+  } catch {
+    // Non-fatal telemetry failure
+  }
+}
+
+interface QuotePageLabels {
+  proposalBadge: string;
+  preparedFor: string;
+  projectLabel: string;
+  validDays: string;
+  descHeader: string;
+  qtyHeader: string;
+  unitPriceHeader: string;
+  amountHeader: string;
+  laborLine: string;
+  subtotal: string;
+  totalEstimate: string;
+  scopeHeading: string;
+  signHeading: string;
+  signHint: string;
+  yourName: string;
+  clearSig: string;
+  approveBtn: string;
+  approvedTitle: string;
+  printBtn: string;
+}
+
+const QUOTE_LABELS: Record<string, QuotePageLabels> = {
+  en: {
+    proposalBadge: "CLIENT PROPOSAL & ESTIMATE",
+    preparedFor: "Prepared for",
+    projectLabel: "Project",
+    validDays: "Valid for {d} days",
+    descHeader: "Description",
+    qtyHeader: "Qty",
+    unitPriceHeader: "Unit Price",
+    amountHeader: "Amount",
+    laborLine: "Installation & Project Labor",
+    subtotal: "Subtotal",
+    totalEstimate: "Total Estimate",
+    scopeHeading: "Scope & Terms",
+    signHeading: "Client Approval & E-Signature",
+    signHint: "Sign below with finger or mouse, enter your full name, and click Approve Quote.",
+    yourName: "Full Name",
+    clearSig: "Clear Signature",
+    approveBtn: "Approve & Sign Quote",
+    approvedTitle: "QUOTE APPROVED",
+    printBtn: "Print / Save PDF",
+  },
+  de: {
+    proposalBadge: "ANGEBOT & KOSTENVORANSCHLAG",
+    preparedFor: "Erstellt für",
+    projectLabel: "Projekt",
+    validDays: "Gültig für {d} Tage",
+    descHeader: "Leistungsbeschreibung",
+    qtyHeader: "Menge",
+    unitPriceHeader: "Einzelpreis",
+    amountHeader: "Gesamt",
+    laborLine: "Montage & Arbeitsleistung",
+    subtotal: "Zwischensumme",
+    totalEstimate: "Gesamtsumme",
+    scopeHeading: "Leistungsumfang & Hinweise",
+    signHeading: "Kundenfreigabe & Digitale Unterschrift",
+    signHint: "Unterschreiben Sie unten, geben Sie Ihren Namen ein und bestätigen Sie das Angebot.",
+    yourName: "Vollständiger Name",
+    clearSig: "Unterschrift löschen",
+    approveBtn: "Angebot freigeben",
+    approvedTitle: "ANGEBOT FREIGEGEBEN",
+    printBtn: "Drucken / PDF",
+  },
+  es: {
+    proposalBadge: "PRESUPUESTO DE OBRA",
+    preparedFor: "Preparado para",
+    projectLabel: "Proyecto",
+    validDays: "Válido durante {d} días",
+    descHeader: "Descripción",
+    qtyHeader: "Cant.",
+    unitPriceHeader: "Precio unit.",
+    amountHeader: "Importe",
+    laborLine: "Mano de obra e instalación",
+    subtotal: "Subtotal",
+    totalEstimate: "Total Presupuesto",
+    scopeHeading: "Alcance y Condiciones",
+    signHeading: "Aprobación del Cliente y Firma Digital",
+    signHint: "Firme abajo con el dedo o ratón, escriba su nombre y pulse Aprobar.",
+    yourName: "Nombre completo",
+    clearSig: "Borrar firma",
+    approveBtn: "Aprobar y Firmar Presupuesto",
+    approvedTitle: "PRESUPUESTO APROBADO",
+    printBtn: "Imprimir / PDF",
+  },
+  pl: {
+    proposalBadge: "KOSZTORYS I OFERTA",
+    preparedFor: "Przygotowano dla",
+    projectLabel: "Projekt",
+    validDays: "Ważne przez {d} dni",
+    descHeader: "Opis pozycji",
+    qtyHeader: "Ilość",
+    unitPriceHeader: "Cena jedn.",
+    amountHeader: "Wartość",
+    laborLine: "Robocizna i montaż",
+    subtotal: "Suma częściowa",
+    totalEstimate: "Razem do zapłaty",
+    scopeHeading: "Zakres i warunki",
+    signHeading: "Akceptacja Klienta i Podpis Elektroniczny",
+    signHint: "Podpisz poniżej, wpisz imię i nazwisko oraz zatwierdź kosztorys.",
+    yourName: "Imię i nazwisko",
+    clearSig: "Wyczyść podpis",
+    approveBtn: "Zatwierdź i Podpisz Kosztorys",
+    approvedTitle: "KOSZTORYS ZATWIERDZONY",
+    printBtn: "Drukuj / PDF",
+  },
+  fr: {
+    proposalBadge: "DEVIS & ESTIMATION TRAVAUX",
+    preparedFor: "Préparé pour",
+    projectLabel: "Projet",
+    validDays: "Valable {d} jours",
+    descHeader: "Désignation",
+    qtyHeader: "Qté",
+    unitPriceHeader: "Prix unit.",
+    amountHeader: "Montant",
+    laborLine: "Main-d'œuvre & pose",
+    subtotal: "Sous-total",
+    totalEstimate: "Total Devis",
+    scopeHeading: "Prestations & Conditions",
+    signHeading: "Validation Client & Signature Électronique",
+    signHint: "Signez ci-dessous, saisissez votre nom complet et cliquez sur Accepter le devis.",
+    yourName: "Nom complet",
+    clearSig: "Effacer",
+    approveBtn: "Accepter et Signer le Devis",
+    approvedTitle: "DEVIS ACCEPTÉ",
+    printBtn: "Imprimer / PDF",
+  },
+};
+
+export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
+  const langKey = (quote.locale || "en").slice(0, 2).toLowerCase();
+  const t = QUOTE_LABELS[langKey] ?? QUOTE_LABELS.en!;
+  const sym = escapeHtml(quote.currencySymbol || "$");
+  const fmt = (n: number) => `${sym}${Number(n || 0).toFixed(2)}`;
+
+  const grouped = new Map<string, HostedQuoteLine[]>();
+  for (const line of quote.lines) {
+    const r = (line.room || "General").trim() || "General";
+    const list = grouped.get(r) ?? [];
+    list.push(line);
+    grouped.set(r, list);
+  }
+  const hasRooms = grouped.size > 1 || (grouped.size === 1 && !grouped.has("General"));
+
+  let rowsHtml = "";
+  for (const [room, lines] of grouped.entries()) {
+    if (hasRooms) {
+      const sub = lines.reduce((s, l) => s + l.clientLineTotal, 0);
+      rowsHtml += `<tr class="room-row"><td colspan="3">${escapeHtml(room)}</td><td class="num">${fmt(sub)}</td></tr>`;
+    }
+    for (const l of lines) {
+      rowsHtml += `<tr>
+        <td>${escapeHtml(l.name)}</td>
+        <td class="num">${escapeHtml(String(l.quantity))} ${escapeHtml(l.unitLabel)}</td>
+        <td class="num">${fmt(l.clientUnitPrice)}</td>
+        <td class="num strong">${fmt(l.clientLineTotal)}</td>
+      </tr>`;
+    }
+  }
+  if (quote.laborTotal > 0) {
+    rowsHtml += `<tr class="labor-row"><td colspan="3"><strong>${escapeHtml(t.laborLine)}</strong></td><td class="num strong">${fmt(quote.laborTotal)}</td></tr>`;
+  }
+
+  const isApproved = quote.status === "approved" && Boolean(quote.approval);
+  const approvalBlock = isApproved
+    ? `<div class="approved-box">
+        <div class="approved-title">✓ ${escapeHtml(t.approvedTitle)}</div>
+        <p>${escapeHtml(quote.approval!.signerName)} · ${escapeHtml(new Date(quote.approval!.approvedAt).toLocaleString())}</p>
+        ${quote.approval!.signatureDataUrl ? `<img class="sig-preview" src="${escapeHtml(quote.approval!.signatureDataUrl)}" alt="Client signature" />` : ""}
+      </div>`
+    : `<div id="sign-panel" class="sign-box">
+        <h3>${escapeHtml(t.signHeading)}</h3>
+        <p class="muted">${escapeHtml(t.signHint)}</p>
+        <div class="sign-grid">
+          <input id="signer-name" type="text" placeholder="${escapeHtml(t.yourName)}" maxlength="100" />
+          <div class="pad-wrap">
+            <canvas id="sig-canvas" width="520" height="140"></canvas>
+            <button type="button" id="clear-sig" class="btn-secondary">${escapeHtml(t.clearSig)}</button>
+          </div>
+          <div class="actions">
+            <button type="button" id="approve-btn" class="btn-primary">${escapeHtml(t.approveBtn)}</button>
+            <span id="approve-err" class="err-msg"></span>
+          </div>
+        </div>
+      </div>`;
+
+  return `<!doctype html>
+<html lang="${escapeHtml(langKey)}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>${escapeHtml(quote.quoteNumber)} — ${escapeHtml(quote.companyName || "Client Proposal")}</title>
+  <style>
+    :root{--bg:#f7f5f0;--card:#ffffff;--ink:#141210;--muted:#686259;--line:#e3ded4;--accent:#d9622b;--ok:#15803d;--ok-bg:#ecfdf5;}
+    *{box-sizing:border-box}
+    body{margin:0;padding:24px 16px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.45}
+    .sheet{max-width:860px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 16px 40px -24px rgba(0,0,0,.15)}
+    .hero{padding:24px;background:#faf8f4;border-bottom:1px solid var(--line);border-left:5px solid var(--accent);display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
+    .badge{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+    h1{margin:6px 0 4px;font-size:24px}
+    .meta{font-size:13px;color:var(--muted)}
+    .right-meta{text-align:right}
+    .qnum{font-family:ui-monospace,monospace;font-weight:700;color:var(--accent);font-size:14px}
+    .body{padding:24px}
+    table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+    th{text-align:left;padding:10px 8px;background:#f2eee6;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+    th.num,td.num{text-align:right;font-family:ui-monospace,monospace}
+    td{padding:10px 8px;border-bottom:1px solid var(--line)}
+    td.strong{font-weight:700}
+    tr.room-row td{background:#faf8f4;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--accent)}
+    .totals{margin-top:20px;margin-left:auto;max-width:300px;background:#faf8f4;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+    .tot-row{display:flex;justify-content:space-between;font-size:14px;margin:4px 0;color:var(--muted)}
+    .tot-grand{display:flex;justify-content:space-between;font-size:18px;font-weight:800;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink)}
+    .notes{margin-top:20px;padding:14px;background:#faf8f4;border-radius:10px;font-size:13px;color:var(--muted)}
+    .sign-box,.approved-box{margin-top:24px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fcfbf8}
+    .approved-box{border-color:#86efac;background:var(--ok-bg)}
+    .approved-title{font-weight:800;color:var(--ok);font-size:15px;margin-bottom:4px}
+    .sig-preview{display:block;max-width:280px;max-height:90px;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px}
+    .sign-grid{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+    input{padding:10px 12px;border:1px solid #cfc8bc;border-radius:8px;font-size:14px;max-width:360px}
+    canvas{width:100%;max-width:520px;height:130px;background:#fff;border:1px dashed #b9b1a5;border-radius:10px;touch-action:none;cursor:crosshair}
+    .pad-wrap{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+    .actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+    .btn-primary{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:700;cursor:pointer}
+    .btn-primary:disabled{opacity:.5;cursor:wait}
+    .btn-secondary{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}
+    .err-msg{color:#b91c1c;font-size:13px}
+    .toolbar{display:flex;justify-content:flex-end;margin-bottom:10px}
+    @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;border:0}.toolbar,#sign-panel button{display:none}}
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="hero">
+      <div>
+        <div class="badge">${escapeHtml(t.proposalBadge)}</div>
+        <h1>${escapeHtml(quote.companyName || "Contractor Estimate")}</h1>
+        <div class="meta">${escapeHtml(t.preparedFor)}: <strong>${escapeHtml(quote.clientName || "Client")}</strong> · ${escapeHtml(t.projectLabel)}: <strong>${escapeHtml(quote.projectName)}</strong></div>
+      </div>
+      <div class="right-meta">
+        <div class="qnum">#${escapeHtml(quote.quoteNumber)}</div>
+        <div class="meta">${escapeHtml(quote.createdAt.slice(0, 10))} · ${escapeHtml(t.validDays.replace("{d}", String(quote.validDays)))}</div>
+      </div>
+    </div>
+    <div class="body">
+      <div class="toolbar"><button type="button" class="btn-secondary" onclick="window.print()">${escapeHtml(t.printBtn)}</button></div>
+      <table>
+        <thead><tr><th>${escapeHtml(t.descHeader)}</th><th class="num">${escapeHtml(t.qtyHeader)}</th><th class="num">${escapeHtml(t.unitPriceHeader)}</th><th class="num">${escapeHtml(t.amountHeader)}</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="totals">
+        <div class="tot-row"><span>${escapeHtml(t.subtotal)}</span><span>${fmt(quote.preTaxSubtotal)}</span></div>
+        <div class="tot-row"><span>${escapeHtml(quote.taxLabel)} (${quote.taxPercent}%)</span><span>${fmt(quote.taxAmount)}</span></div>
+        <div class="tot-grand"><span>${escapeHtml(t.totalEstimate)}</span><span>${fmt(quote.grandTotal)}</span></div>
+      </div>
+      ${quote.notes ? `<div class="notes"><strong>${escapeHtml(t.scopeHeading)}:</strong><br/>${escapeHtml(quote.notes)}</div>` : ""}
+      ${approvalBlock}
+    </div>
+  </div>
+  <script>
+    (function(){
+      var canvas = document.getElementById('sig-canvas');
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      var drawing = false, hasInk = false;
+      function pt(e){
+        var r = canvas.getBoundingClientRect();
+        var sx = canvas.width / r.width, sy = canvas.height / r.height;
+        return [(e.clientX - r.left) * sx, (e.clientY - r.top) * sy];
+      }
+      canvas.addEventListener('pointerdown', function(e){ drawing = true; hasInk = true; var p = pt(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]); });
+      canvas.addEventListener('pointermove', function(e){ if (!drawing) return; var p = pt(e); ctx.lineTo(p[0], p[1]); ctx.stroke(); });
+      window.addEventListener('pointerup', function(){ drawing = false; });
+      document.getElementById('clear-sig').addEventListener('click', function(){ ctx.clearRect(0,0,canvas.width,canvas.height); hasInk = false; });
+      document.getElementById('approve-btn').addEventListener('click', function(){
+        var name = (document.getElementById('signer-name').value || '').trim();
+        var errEl = document.getElementById('approve-err');
+        if (name.length < 2) { errEl.textContent = 'Please enter your name.'; return; }
+        errEl.textContent = '';
+        var btn = document.getElementById('approve-btn');
+        btn.disabled = true;
+        var sig = hasInk ? canvas.toDataURL('image/png') : undefined;
+        fetch('/api/quotes/' + encodeURIComponent(${JSON.stringify(quote.id)}) + '/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ signerName: name, signatureDataUrl: sig })
+        }).then(function(r){ return r.json(); }).then(function(d){
+          if (!d || !d.ok) { errEl.textContent = (d && d.error) || 'Failed to save approval.'; btn.disabled = false; return; }
+          location.reload();
+        }).catch(function(){ errEl.textContent = 'Network error.'; btn.disabled = false; });
+      });
+    })();
+  </script>
+</body>
+</html>`;
+}

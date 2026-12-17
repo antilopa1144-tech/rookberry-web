@@ -9,6 +9,7 @@ export * from "./engine/project-model";
 export * from "./layouts/linear-cut";
 export * from "./layouts/panel-cut";
 export * from "./export/dxf";
+export * from "./export/qr-matrix";
 export * from "./calculators/cabinet-box";
 export * from "./layouts/workshop-quote";
 export * from "./layouts/sheet-cut";

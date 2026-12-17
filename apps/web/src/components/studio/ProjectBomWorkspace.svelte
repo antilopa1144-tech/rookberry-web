@@ -2,19 +2,25 @@
   import { onMount } from "svelte";
   import {
     Briefcase,
+    Check,
     CheckCircle2,
+    Copy,
     Download,
+    ExternalLink,
     FileDown,
     FileSpreadsheet,
     FolderPlus,
     History,
     ImagePlus,
+    Link2,
     Loader2,
     Plus,
     Receipt,
+    RefreshCw,
     Save,
     ShieldCheck,
     ShoppingCart,
+    Smartphone,
     Trash2,
     Upload,
     Wand2,
@@ -90,6 +96,22 @@
   let priceBookEntries = $state<StoredPriceBookEntry[]>([]);
   let priceBookOpen = $state(false);
   let priceBookCsvInput = $state<HTMLInputElement | null>(null);
+
+  // Hosted Live Client Quote (/q/:id) & Cross-Device Sync Code state
+  let publishingQuote = $state(false);
+  let quotePublishError = $state<string | null>(null);
+  let publishedLinkCopied = $state(false);
+  let publishedApproval = $state<{
+    status: "pending" | "approved";
+    signerName?: string;
+    approvedAt?: string;
+  } | null>(null);
+
+  let syncOpen = $state(false);
+  let syncBusy = $state(false);
+  let syncCodeGenerated = $state<string | null>(null);
+  let syncCodeInput = $state("");
+  let syncMessage = $state<string | null>(null);
 
   // AI Pre-Order Sanity Check & AI Scope Drafter state
   let sanityLoading = $state(false);
@@ -664,8 +686,181 @@
       paperFormat,
       currencySymbol,
       mode: "client_quote",
-      shareUrl: typeof window !== "undefined" ? window.location.origin + "/projects" : undefined,
+      shareUrl: quoteSettings.publishedQuoteUrl || (typeof window !== "undefined" ? window.location.origin + "/projects" : undefined),
+      qrUrl: quoteSettings.publishedQuoteUrl || undefined,
+      whiteLabel: Boolean(quoteSettings.whiteLabelPdf),
     });
+  }
+
+  function exportQuickBooksCsv() {
+    const today = new Date().toISOString().slice(0, 10);
+    const header = ["Date", "Item", "Description", "Quantity", "Rate", "Amount", "Taxable"];
+    const rows = quote.lines.map((l) => [
+      today,
+      `"${(l.room || "Material").replace(/"/g, '""')}"`,
+      `"${l.name.replace(/"/g, '""')}"`,
+      l.quantity,
+      l.clientUnitPrice.toFixed(2),
+      l.clientLineTotal.toFixed(2),
+      quote.input.taxPercent > 0 ? "Y" : "N",
+    ]);
+    if (quote.laborTotal > 0) {
+      rows.push([
+        today,
+        "Labor",
+        `"Installation & Project Labor"`,
+        1,
+        quote.laborTotal.toFixed(2),
+        quote.laborTotal.toFixed(2),
+        quote.input.taxLabor && quote.input.taxPercent > 0 ? "Y" : "N",
+      ]);
+    }
+    const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rookberry-quote-${(quoteSettings.quoteNumber || "export").replace(/[^a-z0-9-_]/gi, "_")}-accounting.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    backupStatus = "Accounting CSV exported for QuickBooks / Excel";
+    setTimeout(() => (backupStatus = null), 2800);
+  }
+
+  async function publishLiveQuote() {
+    if (publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)) return;
+    publishingQuote = true;
+    quotePublishError = null;
+    try {
+      const res = await fetch("/api/quotes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quoteNumber: quoteSettings.quoteNumber,
+          projectName: activeProject?.name ?? "Project Estimate",
+          companyName: quoteSettings.companyName || "Contractor Estimate",
+          clientName: quoteSettings.clientName || "Valued Client",
+          currencyCode,
+          currencySymbol,
+          taxLabel: taxMeta.label,
+          taxPercent: quote.input.taxPercent,
+          validDays: quoteSettings.validDays,
+          notes: quoteSettings.notes,
+          locale: REGION_PRESETS[projectMarket].locale,
+          lines: quote.lines.map((l) => ({
+            room: l.room,
+            name: l.name,
+            quantity: l.quantity,
+            unitLabel: l.unitLabel,
+            clientUnitPrice: l.clientUnitPrice,
+            clientLineTotal: l.clientLineTotal,
+          })),
+          laborTotal: quote.laborTotal,
+          preTaxSubtotal: quote.preTaxSubtotal,
+          taxAmount: quote.taxAmount,
+          grandTotal: quote.grandTotal,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; id?: string; url?: string; error?: string };
+      if (!res.ok || !data.ok || !data.id || !data.url) {
+        quotePublishError = data.error ?? "Could not publish live client link.";
+        return;
+      }
+      quoteSettings.publishedQuoteId = data.id;
+      quoteSettings.publishedQuoteUrl = data.url;
+      publishedApproval = { status: "pending" };
+      await persistQuoteSettings();
+      backupStatus = `Live Client Quote published: ${data.url}`;
+      setTimeout(() => (backupStatus = null), 3400);
+    } catch {
+      quotePublishError = "Network error publishing live quote link.";
+    } finally {
+      publishingQuote = false;
+    }
+  }
+
+  async function refreshPublishedQuoteStatus() {
+    const id = quoteSettings.publishedQuoteId;
+    if (!id) return;
+    try {
+      const res = await fetch(`/api/quotes/${encodeURIComponent(id)}`);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        quote?: { status: "pending" | "approved"; approval?: { signerName: string; approvedAt: string } };
+      };
+      if (res.ok && data.ok && data.quote) {
+        publishedApproval = {
+          status: data.quote.status,
+          signerName: data.quote.approval?.signerName,
+          approvedAt: data.quote.approval?.approvedAt,
+        };
+      }
+    } catch {
+      // Ignore refresh blip
+    }
+  }
+
+  async function copyPublishedQuoteUrl() {
+    if (!quoteSettings.publishedQuoteUrl) return;
+    await navigator.clipboard.writeText(quoteSettings.publishedQuoteUrl);
+    publishedLinkCopied = true;
+    setTimeout(() => (publishedLinkCopied = false), 2200);
+  }
+
+  async function generateSyncCode() {
+    if (syncBusy) return;
+    syncBusy = true;
+    syncMessage = null;
+    try {
+      const json = await exportWorkspaceBackupJson();
+      if (!json) {
+        syncMessage = "Browser storage unavailable.";
+        return;
+      }
+      const res = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: json,
+      });
+      const data = (await res.json()) as { ok?: boolean; code?: string; error?: string };
+      if (!res.ok || !data.ok || !data.code) {
+        syncMessage = data.error ?? "Failed to create sync code.";
+        return;
+      }
+      syncCodeGenerated = data.code;
+      syncMessage = `Saved for 7 days — enter code ${data.code} on your other device.`;
+    } catch {
+      syncMessage = "Network error creating sync code.";
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function loadFromSyncCode() {
+    const code = syncCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code || syncBusy) return;
+    syncBusy = true;
+    syncMessage = null;
+    try {
+      const res = await fetch(`/api/sync/${encodeURIComponent(code)}`);
+      const data = (await res.json()) as { ok?: boolean; backupJson?: string; error?: string };
+      if (!res.ok || !data.ok || !data.backupJson) {
+        syncMessage = data.error ?? "Sync code not found or expired.";
+        return;
+      }
+      const restored = await importWorkspaceBackupJson(data.backupJson);
+      if (restored.ok) {
+        await refreshAll();
+        syncCodeInput = "";
+        syncMessage = `Synced ${restored.projectsRestored} project(s), ${restored.itemsRestored} item(s).`;
+      } else {
+        syncMessage = restored.error;
+      }
+    } catch {
+      syncMessage = "Network error loading sync code.";
+    } finally {
+      syncBusy = false;
+    }
   }
 
   async function exportShopOrderPdf() {
@@ -811,13 +1006,15 @@
           <Upload class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
           Restore
         </button>
-        <a
-          href="/pro"
-          class="inline-flex items-center rounded-lg border border-[var(--accent-brass)]/40 bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-brass)] hover:opacity-90"
-          title="Cloud sync, shared crew price books & white-label proposals"
+        <button
+          type="button"
+          onclick={() => (syncOpen = !syncOpen)}
+          class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-brass)]/50 bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--accent-brass)] hover:opacity-90"
+          title="Transfer all projects & price book to another device with a 6-character code"
         >
-          Cloud Sync (Pro)
-        </a>
+          <Smartphone class="h-3.5 w-3.5" />
+          Sync Device
+        </button>
         <input
           bind:this={backupFileInput}
           type="file"
@@ -836,6 +1033,15 @@
           Export CSV
         </button>
         {#if activeTab === "quote"}
+          <button
+            type="button"
+            onclick={exportQuickBooksCsv}
+            disabled={quote.lines.length === 0 && quote.laborTotal === 0}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <FileSpreadsheet class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
+            QuickBooks CSV
+          </button>
           <button
             type="button"
             onclick={exportShopOrderPdf}
@@ -867,6 +1073,60 @@
         {/if}
       </div>
     </div>
+
+    {#if syncOpen}
+      <div class="space-y-2.5 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 p-3.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-semibold text-[var(--text-primary)]">Cross-Device Workspace Sync (No Login Required)</span>
+            <p class="text-[11px] text-[var(--text-secondary)]">
+              Push your local projects, Price Book, and quote revisions to an encrypted 7-day Edge code, then pull on mobile or desktop.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick={generateSyncCode}
+            disabled={syncBusy}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-blueprint-fg)] disabled:opacity-50"
+          >
+            {#if syncBusy}
+              <Loader2 class="h-3.5 w-3.5 animate-spin" />
+            {:else}
+              <Upload class="h-3.5 w-3.5" />
+            {/if}
+            Get 6-Char Sync Code
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          {#if syncCodeGenerated}
+            <span class="font-mono-num rounded-lg border border-[var(--accent-brass)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-bold tracking-widest text-[var(--accent-brass)]">
+              {syncCodeGenerated}
+            </span>
+          {/if}
+          <input
+            type="text"
+            bind:value={syncCodeInput}
+            placeholder="Enter 6-char code to load..."
+            maxlength={12}
+            aria-label="Sync code to restore workspace"
+            class="field-input font-mono-num w-52 px-2.5 py-1.5 text-xs uppercase"
+          />
+          <button
+            type="button"
+            onclick={loadFromSyncCode}
+            disabled={syncBusy || !syncCodeInput.trim()}
+            class="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-45"
+          >
+            Load Code
+          </button>
+        </div>
+
+        {#if syncMessage}
+          <p class="font-mono-num text-[11px] font-medium text-[var(--text-primary)]">{syncMessage}</p>
+        {/if}
+      </div>
+    {/if}
 
     {#if unpricedItemsCount > 0}
       <p role="alert" class="rounded-lg border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
@@ -1563,6 +1823,83 @@
             />
             Apply {taxMeta.label} to labor
           </label>
+        </div>
+
+        <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+          <input
+            type="checkbox"
+            checked={Boolean(quoteSettings.whiteLabelPdf)}
+            onchange={(e) => {
+              quoteSettings.whiteLabelPdf = (e.currentTarget as HTMLInputElement).checked;
+              void persistQuoteSettings();
+            }}
+            class="accent-[var(--accent-blueprint)]"
+          />
+          White-Label PDF (hide Rookberry footer &amp; mark)
+        </label>
+
+        <!-- Hosted Live Client Link & E-Signature Portal -->
+        <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-[var(--text-primary)]">Hosted Client Quote &amp; E-Signature Link</div>
+              <div class="text-[11px] text-[var(--text-secondary)]">
+                Creates an approval page (/q/...) with QR code in PDF and finger/mouse client sign-off.
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick={publishLiveQuote}
+              disabled={publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)}
+              class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blueprint-fg)] disabled:opacity-45"
+            >
+              {#if publishingQuote}
+                <Loader2 class="h-3.5 w-3.5 animate-spin" />
+                Publishing…
+              {:else}
+                <Link2 class="h-3.5 w-3.5" />
+                {quoteSettings.publishedQuoteUrl ? "Publish Updated Link" : "Publish Live Client Link"}
+              {/if}
+            </button>
+          </div>
+
+          {#if quoteSettings.publishedQuoteUrl}
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <a
+                href={quoteSettings.publishedQuoteUrl}
+                target="_blank"
+                rel="noopener"
+                class="font-mono-num inline-flex items-center gap-1 font-semibold text-[var(--accent-brass)] underline"
+              >
+                {quoteSettings.publishedQuoteUrl}
+                <ExternalLink class="h-3 w-3" />
+              </a>
+              <button
+                type="button"
+                onclick={copyPublishedQuoteUrl}
+                class="inline-flex items-center gap-1 rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium"
+              >
+                {#if publishedLinkCopied}
+                  <Check class="h-3 w-3 text-emerald-600" />
+                  Copied
+                {:else}
+                  <Copy class="h-3 w-3" />
+                  Copy
+                {/if}
+              </button>
+              <button
+                type="button"
+                onclick={refreshPublishedQuoteStatus}
+                class="inline-flex items-center gap-1 rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium"
+              >
+                <RefreshCw class="h-3 w-3" />
+                Status: {publishedApproval?.status === "approved" ? `Approved (${publishedApproval.signerName})` : "Pending"}
+              </button>
+            </div>
+          {/if}
+          {#if quotePublishError}
+            <p class="text-[11px] text-red-700 dark:text-red-300">{quotePublishError}</p>
+          {/if}
         </div>
 
         <div class="space-y-1.5">

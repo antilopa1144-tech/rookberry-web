@@ -5,6 +5,7 @@ import {
   formatMm,
   formatVolume,
   formatWeight,
+  generateQrMatrix,
   SITE_CONFIG,
   type AiTakeoffResult,
   type AsphaltResult,
@@ -221,13 +222,17 @@ async function saveBrandedPdf(
   options: {
     headerMark?: boolean;
     footerLabel?: string;
+    whiteLabel?: boolean;
     font?: import("pdf-lib").PDFFont;
     unicode?: boolean;
   } = {},
 ): Promise<Uint8Array> {
   const { StandardFonts, rgb } = await import("pdf-lib");
-  const headerMark = options.headerMark ?? true;
-  const footerLabel = options.footerLabel ?? `${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`;
+  const whiteLabel = options.whiteLabel ?? false;
+  const headerMark = whiteLabel ? false : (options.headerMark ?? true);
+  const footerLabel = whiteLabel
+    ? ""
+    : (options.footerLabel ?? `${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`);
   const font = options.font ?? (await doc.embedFont(StandardFonts.Helvetica));
   const unicode = options.unicode ?? false;
 
@@ -264,11 +269,13 @@ async function saveBrandedPdf(
     });
 
     let textX = margin;
-    if (mark) {
+    if (mark && !whiteLabel) {
       page.drawImage(mark, { x: margin, y: 17, width: 10, height: 10 });
       textX += 14;
     }
-    page.drawText(pdfText(footerLabel, unicode), { x: textX, y: 19.5, size: 7.5, font, color: ink });
+    if (footerLabel) {
+      page.drawText(pdfText(footerLabel, unicode), { x: textX, y: 19.5, size: 7.5, font, color: ink });
+    }
 
     const pageLabel = `Page ${index + 1} of ${total}`;
     const labelW = font.widthOfTextAtSize(pageLabel, 7.5);
@@ -681,6 +688,8 @@ export async function downloadClientQuotePdf(options: {
   currencySymbol: string;
   mode?: "client_quote" | "shop_order";
   shareUrl?: string;
+  qrUrl?: string;
+  whiteLabel?: boolean;
 }) {
   const { PDFDocument, rgb } = await import("pdf-lib");
   const {
@@ -692,6 +701,8 @@ export async function downloadClientQuotePdf(options: {
     currencySymbol,
     mode = "client_quote",
     shareUrl,
+    qrUrl,
+    whiteLabel = false,
   } = options;
   const isShopOrder = mode === "shop_order";
   const hasUnpricedItems = quote.lines.some((l) => l.baseUnitPrice <= 0 && l.quantity > 0);
@@ -1076,8 +1087,50 @@ export async function downloadClientQuotePdf(options: {
     page = doc.addPage([pageW, pageH]);
     y = pageH - 46;
   }
+  const linkForQr = qrUrl || shareUrl;
+  if (linkForQr && !isShopOrder) {
+    try {
+      const matrix = generateQrMatrix(linkForQr);
+      const qrSizePt = 58;
+      const cell = qrSizePt / matrix.length;
+      const qrX = pageW - margin - qrSizePt;
+      const qrY = Math.max(54, y + 6);
+      page.drawRectangle({
+        x: qrX - 4,
+        y: qrY - 4,
+        width: qrSizePt + 8,
+        height: qrSizePt + 8,
+        color: rgb(1, 1, 1),
+        borderColor: hairline,
+        borderWidth: 0.5,
+      });
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix.length; c++) {
+          if (matrix[r]![c]) {
+            page.drawRectangle({
+              x: qrX + c * cell,
+              y: qrY + (matrix.length - 1 - r) * cell,
+              width: cell + 0.08,
+              height: cell + 0.08,
+              color: ink,
+            });
+          }
+        }
+      }
+      page.drawText("Scan to view & approve", {
+        x: qrX - 6,
+        y: qrY - 13,
+        size: 6.5,
+        font: mono,
+        color: muted,
+      });
+    } catch {
+      // Skip QR if URL exceeds encoder length
+    }
+  }
+
   if (shareUrl) {
-    page.drawText(pdfText(`Interactive project link: ${shareUrl.slice(0, 92)}`, unicode), {
+    page.drawText(pdfText(`Interactive quote link: ${shareUrl.slice(0, 74)}`, unicode), {
       x: margin,
       y: Math.max(60, y),
       size: 7.5,
@@ -1088,7 +1141,7 @@ export async function downloadClientQuotePdf(options: {
   }
   page.drawLine({
     start: { x: margin, y: y + 4 },
-    end: { x: pageW - margin, y: y + 4 },
+    end: { x: pageW - margin - (linkForQr && !isShopOrder ? 76 : 0), y: y + 4 },
     thickness: 0.5,
     color: hairline,
   });
@@ -1108,7 +1161,10 @@ export async function downloadClientQuotePdf(options: {
 
   const bytes = await saveBrandedPdf(doc, {
     headerMark: false,
-    footerLabel: `${isShopOrder ? "Shop pickup list" : "Estimate"} prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
+    whiteLabel,
+    footerLabel: whiteLabel
+      ? ""
+      : `${isShopOrder ? "Shop pickup list" : "Estimate"} prepared with ${SITE_CONFIG.name} · ${SITE_CONFIG.domain}`,
     font,
     unicode,
   });

@@ -1,10 +1,48 @@
-import { PerspectiveCamera, Vector3 } from "three";
 import type { ConcreteCalculatorInput, UnitSystem } from "@kerfkit/core";
 import { dimensionLabel } from "./concrete-label";
 
 type Point = [number, number];
 type Face = [Point, Point, Point, Point];
 type Context = CanvasRenderingContext2D;
+
+interface ProjectedPoint {
+  x: number;
+  y: number;
+}
+
+function createPerspectiveProjector(fovDeg: number, eye: [number, number, number]): (x: number, y: number, z: number) => ProjectedPoint {
+  const [ex, ey, ez] = eye;
+  const fLen = Math.hypot(ex, ey, ez) || 1;
+  const fx = ex / fLen;
+  const fy = ey / fLen;
+  const fz = ez / fLen;
+
+  // right = normalize(cross([0, 1, 0], f)) = normalize([fz, 0, -fx])
+  const rLen = Math.hypot(fz, fx) || 1;
+  const rx = fz / rLen;
+  const ry = 0;
+  const rz = -fx / rLen;
+
+  // up = cross(f, r)
+  const ux = fy * rz - fz * ry;
+  const uy = fz * rx - fx * rz;
+  const uz = fx * ry - fy * rx;
+
+  const scale = 1 / Math.tan(((fovDeg * Math.PI) / 180) * 0.5);
+
+  return (px: number, py: number, pz: number) => {
+    const dx = px - ex;
+    const dy = py - ey;
+    const dz = pz - ez;
+    const vx = dx * rx + dy * ry + dz * rz;
+    const vy = dx * ux + dy * uy + dz * uz;
+    const depth = Math.max(0.01, -(dx * fx + dy * fy + dz * fz));
+    return {
+      x: (vx * scale) / depth,
+      y: (vy * scale) / depth,
+    };
+  };
+}
 
 // UV triangles let the same 3D camera work in a browser without WebGL.
 function face(ctx: Context, material: HTMLImageElement, uv: Face, projected: Face) {
@@ -41,24 +79,21 @@ export function renderPour(ctx: Context, atlas: HTMLImageElement, model: Concret
   const length = lengthMm/size, depth = widthMm/size;
   // Keep the section edge legible for shallow pours. Labels use exact SI dimensions.
   const slab = Math.max(.067, Math.min(1, thicknessMm/size * 1.8));
-  const camera = new PerspectiveCamera(32, 1, .01, 20);
   const az = angle * Math.PI / 180;
-  camera.position.set(Math.sin(az)*2.65,1.24,Math.cos(az)*2.65);
-  camera.lookAt(0,0,0);
-  camera.updateMatrixWorld();
-  const quad = (y:number, pad=0) => {
-    const l = length/2+pad, d = depth/2+pad;
-    const project = (x:number,z:number) => new Vector3(x,y,z).project(camera);
-    return [project(-l,-d),project(l,-d),project(l,d),project(-l,d)] as const;
+  const project = createPerspectiveProjector(32, [Math.sin(az) * 2.65, 1.24, Math.cos(az) * 2.65]);
+  const quad = (y: number, pad = 0) => {
+    const l = length / 2 + pad;
+    const d = depth / 2 + pad;
+    return [project(-l, y, -d), project(l, y, -d), project(l, y, d), project(-l, y, d)] as const;
   };
-  const top = quad(slab), bottom = quad(0), ground = quad(-.075,.026);
-  const pts = [...top,...ground];
-  const xMin=Math.min(...pts.map(p=>p.x)), xMax=Math.max(...pts.map(p=>p.x));
-  const yMin=Math.min(...pts.map(p=>p.y)), yMax=Math.max(...pts.map(p=>p.y));
-  const scale = Math.min(width*.946/(xMax-xMin),height*.785/(yMax-yMin));
-  const screen = (v:Vector3):Point => [
-    width/2-(v.x-(xMin+xMax)/2)*scale,
-    height*.575-(v.y-(yMin+yMax)/2)*scale
+  const top = quad(slab), bottom = quad(0), ground = quad(-.075, .026);
+  const pts = [...top, ...ground];
+  const xMin = Math.min(...pts.map((p) => p.x)), xMax = Math.max(...pts.map((p) => p.x));
+  const yMin = Math.min(...pts.map((p) => p.y)), yMax = Math.max(...pts.map((p) => p.y));
+  const scale = Math.min(width * .946 / (xMax - xMin), height * .785 / (yMax - yMin));
+  const screen = (v: ProjectedPoint): Point => [
+    width / 2 - (v.x - (xMin + xMax) / 2) * scale,
+    height * .575 - (v.y - (yMin + yMax) / 2) * scale,
   ];
   const [rear,left,front,right]=top.map(screen) as Face;
   const [,l,f,r]=bottom.map(screen) as Face;
