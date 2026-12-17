@@ -25,6 +25,7 @@
     formatArea,
     formatMm,
     getTerminology,
+    getUiStrings,
     SCENARIO_LIST,
     type DrywallBoardType,
     type DrywallCalculatorInput,
@@ -45,6 +46,7 @@
   import DrywallCutaway3D from "./DrywallCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
+  const ui = $derived(getUiStrings(regionStore.uiLang));
 
   let input = $state<DrywallCalculatorInput>(createDefaultDrywallInput("us"));
   let customPrices = $state<Record<string, number>>({});
@@ -757,7 +759,7 @@
               {addedMessage}
             {:else}
               <FolderPlus class="h-3.5 w-3.5" />
-              Add All to Project
+              {ui.addToBom}
             {/if}
           </button>
           <button
@@ -766,7 +768,7 @@
             class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            PDF
+            {ui.exportPdf}
           </button>
           <button
             type="button"
@@ -778,7 +780,7 @@
               Copied
             {:else}
               <Share2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Share
+              {ui.shareLink}
             {/if}
           </button>
           {#if !embed}

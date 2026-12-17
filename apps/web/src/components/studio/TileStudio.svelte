@@ -18,6 +18,7 @@
     encodeShareState,
     formatArea,
     formatMm,
+    getUiStrings,
     SCENARIO_LIST,
     TILE_ROOM_PRESETS,
     TILE_STANDARDS,
@@ -36,7 +37,8 @@
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
   import FloorCutaway3D, { type FloorCutawayPiece } from "./FloorCutaway3D.svelte";
 
-  let { embed = false }: { embed?: boolean } = $props();
+  let { embed = false, initialMarket = undefined }: { embed?: boolean; initialMarket?: MarketStandard } = $props();
+  const ui = $derived(getUiStrings(regionStore.uiLang));
 
   let input = $state<TileCalculatorInput>(createDefaultTileInput("us"));
   let customPrices = $state<Record<string, number>>({});
@@ -139,7 +141,9 @@
     const params = new URLSearchParams(window.location.search);
     const regionParam = params.get("region") as MarketStandard | null;
     if (!regionStore.initialized || regionParam) {
-      regionStore.initFromEnvironment(regionParam);
+      regionStore.initFromEnvironment(regionParam ?? initialMarket);
+    } else if (initialMarket && !regionParam && !params.get("s")) {
+      regionStore.applyRegionPreset(initialMarket, false);
     }
 
     const shareParam = params.get("s");
@@ -539,7 +543,7 @@
               {addedMessage}
             {:else}
               <FolderPlus class="h-3.5 w-3.5" />
-              Add All to Project
+              {ui.addToBom}
             {/if}
           </button>
           <button
@@ -548,7 +552,7 @@
             class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            PDF
+            {ui.exportPdf}
           </button>
           <button
             type="button"
@@ -560,7 +564,7 @@
               Copied
             {:else}
               <Share2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Share
+              {ui.shareLink}
             {/if}
           </button>
           {#if !embed}

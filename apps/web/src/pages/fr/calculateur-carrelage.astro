@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import TileStudio from "../../components/studio/TileStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/tile-calculator" },
+  { lang: "de", path: "/de/fliesenrechner" },
+  { lang: "fr", path: "/fr/calculateur-carrelage" },
+  { lang: "es", path: "/es/calculadora-azulejos" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Calculateur Carrelage 3D (Cartons, Colle C2 & Joints)",
+  inLanguage: "fr",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/fr/calculateur-carrelage`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="fr"
+  title={`Calculateur Carrelage 2D/3D (Nombre de Carreaux, Colle C2 & Joints) — ${SITE_CONFIG.name}`}
+  description="Calculez le nombre exact de cartons de carrelage, sacs de colle C2 et mortier de joint avec calepinage 2D, vue 3D écorchée et liste d'achats PDF A4."
+  canonicalPath="/fr/calculateur-carrelage"
+  hreflangs={hreflangs}
+  discipline="Carrelage & Sols"
+  heading="Calculateur Carrelage : Calepinage, Colle C2 & Joints"
+  subtitle="Visualisez chaque coupe en plan 2D ou maquette 3D en coupe (chape + double encollage + carreaux) et exportez votre devis en français."
+  jsonLd={jsonLd}
+>
+  <TileStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Marge de découpe et double encollage</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Prévoyez 8 à 10 % de chute en pose droite et 12 à 15 % en pose décalée ou diagonale 45°. Pour les formats supérieurs à 30×30 cm, le double encollage avec un mortier-colle déformable C2S1 assure une adhérence optimale. Voir tous les outils sur <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">/fr</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

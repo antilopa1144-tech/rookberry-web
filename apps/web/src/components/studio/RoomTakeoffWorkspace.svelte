@@ -26,6 +26,7 @@
     formatArea,
     formatLinear,
     formatMm,
+    getUiStrings,
     REGION_PRESETS,
     ROOM_PROJECT_PRESETS,
     SCENARIO_LIST,
@@ -56,6 +57,7 @@
   let creatingQuote = $state(false);
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
+  const ui = $derived(getUiStrings(regionStore.uiLang));
 
   function cloneRoomInput(src: RoomProjectInput): RoomProjectInput {
     return { ...src, trades: { ...src.trades } };
@@ -1083,7 +1085,7 @@
               {addedMessage}
             {:else}
               <FolderPlus class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Add to Active BOM
+              {ui.addToBom}
             {/if}
           </button>
           <button
@@ -1093,7 +1095,7 @@
             class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
           >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            Room PDF
+            {ui.exportPdf}
           </button>
           <button
             type="button"
@@ -1105,7 +1107,7 @@
               Copied
             {:else}
               <Share2 class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-              Share
+              {ui.shareLink}
             {/if}
           </button>
         </div>

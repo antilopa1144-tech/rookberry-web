@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { Box, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
+  import { Box, Download, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
+  import { getUiStrings } from "@kerfkit/core";
+  import { regionStore } from "../../lib/region.svelte";
+  import { exportObject3DToGlb } from "../../lib/glb-export";
   import { prefersReducedMotion } from "../../lib/three-studio";
 
   export interface FloorCutawayPiece {
@@ -43,6 +46,12 @@
   let containerEl = $state<HTMLDivElement | null>(null);
   let loading = $state(true);
   let webglError = $state<string | null>(null);
+  const ui = $derived(getUiStrings(regionStore.uiLang));
+
+  async function handleExportGlb() {
+    if (!dioramaRoot) return;
+    await exportObject3DToGlb(dioramaRoot, `rookberry-${surfaceMode}-cutaway.glb`);
+  }
 
   let cameraPreset = $state<"cutaway" | "top">("cutaway");
   let visualMode = $state<"realism" | "cutmap">("realism");
@@ -1302,6 +1311,16 @@
         title="Toggle stepped corner cross-section revealing concrete slab and underlayment/mortar"
       >
         Cutaway: {cutawayEnabled ? "On" : "Off"}
+      </button>
+
+      <button
+        type="button"
+        onclick={() => void handleExportGlb()}
+        title="Export interactive 3D cutaway model as .GLB"
+        class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+      >
+        <Download class="h-3 w-3 text-[var(--accent-brass)]" />
+        {ui.exportGlb}
       </button>
 
       <button

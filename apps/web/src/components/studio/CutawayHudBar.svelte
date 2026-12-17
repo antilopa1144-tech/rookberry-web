@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Box, Eye, Layers, RotateCcw } from "@lucide/svelte";
+  import { Box, Download, Eye, Layers, RotateCcw } from "@lucide/svelte";
 
   export interface HudPresetOption {
     id: string;
@@ -24,6 +24,7 @@
     onToggleCutaway,
     cutawayTitle = "Toggle architectural layer cutaway",
     onReset,
+    onExportGlb,
   }: {
     presets?: HudPresetOption[];
     activePreset?: string;
@@ -35,6 +36,7 @@
     onToggleCutaway?: () => void;
     cutawayTitle?: string;
     onReset: () => void;
+    onExportGlb?: () => void;
   } = $props();
 </script>
 
@@ -92,6 +94,19 @@
       >
         <Layers class="h-3.5 w-3.5" />
         Cutaway: {cutawayEnabled ? "On" : "Off"}
+      </button>
+    {/if}
+
+    {#if onExportGlb}
+      <button
+        type="button"
+        style="min-height:28px"
+        onclick={onExportGlb}
+        title="Export interactive 3D scene as .GLB file"
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-brass)]"
+      >
+        <Download class="h-3 w-3 text-[var(--accent-brass)]" />
+        3D .GLB
       </button>
     {/if}
 

@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import TileStudio from "../../components/studio/TileStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/tile-calculator" },
+  { lang: "de", path: "/de/fliesenrechner" },
+  { lang: "fr", path: "/fr/calculateur-carrelage" },
+  { lang: "es", path: "/es/calculadora-azulejos" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Fliesenrechner 3D (m², Fliesenkleber & Fuge)",
+  inLanguage: "de",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/de/fliesenrechner`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="de"
+  title={`Fliesenrechner 2D/3D (Fliesenbedarf, Kleber & Fugenmörtel) — ${SITE_CONFIG.name}`}
+  description="Kostenloser Fliesenrechner mit 2D-Verlegeplan und 3D-Schnitt: Kartons, Fliesenkleber (20-kg-Säcke), Fugenmörtel und Verschnitt für Kreuzfuge, Halbverband oder 45° Diagonal."
+  canonicalPath="/de/fliesenrechner"
+  hreflangs={hreflangs}
+  discipline="Fliesen & Beläge"
+  heading="Fliesenrechner: Verlegeplan, Fliesenkleber & Fugenmörtel"
+  subtitle="Millimetergenaue Raum- und Fliesenmaße mit Verschnitt-Szenarien (Knapp / Empfohlen / Reserve) und komplettem Einkaufszettel im A4-PDF."
+  jsonLd={jsonLd}
+>
+  <TileStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Welcher Verschnitt beim Fliesenlegen ist sinnvoll?</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Für gerade Verlegung (Kreuzfuge) genügen oft 8–10 % Verschnitt; im Halb- oder Drittelverband sowie bei Großformat-Feinsteinzeug (z. B. 600×300 mm) empfiehlt sich eine Reserve von 10–15 %, bei 45° diagonal bis zu 15–18 %. Alle weiteren deutschen Bau-Studios findest du im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Hub (/de)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

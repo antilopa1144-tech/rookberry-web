@@ -1,6 +1,6 @@
 ---
 import { getCollection } from "astro:content";
-import { SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
+import { PROJECT_TEMPLATES, SITE_CONFIG, TOOL_CATALOG } from "@kerfkit/core";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroJobTicket from "../components/studio/HeroJobTicket.svelte";
 import ToolDirectory from "../components/studio/ToolDirectory.svelte";
@@ -85,7 +85,7 @@ const WORKFLOWS = [
           PDF Blueprint Takeoff →
         </a>
         <a href="/templates" class="text-[var(--accent-brass)] hover:underline">
-          Browse 20 pre-filled templates →
+          Browse {PROJECT_TEMPLATES.length} pre-filled templates →
         </a>
         <a href="/projects" class="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline">
           Open saved projects →

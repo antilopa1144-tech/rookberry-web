@@ -99,3 +99,28 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Zero-cookie KV daily counters for core conversion milestones.
 - [x] **Wave 30 — Final Pro Upgrade, Growth Readiness & Live E2E Gate**:
   - Update `/pro` positioning and run full build + SEO + live production WebGL/Quote verification across all routes.
+
+---
+
+## Phase E — Blueprint Takeoff, Quote Pipeline 2.0, Deep i18n, 40 Templates & 3D .GLB Export (Waves 31–40)
+
+- [x] **Wave 31 — Blueprint & Floorplan Takeoff Math Core (`plan-takeoff.ts`)**:
+  - Pure zero-DOM SI scale calibration (`mm/px`), Shoelace polygon areas with deductions, perimeter polylines, marker pin counts, and US/UK/EU purchase BOM generation.
+- [x] **Wave 32 — Interactive PDF / Image Blueprint Canvas + Dynamic PDF.js (`blueprint-loader.ts`, `PlanTakeoffStudio.svelte`)**:
+  - Lazy client-only `pdfjs-dist` worker loading, multi-page PDF switching, vector architectural starter plans, zoom/undo, and interactive drawing modes.
+- [x] **Wave 33 — Annotated Blueprint PDF Export & Studio Route (`/tools/plan-takeoff`)**:
+  - Color-coded blueprint PNG embedded in US Letter / A4 PDF takeoff reports (`downloadAnnotatedPlanPdf`), 1-click Project BOM export, and full 5-language catalog entry.
+- [x] **Wave 34 — Batch 9 Verification & Live `/tools/plan-takeoff` QA**:
+  - Full test, typecheck, build, SEO gate, and live production desktop + mobile QA.
+- [x] **Wave 35 — Quote Pipeline 2.0 Edge Backend (`worker.ts`, `worker-quotes.ts`, `quote-pipeline.ts`)**:
+  - `/q/<id>` view tracking, contractor info, deposit schedule + HTTPS payment CTA, Change Orders (`editToken` protected + 1-click client approval), client comments, SSRF-safe HTTPS webhooks, and Email+Passcode Cloud Workspace endpoints.
+- [x] **Wave 36 — Quote Pipeline UI & Cloud Workspace Account (`ProjectBomWorkspace.svelte`, `db.ts`, `pro.astro`)**:
+  - Live Viewed/Signed status badge, Change Order creator, client notes thread, webhook alert tester, and 365-day persistent cloud account sync.
+- [x] **Wave 37 — Batch 10 Verification, Live `/q/<id>` Pipeline QA & Route Order Fix**:
+  - Live E2E test of deposit terms, Change Orders, client comments, signature approval, and refresh pipeline in `/projects`.
+- [x] **Wave 38 — Deep Flagship Studio i18n & 6 Native EU SEO Calculator Pages**:
+  - Extended 5-language dictionary wired live into 6 flagship studios (`Concrete`, `Tile`, `Deck`, `Drywall`, `Room Quote`, `Sheet Cut`) + native `/de/betonrechner`, `/de/fliesenrechner`, `/fr/calculateur-beton`, `/fr/calculateur-carrelage`, `/es/calculadora-hormigon`, `/es/calculadora-azulejos`.
+- [x] **Wave 39 — 40 Worked SEO Templates & Lazy 3D `.GLB` Export (`project-templates.ts`, `glb-export.ts`)**:
+  - Expanded programmatic `/templates` catalog to 40 real-world builds and wired lazy `GLTFExporter` `.glb` export across `FloorCutaway3D`, `DeckCutaway3D`, `ConcreteCutaway3D`, and `Room3DPlanner`.
+- [x] **Wave 40 — Bundle Hygiene Audit, Master Deploy & Final Live Production QA**:
+  - Verified zero eager `three` / `pdfjs-dist` imports, full monorepo verification, Cloudflare deploy, and live desktop/mobile browser QA across all new flagship routes.

@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/concrete-calculator" },
+  { lang: "de", path: "/de/betonrechner" },
+  { lang: "fr", path: "/fr/calculateur-beton" },
+  { lang: "es", path: "/es/calculadora-hormigon" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Calculadora de Hormigón 3D (m³ y Sacos 25 kg)",
+  inLanguage: "es",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/es/calculadora-hormigon`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="es"
+  title={`Calculadora de Hormigón (m³, Sacos de 25 kg y Ferralla) — ${SITE_CONFIG.name}`}
+  description="Calcula volumen exacto de hormigón en m³, número de sacos de 25 kg, mallazo de acero y encachado de grava para soleras, zapatas y escaleras con vista 3D."
+  canonicalPath="/es/calculadora-hormigon"
+  hreflangs={hreflangs}
+  discipline="Hormigón y Cimentación"
+  heading="Calculadora de Hormigón: m³, Sacos de 25 kg y Ferralla"
+  subtitle="Calcula soleras, zapatas corridas, pilares y escalones en sistema métrico con modelo 3D seccionado y exportación PDF A4."
+  jsonLd={jsonLd}
+>
+  <ConcreteStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Rendimiento por saco de hormigón seco de 25 kg</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Cada saco de hormigón seco de 25 kg rinde aproximadamente 12,5 litros de mezcla (unos 80 sacos por m³). Descubre las 31 calculadoras técnicas en español en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
+    </p>
+  </section>
+</WorkspaceLayout>

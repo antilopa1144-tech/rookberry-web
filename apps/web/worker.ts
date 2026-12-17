@@ -1424,7 +1424,43 @@ export default {
         return jsonResponse({ ok: false, error: "Quote storage unavailable." }, 503);
       }
       const rest = url.pathname.slice("/api/quotes/".length);
-      if (rest.endsWith("/approve") && request.method === "POST") {
+      const coApproveMatch = /^([A-Za-z0-9_-]+)\/change-order\/([A-Za-z0-9_-]+)\/approve$/.exec(rest);
+      if (coApproveMatch && request.method === "POST") {
+        const qId = coApproveMatch[1]!.slice(0, 24);
+        const coId = coApproveMatch[2]!.slice(0, 24);
+        const raw = await env.WAITLIST_KV.get(`quote:${qId}`);
+        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
+        const body = await parseJsonRequest(request, 8 * 1024);
+        if (!body.ok) return body.response;
+        const signerName = typeof body.data.signerName === "string" && body.data.signerName.trim().length >= 2
+          ? body.data.signerName.trim().slice(0, 80)
+          : "Client";
+        const record = JSON.parse(raw) as HostedQuoteRecord;
+        const list = record.changeOrders ?? [];
+        const target = list.find((c) => c.id === coId);
+        if (!target) return jsonResponse({ ok: false, error: "Change order not found." }, 404);
+        target.status = "approved";
+        target.approvedAt = new Date().toISOString();
+        target.signerName = signerName;
+        record.changeOrders = list;
+        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+        await recordKvTelemetry(env.WAITLIST_KV, "change_order_approved");
+        if (record.notifyWebhookUrl) {
+          ctx.waitUntil(
+            dispatchWebhookAlert(record.notifyWebhookUrl, {
+              event: "change_order_approved",
+              quoteId: record.id,
+              quoteNumber: record.quoteNumber,
+              projectName: record.projectName,
+              clientName: signerName,
+              message: `📝 Change Order "${target.title}" (${record.currencySymbol}${target.amount.toFixed(2)}) APPROVED on Quote #${record.quoteNumber} by ${signerName}`,
+              quoteUrl: `${url.origin}/q/${record.id}`,
+            }),
+          );
+        }
+        return jsonResponse({ ok: true, changeOrders: record.changeOrders });
+      }
+      if (rest.endsWith("/approve") && !rest.includes("/change-order/") && request.method === "POST") {
         const qId = rest.slice(0, -"/approve".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
         const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
         if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
@@ -1524,42 +1560,6 @@ export default {
         record.changeOrders = [...(record.changeOrders ?? []).slice(-24), co];
         await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
         return jsonResponse({ ok: true, changeOrder: co, changeOrders: record.changeOrders });
-      }
-      const coApproveMatch = /^([A-Za-z0-9_-]+)\/change-order\/([A-Za-z0-9_-]+)\/approve$/.exec(rest);
-      if (coApproveMatch && request.method === "POST") {
-        const qId = coApproveMatch[1]!.slice(0, 24);
-        const coId = coApproveMatch[2]!.slice(0, 24);
-        const raw = await env.WAITLIST_KV.get(`quote:${qId}`);
-        if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
-        const body = await parseJsonRequest(request, 8 * 1024);
-        if (!body.ok) return body.response;
-        const signerName = typeof body.data.signerName === "string" && body.data.signerName.trim().length >= 2
-          ? body.data.signerName.trim().slice(0, 80)
-          : "Client";
-        const record = JSON.parse(raw) as HostedQuoteRecord;
-        const list = record.changeOrders ?? [];
-        const target = list.find((c) => c.id === coId);
-        if (!target) return jsonResponse({ ok: false, error: "Change order not found." }, 404);
-        target.status = "approved";
-        target.approvedAt = new Date().toISOString();
-        target.signerName = signerName;
-        record.changeOrders = list;
-        await env.WAITLIST_KV.put(`quote:${qId}`, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
-        await recordKvTelemetry(env.WAITLIST_KV, "change_order_approved");
-        if (record.notifyWebhookUrl) {
-          ctx.waitUntil(
-            dispatchWebhookAlert(record.notifyWebhookUrl, {
-              event: "change_order_approved",
-              quoteId: record.id,
-              quoteNumber: record.quoteNumber,
-              projectName: record.projectName,
-              clientName: signerName,
-              message: `📝 Change Order "${target.title}" (${record.currencySymbol}${target.amount.toFixed(2)}) APPROVED on Quote #${record.quoteNumber} by ${signerName}`,
-              quoteUrl: `${url.origin}/q/${record.id}`,
-            }),
-          );
-        }
-        return jsonResponse({ ok: true, changeOrders: record.changeOrders });
       }
       if (request.method === "GET") {
         const qId = rest.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);

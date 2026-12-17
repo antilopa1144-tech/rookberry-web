@@ -34,6 +34,7 @@
     formatLinear,
     formatMm,
     generatePanelCutDxf,
+    getUiStrings,
     PANEL_CUT_STARTERS,
     PANEL_STOCK_PRESETS,
     parseCutListTable,
@@ -1167,7 +1168,7 @@
             {addedMessage}
           {:else}
             <FolderPlus class="h-3.5 w-3.5" />
-            Add to Project BOM
+            {getUiStrings(regionStore.uiLang).addToBom}
           {/if}
         </button>
 

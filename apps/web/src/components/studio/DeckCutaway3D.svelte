@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { Box, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
-  import type { DeckFramingSummary, DeckPlacement } from "@kerfkit/core";
+  import { Box, Download, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
+  import { getUiStrings, type DeckFramingSummary, type DeckPlacement } from "@kerfkit/core";
+  import { regionStore } from "../../lib/region.svelte";
+  import { exportObject3DToGlb } from "../../lib/glb-export";
   import { prefersReducedMotion } from "../../lib/three-studio";
 
   type DeckFinish = "cedar" | "pine" | "composite";
@@ -35,6 +37,12 @@
   let containerEl = $state<HTMLDivElement | null>(null);
   let loading = $state(true);
   let webglError = $state<string | null>(null);
+  const ui = $derived(getUiStrings(regionStore.uiLang));
+
+  async function handleExportGlb() {
+    if (!dioramaRoot) return;
+    await exportObject3DToGlb(dioramaRoot, "rookberry-deck-cutaway.glb");
+  }
 
   let cameraPreset = $state<"cutaway" | "top">("cutaway");
   let visualMode = $state<"realism" | "cutmap">("realism");
@@ -1122,6 +1130,17 @@
       >
         <Layers class="h-3.5 w-3.5" />
         Cutaway: {cutawayEnabled ? "On" : "Off"}
+      </button>
+
+      <button
+        type="button"
+        style="min-height:28px"
+        onclick={() => void handleExportGlb()}
+        title="Export interactive 3D deck model as .GLB"
+        class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-brass)]"
+      >
+        <Download class="h-3 w-3 text-[var(--accent-brass)]" />
+        {ui.exportGlb}
       </button>
 
       <button

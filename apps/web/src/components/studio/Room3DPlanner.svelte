@@ -5,6 +5,7 @@
     AlertTriangle,
     Check,
     ChevronDown,
+    Download,
     ExternalLink,
     FileDown,
     FolderPlus,
@@ -32,6 +33,7 @@
   import { regionStore } from "../../lib/region.svelte";
   import { addItemsToActiveProject } from "../../lib/db";
   import { downloadRoom3dPdf } from "../../lib/pdf-export";
+  import { exportObject3DToGlb } from "../../lib/glb-export";
   import { getRetailerLinks } from "../../lib/retailers";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
@@ -986,6 +988,18 @@
           <input type="checkbox" bind:checked={showSouthWall} class="h-3 w-3 accent-[var(--accent-blueprint)]" />
           4th Wall
         </label>
+
+        {#if threeReady && viewTab === "3d"}
+          <button
+            type="button"
+            onclick={() => roomGroup && void exportObject3DToGlb(roomGroup, "rookberry-room-3d.glb")}
+            title="Export 3D room model as .GLB"
+            class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)]"
+          >
+            <Download class="h-3 w-3 text-[var(--accent-brass)]" />
+            3D .GLB
+          </button>
+        {/if}
       </div>
     </div>
   </section>

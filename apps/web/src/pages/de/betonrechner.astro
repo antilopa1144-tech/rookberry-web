@@ -1,0 +1,44 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
+
+const hreflangs = [
+  { lang: "en", path: "/calculators/concrete-calculator" },
+  { lang: "de", path: "/de/betonrechner" },
+  { lang: "fr", path: "/fr/calculateur-beton" },
+  { lang: "es", path: "/es/calculadora-hormigon" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Betonrechner 3D (m³ & 25 kg Säcke)",
+  inLanguage: "de",
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Any",
+  url: `${SITE_CONFIG.url}/de/betonrechner`,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<WorkspaceLayout
+  lang="de"
+  title={`Betonrechner (m³, 25 kg Säcke & Bewehrung) — ${SITE_CONFIG.name}`}
+  description="Kostenloser Betonrechner im EU-Metrik-Standard: Transportbeton in m³ oder 25-kg-Säcke für Bodenplatte, Streifenfundament, Punktfundament und Treppe inkl. Q188/Bewehrung."
+  canonicalPath="/de/betonrechner"
+  hreflangs={hreflangs}
+  discipline="Beton & Fundament"
+  heading="Betonrechner: Bodenplatte, Fundament & Treppe (DIN / m³)"
+  subtitle="Berechne exaktes Betonvolumen in m³, 25-kg-Säcke, Frostschutzschicht und Bewehrung — mit interaktiver 3D-Schnittansicht und A4-PDF-Export."
+  jsonLd={jsonLd}
+>
+  <ConcreteStudio initialMarket="eu" client:load />
+
+  <section slot="below-fold" class="surface-card space-y-4 p-6">
+    <h2 class="text-lg font-bold text-[var(--text-primary)]">Richtwerte für Transportbeton &amp; Sackware (Deutschland / Österreich / Schweiz)</h2>
+    <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+      Ein 25-kg-Sack Trockenbeton ergibt angemischt etwa 12,5 Liter Frischbeton (80 Säcke pro Kubikmeter). Ab ca. 1,2–1,5 m³ ist ein Fahrmischer meist wirtschaftlicher als Handmischung. Weitere DIN-Werkzeuge findest du im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
+    </p>
+  </section>
+</WorkspaceLayout>
