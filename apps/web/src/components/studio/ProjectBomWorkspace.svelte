@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readPrice, unitKey } from "../../lib/pricing";
   import { onMount } from "svelte";
   import {
     Briefcase,
@@ -50,6 +51,7 @@
     importWorkspaceBackupJson,
     listPriceBookEntries,
     savePriceBookEntry,
+    normalizeMaterialKey,
     setActiveProjectId,
     type StoredBomItem,
     type StoredPriceBookEntry,
@@ -78,13 +80,13 @@
       clientName: "",
       quoteNumber: "Q-1001",
       validDays: 30,
-      markupPercent: 15,
+      markupPercent: 0,
       laborHours: 0,
-      laborRate: market === "us" ? 85 : 55,
+      laborRate: 0,
       laborFlatFee: 0,
-      taxPercent: tax.ratePercent,
+      taxPercent: 0,
       taxLabor: tax.taxLabor,
-      notes: "Material estimate based on current supplier pricing. Valid for 30 days.",
+      notes: "",
     };
   }
 
@@ -193,7 +195,7 @@
       });
       priceScanSupplier = res.supplier ?? null;
       priceScanNotes = res.notes;
-      priceScanItems = res.items.map((it) => ({ ...it, selected: true }));
+      priceScanItems = res.items.map((it) => ({ ...it, selected: false }));
     } catch (err) {
       priceScanError = err instanceof Error ? err.message : "Could not scan receipt photo.";
     } finally {
@@ -214,7 +216,7 @@
       });
       priceScanSupplier = res.supplier ?? null;
       priceScanNotes = res.notes;
-      priceScanItems = res.items.map((it) => ({ ...it, selected: true }));
+      priceScanItems = res.items.map((it) => ({ ...it, selected: false }));
     } catch (err) {
       priceScanError = err instanceof Error ? err.message : "Could not extract prices from text.";
     } finally {
@@ -240,24 +242,14 @@
         unitLabel: scanned.unitLabel,
       });
 
-      const scanWords = scanned.name
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]+/g, " ")
-        .split(/\s+/)
-        .filter((w) => w.length >= 3);
-
       let matched = false;
       for (const bomItem of items) {
-        const bomLower = bomItem.name.toLowerCase();
-        const overlap = scanWords.filter((w) => bomLower.includes(w)).length;
-        if (
-          bomLower === scanned.name.toLowerCase() ||
-          (scanWords.length >= 2 && overlap >= 2) ||
-          (scanWords.length === 1 && overlap === 1)
-        ) {
+        if (normalizeMaterialKey(bomItem.name) === normalizeMaterialKey(scanned.name) &&
+            unitKey(bomItem.purchaseUnitLabel) === unitKey(scanned.unitLabel) &&
+            (!bomItem.currencyCode || bomItem.currencyCode === currencyCode)) {
           await db.bomItems.update(bomItem.id, {
             unitPrice: scanned.unitPrice,
-            priceUpdatedAt: now,
+            priceUpdatedAt: now, priceEntered: true,
           });
           updatedBomCount += 1;
           matched = true;
@@ -279,7 +271,7 @@
           unitPrice: scanned.unitPrice,
           marketStandard: projectMarket,
           currencyCode,
-          priceUpdatedAt: now,
+          priceUpdatedAt: now, priceEntered: true,
           checked: false,
           createdAt: now,
         });
@@ -324,7 +316,7 @@
   let customRoom = $state("");
   let customQty = $state(1);
   let customUnit = $state("pcs");
-  let customPrice = $state(0);
+  let customPrice = $state<number | undefined>();
   let groupByRoom = $state(true);
 
   const activeProject = $derived(
@@ -339,10 +331,10 @@
     items.filter((i) => i.marketStandard && i.marketStandard !== projectMarket),
   );
   const unpricedItemsCount = $derived(
-    items.filter((i) => i.unitPrice <= 0 && i.purchaseCount > 0).length,
+    items.filter((i) => !i.priceEntered && i.purchaseCount > 0).length,
   );
   const totalCost = $derived(
-    items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice, 0),
+    items.reduce((sum, item) => sum + item.purchaseCount * (item.priceEntered ? item.unitPrice : 0), 0),
   );
   const checkedCount = $derived(items.filter((i) => i.checked).length);
 
@@ -356,7 +348,7 @@
         map.set(room, grp);
       }
       grp.items.push(item);
-      grp.subtotal += item.purchaseCount * item.unitPrice;
+      if (item.priceEntered) grp.subtotal += item.purchaseCount * item.unitPrice;
     }
     return Array.from(map.values());
   });
@@ -369,7 +361,7 @@
         name: i.name,
         quantity: i.purchaseCount,
         unitLabel: i.purchaseUnitLabel,
-        baseUnitPrice: i.unitPrice,
+        baseUnitPrice: i.priceEntered ? i.unitPrice : 0,
       })),
       markupPercent: quoteSettings.markupPercent,
       laborHours: quoteSettings.laborHours,
@@ -514,6 +506,7 @@
       packSizeLabel: "Custom item",
       exactLabel: `${Math.max(1, Number(customQty) || 1)} ${customUnit.trim() || "pcs"}`,
       unitPrice: Math.max(0, Number(customPrice) || 0),
+      priceEntered: customPrice != null && customPrice >= 0,
       checked: false,
       createdAt: now,
     };
@@ -522,7 +515,7 @@
     customName = "";
     customQty = 1;
     customUnit = "pcs";
-    customPrice = 0;
+    customPrice = undefined;
     await refreshAll();
   }
 
@@ -537,7 +530,7 @@
     const db = getDb();
     if (!db) return;
     await db.bomItems.update(item.id, patch);
-    if (typeof patch.unitPrice === "number") {
+    if (typeof patch.unitPrice === "number" && patch.priceEntered) {
       await savePriceBookEntry({
         marketStandard: projectMarket,
         name: item.name,
@@ -591,7 +584,7 @@
       purchaseUnitLabel: s.unitLabel || "pcs",
       packSizeLabel: "Added from Pre-Order Check",
       exactLabel: `${Math.max(1, s.quantity)} ${s.unitLabel || "pcs"}`,
-      unitPrice: Math.max(0, s.estimatedUnitPrice),
+      unitPrice: 0,
       marketStandard: projectMarket,
       currencyCode,
       priceUpdatedAt: now,
@@ -699,8 +692,8 @@
       i.purchaseUnitLabel,
       `"${i.packSizeLabel.replace(/"/g, '""')}"`,
       i.currencyCode ?? currencyCode,
-      i.unitPrice.toFixed(2),
-      (i.purchaseCount * i.unitPrice).toFixed(2),
+      i.priceEntered ? i.unitPrice.toFixed(2) : "",
+      i.priceEntered ? (i.purchaseCount * i.unitPrice).toFixed(2) : "",
     ]);
     const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -731,7 +724,7 @@
       paperFormat,
       currencySymbol,
       mode: "client_quote",
-      shareUrl: quoteSettings.publishedQuoteUrl || (typeof window !== "undefined" ? window.location.origin + "/projects" : undefined),
+      shareUrl: quoteSettings.publishedQuoteUrl || undefined,
       qrUrl: quoteSettings.publishedQuoteUrl || undefined,
       whiteLabel: Boolean(quoteSettings.whiteLabelPdf),
       locale: regionStore.uiLang,
@@ -775,7 +768,7 @@
   }
 
   async function publishLiveQuote() {
-    if (publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)) return;
+    if (unpricedItemsCount > 0 || publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)) return;
     publishingQuote = true;
     quotePublishError = null;
     try {
@@ -1123,6 +1116,11 @@
     if (!regionStore.initialized) {
       regionStore.initFromEnvironment();
     }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "quote") {
+      activeTab = "quote";
+      activeProjectId = params.get("project") ?? "";
+    }
     await refreshAll();
   });
 </script>
@@ -1216,7 +1214,7 @@
           <button
             type="button"
             onclick={exportQuickBooksCsv}
-            disabled={quote.lines.length === 0 && quote.laborTotal === 0}
+            disabled={unpricedItemsCount > 0 || (quote.lines.length === 0 && quote.laborTotal === 0)}
             class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
           >
             <FileSpreadsheet class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
@@ -1225,7 +1223,7 @@
           <button
             type="button"
             onclick={exportShopOrderPdf}
-            disabled={items.length === 0}
+            disabled={unpricedItemsCount > 0 || items.length === 0}
             class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
           >
             <FileDown class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
@@ -1234,7 +1232,7 @@
           <button
             type="button"
             onclick={exportClientQuotePdf}
-            disabled={items.length === 0 && quote.laborTotal === 0}
+            disabled={unpricedItemsCount > 0 || (items.length === 0 && quote.laborTotal === 0)}
             class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)] disabled:opacity-40"
           >
             <FileDown class="h-3.5 w-3.5" />
@@ -1350,7 +1348,10 @@
 
     {#if unpricedItemsCount > 0}
       <p role="alert" class="rounded-lg border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-        DRAFT — {unpricedItemsCount} unpriced item(s) ({currencySymbol}0.00). Enter supplier unit prices below or import a Price Book CSV before sending a Client Proposal.
+        Draft · {unpricedItemsCount} prices missing or unconfirmed. Enter prices in the shopping list. Use 0 for free items.
+        {#if activeTab === "quote"}
+          <button class="underline font-bold" onclick={() => activeTab = "bom"}>Edit prices</button>
+        {/if}
       </p>
     {/if}
 
@@ -1534,7 +1535,7 @@
               {/if}
             </button>
             <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
-              Supplier Cost: {currencySymbol}{totalCost.toFixed(2)}
+              {unpricedItemsCount ? "Priced subtotal" : "Supplier cost"} · {currencySymbol}{totalCost.toFixed(2)}
             </span>
             <button
               type="button"
@@ -1554,7 +1555,7 @@
                   Saved {projectMarket.toUpperCase()} Price Book ({currencyCode})
                 </span>
                 <p class="text-[11px] text-[var(--text-secondary)]">
-                  Matches material names automatically when new takeoffs are added. Format: Name, UnitPrice, UnitLabel.
+                  New takeoffs match product name, unit and currency. CSV columns are Name, UnitPrice, UnitLabel and optional Currency.
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -1674,7 +1675,7 @@
               <div class="space-y-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span class="font-semibold text-[var(--text-primary)]">
-                    {priceScanSupplier ? `${priceScanSupplier} — ` : ""}Review Extracted Unit Prices ({priceScanItems.length})
+                    {priceScanSupplier ? `${priceScanSupplier} — ` : ""}Check and select supplier prices ({priceScanItems.length})
                   </span>
                   <span class="text-[11px] text-[var(--text-secondary)]">{priceScanNotes}</span>
                 </div>
@@ -1763,7 +1764,7 @@
                       <div class="text-xs font-semibold text-[var(--text-primary)]">{s.suggestedName}</div>
                       <div class="text-[11px] text-[var(--text-secondary)]">{s.reason}</div>
                       <div class="font-mono-num mt-1 text-[11px] text-[var(--text-secondary)]">
-                        {s.quantity} {s.unitLabel} · est. {currencySymbol}{s.estimatedUnitPrice.toFixed(2)}/{s.unitLabel}
+                        {s.quantity} {s.unitLabel} · Add your price
                       </div>
                     </div>
                     <button
@@ -1799,7 +1800,7 @@
                   {group.room} · {group.items.length} {group.items.length === 1 ? "item" : "items"}
                 </span>
                 <span class="font-mono-num font-semibold text-[var(--text-primary)]">
-                  Room Cost: {currencySymbol}{group.subtotal.toFixed(2)}
+                  Room subtotal · {currencySymbol}{group.subtotal.toFixed(2)}
                 </span>
               </div>
             {/if}
@@ -1851,18 +1852,22 @@
                     <input
                       type="number"
                       min={0}
-                      step="0.5"
-                      value={item.unitPrice}
-                      onchange={(e) =>
-                        updateItemField(item, {
-                          unitPrice: Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0),
-                        })}
+                      step="0.01" inputmode="decimal" placeholder="Price"
+                      value={item.priceEntered || item.unitPrice > 0 ? item.unitPrice : ""}
+                      onchange={(e) => {
+                        const price = readPrice(e.currentTarget);
+                        void updateItemField(item, { unitPrice: price ?? 0, priceEntered: price !== undefined });
+                      }}
                       aria-label="Unit price"
-                      class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                      class="field-input font-mono-num w-20 px-2 py-1 text-right text-xs"
                     />
                   </div>
                   <span class="font-mono-num w-20 text-right text-xs font-semibold text-[var(--text-primary)]">
-                    {currencySymbol}{(item.purchaseCount * item.unitPrice).toFixed(2)}
+                    {#if item.priceEntered}
+                      {currencySymbol}{(item.purchaseCount * item.unitPrice).toFixed(2)}
+                    {:else if item.unitPrice > 0}
+                      <button class="underline" onclick={() => updateItemField(item, { priceEntered: true })}>Confirm</button>
+                    {:else}—{/if}
                   </span>
                   <button
                     type="button"
@@ -2108,7 +2113,7 @@
             <button
               type="button"
               onclick={publishLiveQuote}
-              disabled={publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)}
+              disabled={unpricedItemsCount > 0 || publishingQuote || (quote.lines.length === 0 && quote.laborTotal === 0)}
               class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-blueprint-fg)] disabled:opacity-45"
             >
               {#if publishingQuote}
@@ -2343,7 +2348,7 @@
         <div class="surface-card p-4 sm:p-5">
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="rounded-lg border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-3">
-              <div class="text-xs font-medium text-[var(--text-secondary)]">Client Grand Total</div>
+              <div class="text-xs font-medium text-[var(--text-secondary)]">{unpricedItemsCount ? "Draft subtotal" : "Client Grand Total"}</div>
               <div class="font-mono-num mt-1 text-xl font-bold text-[var(--accent-brass)]">
                 {currencySymbol}{quote.grandTotal.toFixed(2)}
               </div>
@@ -2400,7 +2405,7 @@
                 <button
                   type="button"
                   onclick={saveQuoteRevisionSnapshot}
-                  disabled={items.length === 0 && quote.laborTotal === 0}
+                  disabled={unpricedItemsCount > 0 || (items.length === 0 && quote.laborTotal === 0)}
                   class="inline-flex items-center gap-1 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-brass)] disabled:opacity-40"
                 >
                   <Save class="h-3 w-3 text-[var(--accent-brass)]" />

@@ -95,7 +95,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
       purchaseCount: isUs ? purchaseShortTonsUs : purchaseTonnesMetric,
       purchaseUnitLabel: isUs ? "tons" : "tonnes",
       packSizeLabel: isUs ? "US short ton (2,000 lb)" : "Metric tonne (1,000 kg)",
-      defaultUnitPrice: isUs ? 135 : 145,
+      defaultUnitPrice: 0,
       affiliateQuery: "hot mix asphalt paving price per ton",
     },
   ];
@@ -112,7 +112,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
       purchaseCount: isUs ? gravelShortTons : gravelTonnes,
       purchaseUnitLabel: isUs ? "tons" : "tonnes",
       packSizeLabel: isUs ? "Compacted base rock" : "Type 1 sub-base",
-      defaultUnitPrice: isUs ? 42 : 46,
+      defaultUnitPrice: 0,
       affiliateQuery: "crushed stone road base gravel",
     });
   }
@@ -128,7 +128,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
       purchaseCount: geoRolls,
       purchaseUnitLabel: geoRolls === 1 ? "roll" : "rolls",
       packSizeLabel: "45 m² roll",
-      defaultUnitPrice: 88,
+      defaultUnitPrice: 0,
       affiliateQuery: "non woven geotextile fabric driveway",
     });
   }
@@ -144,7 +144,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
       purchaseCount: tackBuckets,
       purchaseUnitLabel: tackBuckets === 1 ? "pail" : "pails",
       packSizeLabel: isUs ? "5 gal pail (~650 sq ft)" : "25 L drum (~60 m²)",
-      defaultUnitPrice: 54,
+      defaultUnitPrice: 0,
       affiliateQuery: "asphalt tack coat 5 gallon",
     });
   }
@@ -160,7 +160,7 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
       purchaseCount: sealerBuckets,
       purchaseUnitLabel: sealerBuckets === 1 ? "pail" : "pails",
       packSizeLabel: "~35 m² (375 sq ft) pail",
-      defaultUnitPrice: 38,
+      defaultUnitPrice: 0,
       affiliateQuery: "asphalt driveway sealer 5 gallon",
     });
   }

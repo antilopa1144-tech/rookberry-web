@@ -294,7 +294,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: boxes,
       purchaseUnitLabel: boxes === 1 ? "carton" : "cartons",
       packSizeLabel: isUs ? "200 sq ft carton (24 pcs)" : "18.5 m² pack",
-      defaultUnitPrice: isUs ? 178 : 165,
+      defaultUnitPrice: 0,
       affiliateQuery: "vinyl lap siding box",
     });
   } else if (raw.materialType === "fiber-cement") {
@@ -310,7 +310,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: planks,
       purchaseUnitLabel: planks === 1 ? "plank" : "planks",
       packSizeLabel: isUs ? "7 sq ft net exposure" : "0.58 m² net exposure",
-      defaultUnitPrice: isUs ? 13 : 19,
+      defaultUnitPrice: 0,
       affiliateQuery: isUs ? "fiber cement lap siding plank" : "fibre cement cladding board",
     });
   } else {
@@ -329,7 +329,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: boards,
       purchaseUnitLabel: boards === 1 ? "board" : "boards",
       packSizeLabel: isUs ? "5.6 sq ft exposure" : "0.50 m² net exposure",
-      defaultUnitPrice: isUs ? 16 : 15,
+      defaultUnitPrice: 0,
       affiliateQuery: isUs ? "cedar bevel siding" : "timber shiplap cladding",
     });
   }
@@ -346,7 +346,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
     purchaseCount: wrapRolls,
     purchaseUnitLabel: wrapRolls === 1 ? "roll" : "rolls",
     packSizeLabel: isUs ? "900 sq ft roll" : "75 m² roll",
-    defaultUnitPrice: isUs ? 145 : 115,
+    defaultUnitPrice: 0,
     affiliateQuery: isUs ? "tyvek housewrap 9x100" : "breathable facade membrane roll",
   });
 
@@ -364,7 +364,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: furringStripsCount,
       purchaseUnitLabel: furringStripsCount === 1 ? "batten" : "battens",
       packSizeLabel: isUs ? "8 ft treated strip" : "2.4 m treated batten",
-      defaultUnitPrice: 4.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "treated furring strips rainscreen battens",
     });
   }
@@ -382,7 +382,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: rigidFoamSheets,
       purchaseUnitLabel: rigidFoamSheets === 1 ? "sheet" : "sheets",
       packSizeLabel: isUs ? "32 sq ft board" : "2.88 m² board",
-      defaultUnitPrice: isUs ? 28 : 24,
+      defaultUnitPrice: 0,
       affiliateQuery: "1 inch rigid xps foam sheathing 4x8",
     });
   }
@@ -399,7 +399,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
     purchaseCount: starterSticks,
     purchaseUnitLabel: starterSticks === 1 ? "piece" : "pieces",
     packSizeLabel: isUs ? "12 ft strip" : "3.0 m profile",
-    defaultUnitPrice: 12,
+    defaultUnitPrice: 0,
     affiliateQuery: "siding starter strip",
   });
 
@@ -417,7 +417,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: cornerPosts,
       purchaseUnitLabel: cornerPosts === 1 ? "post" : "posts",
       packSizeLabel: isUs ? "10 ft corner post" : "3.0 m corner profile",
-      defaultUnitPrice: 28,
+      defaultUnitPrice: 0,
       affiliateQuery: "siding outside corner post",
     });
   }
@@ -437,7 +437,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: trimSticks,
       purchaseUnitLabel: trimSticks === 1 ? "piece" : "pieces",
       packSizeLabel: isUs ? "12'-6\" length" : "3.0 m length",
-      defaultUnitPrice: 14,
+      defaultUnitPrice: 0,
       affiliateQuery: "siding j channel trim",
     });
   }
@@ -457,7 +457,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
     purchaseCount: nailBoxes,
     purchaseUnitLabel: nailBoxes === 1 ? "box" : "boxes",
     packSizeLabel: "1,000 fasteners / box",
-    defaultUnitPrice: 34,
+    defaultUnitPrice: 0,
     affiliateQuery: "stainless siding nails box",
   });
 
@@ -475,7 +475,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: flashingTapeRolls,
       purchaseUnitLabel: flashingTapeRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "75 ft butyl roll" : "25 m tape roll",
-      defaultUnitPrice: 26,
+      defaultUnitPrice: 0,
       affiliateQuery: "butyl window flashing tape housewrap seam tape",
     });
   }
@@ -493,7 +493,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       purchaseCount: caulkTubes,
       purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
       packSizeLabel: isUs ? "10.1 oz tube (~30 LF)" : "310 ml tube (~9 m)",
-      defaultUnitPrice: 8.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "exterior polyurethane siding caulk",
     });
   }

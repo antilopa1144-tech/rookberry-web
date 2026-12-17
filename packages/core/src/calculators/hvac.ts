@@ -379,7 +379,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
           purchaseCount: 1,
           purchaseUnitLabel: "system",
           packSizeLabel: activeScenario.equipmentLabel,
-          defaultUnitPrice: Math.round(750 + activeScenario.equipmentKw * 240),
+          defaultUnitPrice: 0,
           affiliateQuery: `${activeScenario.equipmentLabel} ${raw.systemType.replace("_", " ")}`,
         },
       ];
@@ -394,7 +394,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       purchaseCount: 1,
       purchaseUnitLabel: "kit",
       packSizeLabel: isUs ? "25' lineset" : "7 m kit",
-      defaultUnitPrice: isUs ? 135 : 115,
+      defaultUnitPrice: 0,
       affiliateQuery: "mini split copper line set kit",
     });
 
@@ -407,7 +407,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       purchaseCount: 1,
       purchaseUnitLabel: "set",
       packSizeLabel: "mount + isolator",
-      defaultUnitPrice: isUs ? 95 : 85,
+      defaultUnitPrice: 0,
       affiliateQuery: "ac condenser wall bracket disconnect",
     });
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice } from "../../lib/pricing";
   import { onMount } from "svelte";
   import {
     Check,
@@ -126,7 +127,8 @@
         purchaseUnitLabel: m.purchaseUnitLabel,
         packSizeLabel: m.packSizeLabel,
         exactLabel: m.exactQtyLabel,
-        unitPrice: m.defaultUnitPrice,
+        unitPrice: customPrices[m.id] ?? 0,
+        priceEntered: customPrices[m.id] != null,
       })),
     );
     if (persisted) {
@@ -144,6 +146,7 @@
       result,
       paperFormat: regionStore.config.paperFormat,
       currencySymbol,
+      customPrices,
     });
   }
 
@@ -186,6 +189,15 @@
   });
 
   const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
+  let customPrices = $state<Record<string, number>>({});
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+  let priceMarket = $state("");
+  $effect(() => {
+    if (priceMarket !== market) {
+      priceMarket = market;
+      customPrices = {};
+    }
+  });
 </script>
 
 <div class="studio-workbench has-plan">
@@ -430,7 +442,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-base font-bold text-[var(--text-primary)]">Material Order Schedule</h2>
           <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            Est. {currencySymbol}{result.estimatedCost.toFixed(0)}
+            {pricing.label}
           </span>
         </div>
 
@@ -448,7 +460,11 @@
                   {item.purchaseCount} {item.purchaseUnitLabel}
                 </div>
                 <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-                  ~{currencySymbol}{(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}
+                  <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`} value={customPrices[item.id] ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                  class="field-input font-mono-num w-20 rounded-md px-2 py-1 text-right text-xs" />
+                {lineAmount(currencySymbol, item.purchaseCount, customPrices[item.id])}
                 </div>
               </div>
             </div>
@@ -478,7 +494,7 @@
           {result.slabsToOrder} {result.activeScenario.unitLabel}
         </div>
         <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-          {formatArea(result.totalSurfaceAreaM2, unitSystem)} · {formatLinear(result.polishedEdgeM, unitSystem)} edge · ~{currencySymbol}{result.estimatedCost.toFixed(0)}
+          {formatArea(result.totalSurfaceAreaM2, unitSystem)} · {formatLinear(result.polishedEdgeM, unitSystem)} edge · {pricing.label}
         </div>
       </div>
 
@@ -535,30 +551,26 @@
       <div class="grid grid-cols-2 gap-3">
         <SmartDimensionInput
           label="Main Wall Run"
-          valueMm={input.mainRunMm}
+          bind:valueMm={input.mainRunMm}
           {unitSystem}
-          onChange={(mm) => (input.mainRunMm = mm)}
         />
         <SmartDimensionInput
           label="Counter Depth"
-          valueMm={input.depthMm}
+          bind:valueMm={input.depthMm}
           {unitSystem}
-          onChange={(mm) => (input.depthMm = mm)}
         />
         {#if input.layout === "l_shape" || input.layout === "u_shape"}
           <SmartDimensionInput
             label="Left Wing (Outer)"
-            valueMm={input.leftWingMm}
+            bind:valueMm={input.leftWingMm}
             {unitSystem}
-            onChange={(mm) => (input.leftWingMm = mm)}
           />
         {/if}
         {#if input.layout === "u_shape"}
           <SmartDimensionInput
             label="Right Wing (Outer)"
-            valueMm={input.rightWingMm}
+            bind:valueMm={input.rightWingMm}
             {unitSystem}
-            onChange={(mm) => (input.rightWingMm = mm)}
           />
         {/if}
       </div>
@@ -573,15 +585,13 @@
           <div class="grid grid-cols-2 gap-3 pt-1">
             <SmartDimensionInput
               label="Island Length"
-              valueMm={input.islandLengthMm}
+              bind:valueMm={input.islandLengthMm}
               {unitSystem}
-              onChange={(mm) => (input.islandLengthMm = mm)}
             />
             <SmartDimensionInput
               label="Island Width"
-              valueMm={input.islandWidthMm}
+              bind:valueMm={input.islandWidthMm}
               {unitSystem}
-              onChange={(mm) => (input.islandWidthMm = mm)}
             />
           </div>
         {/if}
@@ -597,9 +607,8 @@
           <div class="grid grid-cols-2 gap-3 pt-1">
             <SmartDimensionInput
               label="Backsplash Height"
-              valueMm={input.backsplashHeightMm}
+              bind:valueMm={input.backsplashHeightMm}
               {unitSystem}
-              onChange={(mm) => (input.backsplashHeightMm = mm)}
             />
             <div>
               <label for="ct-sinks" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
@@ -712,7 +721,7 @@
 
   <StickyEstimateBar
     headline={`${result.slabsToOrder} ${result.activeScenario.unitLabel}`}
-    sublabel={`${formatArea(result.totalSurfaceAreaM2, unitSystem)} · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
+    sublabel={`${formatArea(result.totalSurfaceAreaM2, unitSystem)} · ${pricing.label}`}
     onAdd={handleAddToBom}
     {addedMessage}
     {embed}

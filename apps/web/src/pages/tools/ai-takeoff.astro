@@ -8,12 +8,16 @@ const pageUrl = `${SITE_CONFIG.url}/tools/ai-takeoff`;
 
 const faqs = [
   {
+    q: "Where do the material prices come from?",
+    a: "Enter your own unit prices or use matching entries in your local Price Book. The agent does not supply store prices. Missing prices stay blank and the draft subtotal excludes those lines. Complete pricing before exporting a client proposal.",
+  },
+  {
     q: "How does Rookberry AI Estimating prevent hallucinated material quantities?",
     a: "Rookberry separates language understanding from arithmetic: AI parses room dimensions and trade scope into SI millimeter JSON, while deterministic TypeScript engines compute exact package quantities (Math.ceil) across Tight, Recommended, and Safe scenarios.",
   },
   {
     q: "Which trades can I combine in one multi-trade brief?",
-    a: "You can combine concrete slabs, drywall sheets, interior paint, ceramic/porcelain tile, wood or composite decks, flooring, wall framing, roofing, fencing, pavers, and insulation in a single job brief.",
+    a: "You can combine concrete slabs, drywall sheets, interior paint, ceramic/porcelain tile, wood or composite decks, flooring, wall framing, roofing, fencing, pavers, insulation and linear cutting in a single job brief.",
   },
   {
     q: "Can I push the generated estimate directly into a client quote PDF?",
@@ -49,7 +53,7 @@ const jsonLd = [
   canonicalPath="/tools/ai-takeoff"
   discipline="AI Project Brief"
   heading="AI Project Takeoff Brief"
-  subtitle="Describe your remodel, garage EV run, or patio build in plain English. Get instant deterministic math across matched calculators, deep links pre-loaded with your dimensions, and a combined Project BOM."
+  subtitle="Describe your remodel, garage EV run, or patio build in plain English. Check the material quantities, add your own supplier prices and open a project quote."
   jsonLd={jsonLd}
 >
   <AiTakeoffStudio client:load />

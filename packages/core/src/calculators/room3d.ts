@@ -488,7 +488,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
         purchaseCount: boxes,
         purchaseUnitLabel: boxes === 1 ? "box" : "boxes",
         packSizeLabel: `${formatArea(boxM2, raw.unitSystem)}/box`,
-        defaultUnitPrice: tileStd.tiles[0]!.pricePerBox,
+        defaultUnitPrice: 0,
         affiliateQuery: "porcelain floor tile",
       },
       {
@@ -500,7 +500,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
         purchaseCount: adhesiveBags,
         purchaseUnitLabel: adhesiveBags === 1 ? "bag" : "bags",
         packSizeLabel: tileStd.adhesiveBagLabel,
-        defaultUnitPrice: tileStd.defaultPrices.adhesiveBag,
+        defaultUnitPrice: 0,
         affiliateQuery: tileStd.adhesiveBagLabel,
       },
     );
@@ -516,7 +516,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       purchaseCount: boxes,
       purchaseUnitLabel: boxes === 1 ? "box" : "boxes",
       packSizeLabel: `${formatArea(boxM2, raw.unitSystem)}/box`,
-      defaultUnitPrice: raw.floorFinish === "lvp" ? 58 : 88,
+      defaultUnitPrice: 0,
       affiliateQuery: raw.floorFinish === "lvp" ? "luxury vinyl plank flooring" : "engineered hardwood flooring",
     });
   }
@@ -534,7 +534,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       purchaseCount: boxes,
       purchaseUnitLabel: boxes === 1 ? "box" : "boxes",
       packSizeLabel: `${formatArea(wallBoxM2, raw.unitSystem)}/box`,
-      defaultUnitPrice: tileStd.tiles[0]!.pricePerBox,
+      defaultUnitPrice: 0,
       affiliateQuery: "bathroom ceramic wall tile",
     });
   } else if (raw.wallFinish === "wood-slats") {
@@ -551,7 +551,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       purchaseCount: panels,
       purchaseUnitLabel: panels === 1 ? "panel" : "panels",
       packSizeLabel: formatArea(panelM2, raw.unitSystem),
-      defaultUnitPrice: 95,
+      defaultUnitPrice: 0,
       affiliateQuery: "acoustic wood slat wall panel",
     });
   } else {
@@ -567,7 +567,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       purchaseCount: paintPlan.totalContainers,
       purchaseUnitLabel: paintPlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: paintPlan.displayName,
-      defaultUnitPrice: estimateContainerUnitPrice(paintPlan, isUs, isUs ? 44 : 36),
+      defaultUnitPrice: 0,
       affiliateQuery: "interior matte wall paint",
     });
   }
@@ -585,7 +585,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
       purchaseCount: sticks,
       purchaseUnitLabel: sticks === 1 ? "piece" : "pieces",
       packSizeLabel: isUs ? "12 ft stick" : "2.4 m length",
-      defaultUnitPrice: 18,
+      defaultUnitPrice: 0,
       affiliateQuery: `${terms.baseboard} trim molding`,
     });
   }

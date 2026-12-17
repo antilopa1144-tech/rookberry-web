@@ -52,12 +52,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 360,
     usBagVolumeM3: 0.05663, // 2 cu ft
     usBagLabel: "2 cu ft Bag",
-    usBagPrice: 4.5,
-    usBulkPricePerYd3: 42,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.05, // 50 L
     euBagLabel: "50 L Bark Bag",
-    euBagPrice: 7.5,
-    euBulkPricePerM3: 48,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
   gravel: {
     id: "gravel",
@@ -65,12 +65,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 1600,
     usBagVolumeM3: 0.01416, // 0.5 cu ft
     usBagLabel: "0.5 cu ft (50 lb) Bag",
-    usBagPrice: 5.5,
-    usBulkPricePerYd3: 54,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.0156, // 25 kg
     euBagLabel: "25 kg Gravel Bag",
-    euBagPrice: 5.8,
-    euBulkPricePerM3: 46,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
   topsoil: {
     id: "topsoil",
@@ -78,12 +78,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 1250,
     usBagVolumeM3: 0.02124, // 0.75 cu ft
     usBagLabel: "0.75 cu ft Topsoil Bag",
-    usBagPrice: 3.5,
-    usBulkPricePerYd3: 38,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.04, // 40 L
     euBagLabel: "40 L Topsoil Bag",
-    euBagPrice: 5.5,
-    euBulkPricePerM3: 42,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
   "river-rock": {
     id: "river-rock",
@@ -91,12 +91,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 1550,
     usBagVolumeM3: 0.01416,
     usBagLabel: "0.5 cu ft Pebble Bag",
-    usBagPrice: 6.5,
-    usBulkPricePerYd3: 85,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.016,
     euBagLabel: "25 kg Pebble Bag",
-    euBagPrice: 7.0,
-    euBulkPricePerM3: 75,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
   sand: {
     id: "sand",
@@ -104,12 +104,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 1500,
     usBagVolumeM3: 0.01416,
     usBagLabel: "0.5 cu ft (50 lb) Sand Bag",
-    usBagPrice: 5.2,
-    usBulkPricePerYd3: 44,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.0166,
     euBagLabel: "25 kg Sharp Sand Bag",
-    euBagPrice: 5.0,
-    euBulkPricePerM3: 40,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
   compost: {
     id: "compost",
@@ -117,12 +117,12 @@ export const LANDSCAPE_MATERIALS: Record<LandscapeMaterialId, LandscapeMaterialS
     densityKgPerM3: 600,
     usBagVolumeM3: 0.02832, // 1 cu ft
     usBagLabel: "1 cu ft Compost Bag",
-    usBagPrice: 5.0,
-    usBulkPricePerYd3: 46,
+    usBagPrice: 0,
+    usBulkPricePerYd3: 0,
     euBagVolumeM3: 0.05,
     euBagLabel: "50 L Compost Bag",
-    euBagPrice: 6.5,
-    euBulkPricePerM3: 45,
+    euBagPrice: 0,
+    euBulkPricePerM3: 0,
   },
 };
 
@@ -392,7 +392,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       purchaseCount: activeScenario.bagsCount,
       purchaseUnitLabel: activeScenario.bagsCount === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? spec.usBagLabel : spec.euBagLabel,
-      defaultUnitPrice: isUs ? spec.usBagPrice : spec.euBagPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: `${spec.label} bags`,
     });
   } else {
@@ -408,7 +408,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       purchaseCount: bulkUnits,
       purchaseUnitLabel: isUs ? "yd³" : "m³",
       packSizeLabel: isUs ? "0.5 yd³ increment" : "0.5 m³ increment",
-      defaultUnitPrice: isUs ? spec.usBulkPricePerYd3 : spec.euBulkPricePerM3,
+      defaultUnitPrice: 0,
       affiliateQuery: `bulk ${spec.label} delivery`,
     });
   }
@@ -425,7 +425,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       purchaseCount: rolls,
       purchaseUnitLabel: rolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatArea(rollM2, raw.unitSystem),
-      defaultUnitPrice: isUs ? 26 : 24,
+      defaultUnitPrice: 0,
       affiliateQuery: "landscape weed barrier fabric",
     });
   }
@@ -442,7 +442,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
       purchaseCount: edgingKits,
       purchaseUnitLabel: edgingKits === 1 ? "kit" : "kits",
       packSizeLabel: isUs ? "20 ft coil + 12 stakes" : "6 m strip + pegs",
-      defaultUnitPrice: isUs ? 34 : 32,
+      defaultUnitPrice: 0,
       affiliateQuery: "landscape garden edging border stakes",
     });
   }

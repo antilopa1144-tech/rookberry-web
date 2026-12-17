@@ -5,14 +5,6 @@ import TileStudio from "../../components/studio/TileStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/tile-calculator" },
-  { lang: "de", path: "/de/fliesenrechner" },
-  { lang: "fr", path: "/fr/calculateur-carrelage" },
-  { lang: "es", path: "/es/calculadora-azulejos" },
-  { lang: "pl", path: "/pl/kalkulator-plytek" },
-];
-
 const faqs = [
   {
     q: "¿Qué porcentaje de merma conviene añadir al pedir azulejos?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Calculadora de Azulejos y Suelos (Cajas, Cemento Cola y Lechada) — ${SITE_CONFIG.name}`}
   description="Replanteo 2D y maqueta 3D de azulejos y porcelánico: calcula cajas exactas, sacos de cemento cola, mortero de juntas y cortes en los bordes."
   canonicalPath="/es/calculadora-azulejos"
-  hreflangs={hreflangs}
   discipline="Alicatado y Solados"
   heading="Calculadora de Azulejos y Porcelánico: Cajas y Cemento Cola"
   subtitle="Visualiza el despiece en 2D o vista 3D seccionada (solera + cemento cola + baldosa) y genera tu lista de compra en PDF A4."

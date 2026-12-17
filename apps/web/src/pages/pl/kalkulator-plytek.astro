@@ -5,14 +5,6 @@ import TileStudio from "../../components/studio/TileStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/tile-calculator" },
-  { lang: "de", path: "/de/fliesenrechner" },
-  { lang: "fr", path: "/fr/calculateur-carrelage" },
-  { lang: "es", path: "/es/calculadora-azulejos" },
-  { lang: "pl", path: "/pl/kalkulator-plytek" },
-];
-
 const faqs = [
   {
     q: "Jaki zapas płytek doliczyć na docinki?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Kalkulator Płytek 3D (Paczki, Klej C2, Fuga i Docinki) — ${SITE_CONFIG.name}`}
   description="Darmowy kalkulator płytek i gresu z przekrojem 3D: liczba paczek, worki kleju klasy C2, ilość fugi, mapa docinek przy ścianach (układ prosty, 1/2 cegiełka, jodełka) oraz eksport PDF A4."
   canonicalPath="/pl/kalkulator-plytek"
-  hreflangs={hreflangs}
   discipline="Glazura i Gres 3D"
   heading="Kalkulator Płytek i Gresu: Paczki, Klej C2 i Fuga (3D)"
   subtitle="Sprawdź zapotrzebowanie na paczki płytek, worki elastycznego kleju C2 i fugę w mm oraz obejrzyj dokładną mapę docinek na interaktywnym modelu 3D."

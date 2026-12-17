@@ -5,14 +5,6 @@ import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/concrete-calculator" },
-  { lang: "de", path: "/de/betonrechner" },
-  { lang: "fr", path: "/fr/calculateur-beton" },
-  { lang: "es", path: "/es/calculadora-hormigon" },
-  { lang: "pl", path: "/pl/kalkulator-betonu" },
-];
-
 const faqs = [
   {
     q: "Combien de sacs de béton de 25 kg faut-il pour 1 m³ ?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Calculateur Béton m³ & Sacs 25 kg (Dalle, Semelle, Escalier) — ${SITE_CONFIG.name}`}
   description="Calculez le volume exact de béton en m³, le nombre de sacs de 25 kg ou de 35 kg, le treillis soudé et la sous-couche gravier avec vue 3D et devis PDF A4."
   canonicalPath="/fr/calculateur-beton"
-  hreflangs={hreflangs}
   discipline="Béton & Maçonnerie"
   heading="Calculateur Béton : Volume m³, Sacs 25 kg & Ferraillage"
   subtitle="Dimensionnez dalles, semelles filantes, plots de terrasse et marches en millimètres avec coupe 3D interactive et export PDF A4."

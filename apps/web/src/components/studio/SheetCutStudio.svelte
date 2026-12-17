@@ -170,8 +170,8 @@
     aiScanNotes = null;
     aiScanOpen = false;
   }
-  let edgeBandingRatePerM = $state(2.5);
-  let workshopSetupFee = $state(15);
+  let edgeBandingRatePerM = $state(0);
+  let workshopSetupFee = $state(0);
   let workshopMinOrder = $state(0);
   let workshopTaxPercent = $state(0);
   let revisions = $state<StoredCutRevision[]>([]);
@@ -194,7 +194,7 @@
   const activeStockPreset = $derived(
     presetsForMarket.find((p) => p.id === stockPresetId) ?? presetsForMarket[0]!,
   );
-  const effectiveUnitPrice = $derived(customUnitPrice ?? activeStockPreset.unitPrice);
+  const effectiveUnitPrice = $derived(customUnitPrice ?? 0);
 
   let result = $state<PanelCutResult>(
     calculatePanelCutLayout({
@@ -460,7 +460,7 @@
       minReusableOffcutMm,
       allowRotation,
       parts,
-      sheetUnitPrice: effectiveUnitPrice,
+      sheetUnitPrice: customUnitPrice ?? undefined,
       edgeBandingRatePerM,
       setupFee: workshopSetupFee,
       minimumOrder: workshopMinOrder,
@@ -548,6 +548,7 @@
         packSizeLabel: `${formatMm(stockWidthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(stockHeightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
         exactLabel: `${formatArea(result.usedAreaM2, unitSystem)} net (${result.totalPieces} panels)`,
         unitPrice: effectiveUnitPrice,
+        priceEntered: customUnitPrice != null,
       },
     ];
     if (workshopQuote.edgeBandingMeters > 0) {
@@ -559,6 +560,7 @@
         packSizeLabel: "Linear run",
         exactLabel: `${formatLinear(workshopQuote.edgeBandingMeters, unitSystem)} banded`,
         unitPrice: edgeBandingRatePerM,
+        priceEntered: edgeBandingRatePerM > 0,
       });
     }
     const { totalCount, persisted } = await addItemsToActiveProject(market, "sheet-cut", items);
@@ -771,11 +773,11 @@
           <input
             type="number"
             min={0}
-            step="1"
-            value={effectiveUnitPrice}
+            step="0.01" placeholder="Price"
+            value={customUnitPrice ?? ""}
             oninput={(e) => {
-              const v = Number((e.currentTarget as HTMLInputElement).value);
-              customUnitPrice = Number.isFinite(v) ? v : null;
+              const v = e.currentTarget.valueAsNumber;
+              customUnitPrice = Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null;
             }}
             class="field-input font-mono-num w-20 px-2 py-1 text-right text-xs text-[var(--text-primary)]"
           />
@@ -1111,7 +1113,7 @@
             {result.totalSheets}
           </div>
           <div class="font-mono-num text-[11px] text-[var(--text-secondary)]">
-            Est. {currencySymbol}{(result.totalSheets * effectiveUnitPrice).toFixed(0)}
+            {customUnitPrice == null ? "Add sheet price" : currencySymbol + (result.totalSheets * effectiveUnitPrice).toFixed(2)}
           </div>
         </div>
 
@@ -1183,6 +1185,7 @@
 
         <button
           type="button"
+          disabled={customUnitPrice == null}
           onclick={handleExportClientQuotePdf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -1265,7 +1268,7 @@
             {/if}
           </div>
           <div class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            Client Total: {currencySymbol}{workshopQuote.grandTotal.toFixed(2)}
+            {customUnitPrice == null ? "Draft · add sheet price" : "Client total " + currencySymbol + workshopQuote.grandTotal.toFixed(2)}
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1312,7 +1315,7 @@
           </label>
         </div>
         <div class="font-mono-num mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-          <span>Sheets: {currencySymbol}{workshopQuote.sheetsCost.toFixed(2)}</span>
+          <span>Sheets · {customUnitPrice == null ? "Unpriced" : currencySymbol + workshopQuote.sheetsCost.toFixed(2)}</span>
           <span>
             Edge Banding: {formatLinear(workshopQuote.edgeBandingMeters, unitSystem)} ({currencySymbol}{workshopQuote.edgeBandingCost.toFixed(2)})
           </span>
@@ -1591,7 +1594,7 @@
   </section>
   <StickyEstimateBar
     headline={`${result.totalSheets} ${result.totalSheets === 1 ? "sheet" : "sheets"}`}
-    sublabel={`Client ${currencySymbol}${workshopQuote.grandTotal.toFixed(0)} · ${result.wastePercent}% waste`}
+    sublabel={`${customUnitPrice == null ? "Unpriced" : currencySymbol + workshopQuote.grandTotal.toFixed(2)} · ${result.wastePercent}% waste`}
     onAdd={handleAddToProject}
     {addedMessage}
     {embed}

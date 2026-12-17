@@ -117,7 +117,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: gutterPieces,
       purchaseUnitLabel: gutterPieces === 1 ? "length" : "lengths",
       packSizeLabel: isUs ? "10 ft section" : "3.0 m section",
-      defaultUnitPrice: raw.profile === "k6" ? 28 : 19,
+      defaultUnitPrice: 0,
       affiliateQuery: "aluminum gutter 10 ft length",
     },
     {
@@ -131,7 +131,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: downspoutSticks,
       purchaseUnitLabel: downspoutSticks === 1 ? "pipe" : "pipes",
       packSizeLabel: isUs ? "10 ft downspout" : "3.0 m downpipe",
-      defaultUnitPrice: 22,
+      defaultUnitPrice: 0,
       affiliateQuery: "aluminum gutter downspout 10 ft",
     },
     {
@@ -143,7 +143,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: Math.max(1, Math.ceil(hangersCount / 10)),
       purchaseUnitLabel: "packs",
       packSizeLabel: "10 hangers/pack",
-      defaultUnitPrice: 14,
+      defaultUnitPrice: 0,
       affiliateQuery: "hidden gutter hangers with screws",
     },
   ];
@@ -158,7 +158,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: cornersTotal,
       purchaseUnitLabel: cornersTotal === 1 ? "corner" : "corners",
       packSizeLabel: "Includes gutter seam sealer",
-      defaultUnitPrice: 12,
+      defaultUnitPrice: 0,
       affiliateQuery: "aluminum gutter inside outside corner",
     });
   }
@@ -174,7 +174,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: guardPieces,
       purchaseUnitLabel: guardPieces === 1 ? "section" : "sections",
       packSizeLabel: "4 ft (1.2 m) stainless mesh",
-      defaultUnitPrice: 9.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "stainless micro mesh gutter guard",
     });
   }
@@ -189,7 +189,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       purchaseCount: recommendedDownspouts,
       purchaseUnitLabel: recommendedDownspouts === 1 ? "block" : "blocks",
       packSizeLabel: "Heavy polymer diverter",
-      defaultUnitPrice: 14,
+      defaultUnitPrice: 0,
       affiliateQuery: "downspout splash block diverter",
     });
   }

@@ -6,7 +6,7 @@
     DrywallBoardType,
     DrywallFinishLevel,
     MarketStandard,
-    SheetPiecePlacement,
+    SheetPlacement,
   } from "@kerfkit/core";
 
   let {
@@ -32,7 +32,7 @@
     includeFinishing?: boolean;
     includeInsulation?: boolean;
     marketStandard?: MarketStandard;
-    placements: SheetPiecePlacement[];
+    placements: SheetPlacement[];
   } = $props();
 
   let containerEl = $state<HTMLDivElement | null>(null);

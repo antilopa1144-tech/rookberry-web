@@ -5,13 +5,6 @@ import DeckStudio from "../../components/studio/DeckStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/deck-calculator" },
-  { lang: "de", path: "/de/terrassenrechner" },
-  { lang: "fr", path: "/fr/calculateur-terrasse" },
-  { lang: "es", path: "/es/calculadora-tarima" },
-];
-
 const faqs = [
   {
     q: "Welcher Abstand ist für die Terrassen-Unterkonstruktion richtig?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Terrassenrechner (Dielen, UK-Balken & Clips in m) — ${SITE_CONFIG.name}`}
   description="Kostenloser Terrassenrechner im EU-Metrik-Standard: Berechne Dielenanzahl, Unterkonstruktion, Abstandhalter, Schrauben und Clips für WPC- und Holzterrassen inkl. 3D-Ansicht."
   canonicalPath="/de/terrassenrechner"
-  hreflangs={hreflangs}
   discipline="Holzbau & Terrasse"
   heading="Terrassenrechner: Dielen, Unterkonstruktion & Verschnitt (m)"
   subtitle="Berechne exakt wie viele WPC- oder Bangkirai-/Lärchen-Dielen, Lagerhölzer und Terrassenclips du brauchst — inkl. 3D-Schnittansicht und A4-PDF."

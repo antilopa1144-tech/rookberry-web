@@ -63,11 +63,11 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
     treadBoardLengthMm: 12 * MM_PER_FOOT,
     riserBoardLabel: "1×8 Riser Trim Boards (12')",
     defaultPrices: {
-      stringerBoard: 34,
-      treadBoard: 19,
-      riserBoard: 16,
-      hanger: 4.5,
-      screwBox: 28,
+      stringerBoard: 0,
+      treadBoard: 0,
+      riserBoard: 0,
+      hanger: 0,
+      screwBox: 0,
     },
   },
   uk: {
@@ -93,11 +93,11 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
     treadBoardLengthMm: 3600,
     riserBoardLabel: "22×200 mm Riser Boards (3.6 m)",
     defaultPrices: {
-      stringerBoard: 32,
-      treadBoard: 16,
-      riserBoard: 15,
-      hanger: 4.0,
-      screwBox: 22,
+      stringerBoard: 0,
+      treadBoard: 0,
+      riserBoard: 0,
+      hanger: 0,
+      screwBox: 0,
     },
   },
   eu: {
@@ -123,11 +123,11 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
     treadBoardLengthMm: 4000,
     riserBoardLabel: "20×190 mm Riser Boards (4.0 m)",
     defaultPrices: {
-      stringerBoard: 36,
-      treadBoard: 18,
-      riserBoard: 16,
-      hanger: 4.2,
-      screwBox: 24,
+      stringerBoard: 0,
+      treadBoard: 0,
+      riserBoard: 0,
+      hanger: 0,
+      screwBox: 0,
     },
   },
 };
@@ -392,7 +392,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: totalStringerBoards,
       purchaseUnitLabel: totalStringerBoards === 1 ? "board" : "boards",
       packSizeLabel: formatMm(recommendedStockLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.stringerBoard,
+      defaultUnitPrice: 0,
       affiliateQuery: "2x12 treated lumber stringer",
     },
     {
@@ -404,7 +404,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: treadBoards,
       purchaseUnitLabel: treadBoards === 1 ? "board" : "boards",
       packSizeLabel: formatMm(std.treadBoardLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.treadBoard,
+      defaultUnitPrice: 0,
       affiliateQuery: "decking board stair tread",
     },
     {
@@ -416,7 +416,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: stringerCount,
       purchaseUnitLabel: stringerCount === 1 ? "pc" : "pcs",
       packSizeLabel: "1 each",
-      defaultUnitPrice: std.defaultPrices.hanger,
+      defaultUnitPrice: 0,
       affiliateQuery: "stair stringer connector bracket",
     },
   ];
@@ -432,7 +432,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: riserBoards,
       purchaseUnitLabel: riserBoards === 1 ? "board" : "boards",
       packSizeLabel: formatMm(std.treadBoardLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.riserBoard,
+      defaultUnitPrice: 0,
       affiliateQuery: "1x8 stair riser board",
     });
   }
@@ -448,7 +448,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     purchaseCount: Math.max(1, screwPack.count),
     purchaseUnitLabel: screwPack.count === 1 ? "box" : "boxes",
     packSizeLabel: screwPack.option.label,
-    defaultUnitPrice: std.defaultPrices.screwBox,
+    defaultUnitPrice: 0,
     affiliateQuery: "structural stair screws",
   });
 
@@ -468,7 +468,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: handrailSides,
       purchaseUnitLabel: handrailSides === 1 ? "run" : "runs",
       packSizeLabel: `${postsCount} posts + ${balusterCount} balusters`,
-      defaultUnitPrice: 95,
+      defaultUnitPrice: 0,
       affiliateQuery: "exterior deck stair handrail baluster kit",
     });
   }
@@ -490,7 +490,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       purchaseCount: landingPadBags,
       purchaseUnitLabel: landingPadBags === 1 ? "bag" : "bags",
       packSizeLabel: raw.marketStandard === "us" ? "80 lb bag" : "25 kg bag",
-      defaultUnitPrice: raw.marketStandard === "us" ? 6.5 : 7.2,
+      defaultUnitPrice: 0,
       affiliateQuery: "concrete mix 80 lb bag stair landing pad",
     });
   }

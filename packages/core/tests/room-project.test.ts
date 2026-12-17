@@ -26,7 +26,7 @@ describe("computeRoomProject (Single Measurement -> 8 Connected Trades)", () => 
     expect(allEight.trades).toHaveLength(8);
     expect(allEight.trades.every((t) => t.enabled)).toBe(true);
     expect(allEight.combinedMaterials.length).toBeGreaterThan(15);
-    expect(allEight.estimatedTotalCost).toBeGreaterThan(0);
+    expect(allEight.estimatedTotalCost).toBe(0);
 
     // Every trade deep link must decode back to a valid share payload
     for (const trade of allEight.trades) {
@@ -58,7 +58,7 @@ describe("computeRoomProject (Single Measurement -> 8 Connected Trades)", () => 
     });
 
     expect(wallsOnly.combinedMaterials.length).toBeLessThan(defaultFour.combinedMaterials.length);
-    expect(wallsOnly.estimatedTotalCost).toBeLessThan(defaultFour.estimatedTotalCost);
+    expect(wallsOnly.estimatedTotalCost).toBe(0);
     expect(wallsOnly.combinedMaterials.some((m) => m.id.startsWith("rp-tile-"))).toBe(false);
     expect(wallsOnly.combinedMaterials.some((m) => m.id.startsWith("rp-trim-"))).toBe(false);
   });

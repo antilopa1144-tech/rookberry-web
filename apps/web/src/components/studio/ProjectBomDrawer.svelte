@@ -24,7 +24,7 @@
   const paperFormat = $derived(REGION_PRESETS[projectMarket].paperFormat);
   const markupMult = $derived(previewMode === "client" ? 1.15 : 1);
   const subtotal = $derived(
-    items.reduce((sum, item) => sum + item.purchaseCount * item.unitPrice * markupMult, 0),
+    items.reduce((sum, item) => sum + item.purchaseCount * (item.priceEntered ? item.unitPrice : 0) * markupMult, 0),
   );
 
   async function loadActiveBom() {
@@ -137,7 +137,7 @@
             {items.length} line {items.length === 1 ? "item" : "items"} · {previewMode === "client" ? "+15% Client Bid" : "Store Cost"}
           </div>
           <div class="font-mono-num text-2xl font-bold text-[var(--accent-brass)]">
-            {currencySymbol}{subtotal.toFixed(0)}
+            {items.some(i => !i.priceEntered) ? "Draft · add prices" : currencySymbol + subtotal.toFixed(2)}
           </div>
         </div>
 
@@ -197,7 +197,7 @@
 
               <div class="flex shrink-0 items-center gap-2">
                 <span class="font-mono-num font-bold text-[var(--text-primary)]">
-                  {currencySymbol}{(item.purchaseCount * item.unitPrice * markupMult).toFixed(0)}
+                  {item.priceEntered ? currencySymbol + (item.purchaseCount * item.unitPrice * markupMult).toFixed(2) : "—"}
                 </span>
                 <button
                   type="button"

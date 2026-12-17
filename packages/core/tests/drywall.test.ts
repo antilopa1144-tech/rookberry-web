@@ -66,7 +66,7 @@ describe("computeDrywall", () => {
     const mudQ4 = q4.materials.find((m) => m.id === "joint-compound")!;
     expect(mudQ4.purchaseCount).toBeGreaterThanOrEqual(mudQ2.purchaseCount);
     expect(q4.materials[0]?.name).toContain("Moisture-Resistant");
-    expect(q4.materials[0]?.defaultUnitPrice).toBeGreaterThan(q2.materials[0]!.defaultUnitPrice);
+    expect([...q4.materials, ...q2.materials].every(item => item.defaultUnitPrice === 0)).toBe(true);
     expect(q4.materials.some((m) => m.id === "corner-beads")).toBe(true);
     expect(q4.materials.some((m) => m.id === "acoustic-insulation")).toBe(true);
   });

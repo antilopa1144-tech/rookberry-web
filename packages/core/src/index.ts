@@ -40,6 +40,7 @@ export * from "./calculators/insulation";
 export * from "./calculators/paver-patio";
 export * from "./calculators/hvac";
 export * from "./calculators/ai-takeoff";
+export * from "./calculators/agent-executor";
 export * from "./calculators/baseboard-trim";
 export * from "./calculators/siding";
 export * from "./calculators/flooring";

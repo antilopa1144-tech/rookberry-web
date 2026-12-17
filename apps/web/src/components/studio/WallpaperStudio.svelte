@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice } from "../../lib/pricing";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -108,7 +109,8 @@
         purchaseUnitLabel: m.purchaseUnitLabel,
         packSizeLabel: m.packSizeLabel,
         exactLabel: m.exactQtyLabel,
-        unitPrice: m.defaultUnitPrice,
+        unitPrice: customPrices[m.id] ?? 0,
+        priceEntered: customPrices[m.id] != null,
       })),
     );
     if (persisted) {
@@ -160,6 +162,15 @@
   });
 
   const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
+  let customPrices = $state<Record<string, number>>({});
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+  let priceMarket = $state("");
+  $effect(() => {
+    if (priceMarket !== market) {
+      priceMarket = market;
+      customPrices = {};
+    }
+  });
 </script>
 
 <div class="studio-workbench">
@@ -316,7 +327,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-base font-bold text-[var(--text-primary)]">Material Order Schedule</h2>
           <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            Est. {currencySymbol}{result.estimatedCost.toFixed(0)}
+            {pricing.label}
           </span>
         </div>
 
@@ -334,7 +345,11 @@
                   {item.purchaseCount} {item.purchaseUnitLabel}
                 </div>
                 <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-                  ~{currencySymbol}{(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}
+                  <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`} value={customPrices[item.id] ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                  class="field-input font-mono-num w-20 rounded-md px-2 py-1 text-right text-xs" />
+                {lineAmount(currencySymbol, item.purchaseCount, customPrices[item.id])}
                 </div>
               </div>
             </div>
@@ -364,7 +379,7 @@
           {result.rollsToOrder} rolls
         </div>
         <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-          {result.netDrops} drops · {result.dropsPerRoll} drops/roll · ~{currencySymbol}{result.estimatedCost.toFixed(0)}
+          {result.netDrops} drops · {result.dropsPerRoll} drops/roll · {pricing.label}
         </div>
       </div>
 
@@ -417,23 +432,20 @@
       <div class="grid grid-cols-2 gap-3">
         <SmartDimensionInput
           label={input.mode === "accent_wall" ? "Wall Width" : "Room Length"}
-          valueMm={input.roomLengthMm}
+          bind:valueMm={input.roomLengthMm}
           {unitSystem}
-          onChange={(mm) => (input.roomLengthMm = mm)}
         />
         {#if input.mode === "room"}
           <SmartDimensionInput
             label="Room Width"
-            valueMm={input.roomWidthMm}
+            bind:valueMm={input.roomWidthMm}
             {unitSystem}
-            onChange={(mm) => (input.roomWidthMm = mm)}
           />
         {/if}
         <SmartDimensionInput
           label="Ceiling / Wall Height"
-          valueMm={input.wallHeightMm}
+          bind:valueMm={input.wallHeightMm}
           {unitSystem}
-          onChange={(mm) => (input.wallHeightMm = mm)}
         />
       </div>
 
@@ -460,9 +472,8 @@
         {#if input.matchType !== "free"}
           <SmartDimensionInput
             label="Pattern Repeat Height"
-            valueMm={input.patternRepeatMm}
+            bind:valueMm={input.patternRepeatMm}
             {unitSystem}
-            onChange={(mm) => (input.patternRepeatMm = mm)}
           />
         {/if}
       </div>
@@ -560,7 +571,7 @@
 
   <StickyEstimateBar
     headline={`${result.rollsToOrder} rolls`}
-    sublabel={`${result.netDrops} drops · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
+    sublabel={`${result.netDrops} drops · ${pricing.label}`}
     onAdd={handleAddToBom}
     {addedMessage}
     {embed}

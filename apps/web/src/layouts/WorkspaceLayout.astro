@@ -1,7 +1,7 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import { SITE_CONFIG } from "@kerfkit/core";
-import { buildBreadcrumbSchema } from "../lib/seo-schema";
+import { buildBreadcrumbSchema, calculatorAlternates } from "../lib/seo-schema";
 import RegionalBar from "../components/studio/RegionalBar.svelte";
 import StudioSidebar from "../components/studio/StudioSidebar.svelte";
 import RelatedResources from "../components/RelatedResources.astro";
@@ -35,7 +35,7 @@ const {
   subtitle = "",
   noindex = false,
   lang = "en",
-  hreflangs = [],
+  hreflangs = calculatorAlternates(canonicalPath),
   jsonLd,
   maxWidthClass = "max-w-[1440px]",
 } = Astro.props;

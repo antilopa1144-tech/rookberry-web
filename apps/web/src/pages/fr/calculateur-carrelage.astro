@@ -5,14 +5,6 @@ import TileStudio from "../../components/studio/TileStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/tile-calculator" },
-  { lang: "de", path: "/de/fliesenrechner" },
-  { lang: "fr", path: "/fr/calculateur-carrelage" },
-  { lang: "es", path: "/es/calculadora-azulejos" },
-  { lang: "pl", path: "/pl/kalkulator-plytek" },
-];
-
 const faqs = [
   {
     q: "Quelle marge de chute ajouter pour du carrelage ?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Calculateur Carrelage 2D/3D (Nombre de Carreaux, Colle C2 & Joints) — ${SITE_CONFIG.name}`}
   description="Calculez le nombre exact de cartons de carrelage, sacs de colle C2 et mortier de joint avec calepinage 2D, vue 3D écorchée et liste d'achats PDF A4."
   canonicalPath="/fr/calculateur-carrelage"
-  hreflangs={hreflangs}
   discipline="Carrelage & Sols"
   heading="Calculateur Carrelage : Calepinage, Colle C2 & Joints"
   subtitle="Visualisez chaque coupe en plan 2D ou maquette 3D en coupe (chape + double encollage + carreaux) et exportez votre devis en français."

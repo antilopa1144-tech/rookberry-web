@@ -5,14 +5,6 @@ import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/concrete-calculator" },
-  { lang: "de", path: "/de/betonrechner" },
-  { lang: "fr", path: "/fr/calculateur-beton" },
-  { lang: "es", path: "/es/calculadora-hormigon" },
-  { lang: "pl", path: "/pl/kalkulator-betonu" },
-];
-
 const faqs = [
   {
     q: "¿Cuántos sacos de hormigón de 25 kg se necesitan para 1 m³?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Calculadora de Hormigón (m³, Sacos de 25 kg y Ferralla) — ${SITE_CONFIG.name}`}
   description="Calcula volumen exacto de hormigón en m³, número de sacos de 25 kg, mallazo de acero y encachado de grava para soleras, zapatas y escaleras con vista 3D."
   canonicalPath="/es/calculadora-hormigon"
-  hreflangs={hreflangs}
   discipline="Hormigón y Cimentación"
   heading="Calculadora de Hormigón: m³, Sacos de 25 kg y Ferralla"
   subtitle="Calcula soleras, zapatas corridas, pilares y escalones en sistema métrico con modelo 3D seccionado y exportación PDF A4."

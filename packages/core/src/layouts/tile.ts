@@ -45,7 +45,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9.5,
         defaultGroutMm: 0.125 * MM_PER_INCH, // 1/8"
         boxCoverageM2: 1.44, // 15.5 sq ft
-        pricePerBox: 46,
+        pricePerBox: 0,
       },
       {
         id: "us-12x12",
@@ -55,7 +55,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 8,
         defaultGroutMm: 0.1875 * MM_PER_INCH, // 3/16"
         boxCoverageM2: 1.394, // 15 sq ft
-        pricePerBox: 34,
+        pricePerBox: 0,
       },
       {
         id: "us-3x6-subway",
@@ -65,7 +65,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 7.5,
         defaultGroutMm: 0.125 * MM_PER_INCH,
         boxCoverageM2: 1.161, // 12.5 sq ft
-        pricePerBox: 29,
+        pricePerBox: 0,
       },
       {
         id: "us-6x36-plank",
@@ -75,7 +75,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9.5,
         defaultGroutMm: 0.125 * MM_PER_INCH,
         boxCoverageM2: 1.394, // 15 sq ft
-        pricePerBox: 52,
+        pricePerBox: 0,
       },
       {
         id: "us-24x24",
@@ -85,21 +85,21 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 10,
         defaultGroutMm: 0.125 * MM_PER_INCH,
         boxCoverageM2: 1.44,
-        pricePerBox: 56,
+        pricePerBox: 0,
       },
     ],
     defaultTileId: "us-12x24",
     adhesiveBagKg: 22.68, // 50 lb thinset bag
     adhesiveBagLabel: "50 lb Modified Thinset Bag",
     groutBags: [
-      { weightKg: 4.536, label: "10 lb Sanded Grout Bag", unitPrice: 18 },
-      { weightKg: 11.34, label: "25 lb Sanded Grout Bag", unitPrice: 32 },
+      { weightKg: 4.536, label: "10 lb Sanded Grout Bag", unitPrice: 0 },
+      { weightKg: 11.34, label: "25 lb Sanded Grout Bag", unitPrice: 0 },
     ],
     spacersPackCount: 250,
     spacersPackLabel: "250-ct Tile Spacers / Clips",
     defaultPrices: {
-      adhesiveBag: 24,
-      spacersPack: 9,
+      adhesiveBag: 0,
+      spacersPack: 0,
     },
   },
   uk: {
@@ -113,7 +113,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9,
         defaultGroutMm: 3,
         boxCoverageM2: 1.44,
-        pricePerBox: 38,
+        pricePerBox: 0,
       },
       {
         id: "uk-600x600",
@@ -123,7 +123,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 10,
         defaultGroutMm: 3,
         boxCoverageM2: 1.44,
-        pricePerBox: 44,
+        pricePerBox: 0,
       },
       {
         id: "uk-100x300",
@@ -133,7 +133,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 7.5,
         defaultGroutMm: 2.5,
         boxCoverageM2: 1.0,
-        pricePerBox: 26,
+        pricePerBox: 0,
       },
       {
         id: "uk-200x1200",
@@ -143,21 +143,21 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9.5,
         defaultGroutMm: 3,
         boxCoverageM2: 1.44,
-        pricePerBox: 48,
+        pricePerBox: 0,
       },
     ],
     defaultTileId: "uk-300x600",
     adhesiveBagKg: 20,
     adhesiveBagLabel: "20 kg Flexible Tile Adhesive",
     groutBags: [
-      { weightKg: 2.5, label: "2.5 kg Tile Grout Bag", unitPrice: 12 },
-      { weightKg: 5, label: "5 kg Tile Grout Bag", unitPrice: 20 },
+      { weightKg: 2.5, label: "2.5 kg Tile Grout Bag", unitPrice: 0 },
+      { weightKg: 5, label: "5 kg Tile Grout Bag", unitPrice: 0 },
     ],
     spacersPackCount: 250,
     spacersPackLabel: "250-pk Tile Spacers",
     defaultPrices: {
-      adhesiveBag: 22,
-      spacersPack: 8,
+      adhesiveBag: 0,
+      spacersPack: 0,
     },
   },
   eu: {
@@ -171,7 +171,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9,
         defaultGroutMm: 3,
         boxCoverageM2: 1.44,
-        pricePerBox: 36,
+        pricePerBox: 0,
       },
       {
         id: "eu-600x600",
@@ -181,7 +181,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 10,
         defaultGroutMm: 2,
         boxCoverageM2: 1.44,
-        pricePerBox: 42,
+        pricePerBox: 0,
       },
       {
         id: "eu-200x1200",
@@ -191,7 +191,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 9.5,
         defaultGroutMm: 2.5,
         boxCoverageM2: 1.44,
-        pricePerBox: 46,
+        pricePerBox: 0,
       },
       {
         id: "eu-100x200",
@@ -201,21 +201,21 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileThicknessMm: 7.5,
         defaultGroutMm: 2.5,
         boxCoverageM2: 1.0,
-        pricePerBox: 24,
+        pricePerBox: 0,
       },
     ],
     defaultTileId: "eu-300x600",
     adhesiveBagKg: 25,
     adhesiveBagLabel: "25 kg C2TE S1 Tile Adhesive",
     groutBags: [
-      { weightKg: 2, label: "2 kg Flexible Grout Bag", unitPrice: 11 },
-      { weightKg: 5, label: "5 kg Flexible Grout Bag", unitPrice: 21 },
+      { weightKg: 2, label: "2 kg Flexible Grout Bag", unitPrice: 0 },
+      { weightKg: 5, label: "5 kg Flexible Grout Bag", unitPrice: 0 },
     ],
     spacersPackCount: 250,
     spacersPackLabel: "250-pk Tile Spacers",
     defaultPrices: {
-      adhesiveBag: 21,
-      spacersPack: 8,
+      adhesiveBag: 0,
+      spacersPack: 0,
     },
   },
 };
@@ -552,7 +552,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       purchaseCount: activeScenario.purchaseBoxes,
       purchaseUnitLabel: activeScenario.purchaseBoxes === 1 ? "box" : "boxes",
       packSizeLabel: `${formatArea(boxCoverageM2, raw.unitSystem)}/box`,
-      defaultUnitPrice: tilePreset.pricePerBox,
+      defaultUnitPrice: 0,
       affiliateQuery: `${tilePreset.label} floor tile`,
     },
   ];
@@ -587,7 +587,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         purchaseCount: adhesiveBags,
         purchaseUnitLabel: adhesiveBags === 1 ? "bag" : "bags",
         packSizeLabel: formatMass(std.adhesiveBagKg, raw.marketStandard),
-        defaultUnitPrice: std.defaultPrices.adhesiveBag,
+        defaultUnitPrice: 0,
         affiliateQuery: std.adhesiveBagLabel,
       },
       {
@@ -599,7 +599,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         purchaseCount: Math.max(1, groutPlan.count),
         purchaseUnitLabel: groutPlan.count === 1 ? "bag" : "bags",
         packSizeLabel: groutPlan.option.label,
-        defaultUnitPrice: groutPlan.option.unitPrice ?? std.groutBags[0]!.unitPrice,
+        defaultUnitPrice: 0,
         affiliateQuery: "tile grout bag",
       },
       {
@@ -611,7 +611,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         purchaseCount: spacerPacks,
         purchaseUnitLabel: spacerPacks === 1 ? "pack" : "packs",
         packSizeLabel: `${std.spacersPackCount} pcs/pack`,
-        defaultUnitPrice: std.defaultPrices.spacersPack,
+        defaultUnitPrice: 0,
         affiliateQuery: "tile spacers leveling clips",
       },
     );
@@ -628,7 +628,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         purchaseCount: clipPlan,
         purchaseUnitLabel: clipPlan === 1 ? "bag" : "bags",
         packSizeLabel: "100 clips/bag",
-        defaultUnitPrice: 14,
+        defaultUnitPrice: 0,
         affiliateQuery: "tile leveling system clips wedges",
       });
     }
@@ -645,7 +645,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         purchaseCount: caulkTubes,
         purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
         packSizeLabel: "10.1 oz / 300 ml",
-        defaultUnitPrice: 14,
+        defaultUnitPrice: 0,
         affiliateQuery: "100 silicone sanded tile caulk",
       });
     }
@@ -665,7 +665,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       purchaseCount: membraneUnits,
       purchaseUnitLabel: membraneUnits === 1 ? "roll" : "rolls",
       packSizeLabel: raw.marketStandard === "us" ? "54 sq ft roll" : "5.0 m² roll",
-      defaultUnitPrice: raw.marketStandard === "us" ? 96 : 68,
+      defaultUnitPrice: 0,
       affiliateQuery: "tile uncoupling waterproofing membrane roll",
     });
   }
@@ -682,7 +682,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       purchaseCount: trimPieces,
       purchaseUnitLabel: trimPieces === 1 ? "profile" : "profiles",
       packSizeLabel: raw.marketStandard === "us" ? "8 ft strip" : "2.5 m strip",
-      defaultUnitPrice: 24,
+      defaultUnitPrice: 0,
       affiliateQuery: "brushed aluminum tile edge trim profile",
     });
   }

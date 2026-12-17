@@ -5,13 +5,6 @@ import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/drywall-calculator" },
-  { lang: "de", path: "/de/trockenbaurechner" },
-  { lang: "fr", path: "/fr/calculateur-placo" },
-  { lang: "es", path: "/es/calculadora-pladur" },
-];
-
 const faqs = [
   {
     q: "¿Cuántos m² cubre una placa de pladur estándar?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Calculadora de Pladur PYL (Placas 1200×2000 mm, Pasta y Cinta) — ${SITE_CONFIG.name}`}
   description="Calculadora gratuita de tabiquería seca y pladur (PYL): placas estándar o hidrófugas, deducción de huecos, cinta de juntas, pasta y tornillería con plano de despiece y PDF A4."
   canonicalPath="/es/calculadora-pladur"
-  hreflangs={hreflangs}
   discipline="Tabiquería Seca y Pladur"
   heading="Calculadora de Pladur PYL: Placas, Pasta de Juntas y Tornillos"
   subtitle="Obtén el número exacto de placas de yeso laminado, pasta según nivel de acabado (Q1–Q4), cinta y tornillos autoperforantes — con exportación PDF A4."

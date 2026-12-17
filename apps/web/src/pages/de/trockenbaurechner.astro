@@ -5,13 +5,6 @@ import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/drywall-calculator" },
-  { lang: "de", path: "/de/trockenbaurechner" },
-  { lang: "fr", path: "/fr/calculateur-placo" },
-  { lang: "es", path: "/es/calculadora-pladur" },
-];
-
 const faqs = [
   {
     q: "Wie viel m² hat eine gängige GKB-Einmannplatte?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Trockenbaurechner (GKB 1250×2000 mm & Spachtel Q1–Q4) — ${SITE_CONFIG.name}`}
   description="Kostenloser Trockenbaurechner nach DIN 18181: Berechne Gipskartonplatten (1250×2000 mm), Fugenfüller Q1–Q4, Bewehrungsband, Schrauben und Aussparungen."
   canonicalPath="/de/trockenbaurechner"
-  hreflangs={hreflangs}
   discipline="Trockenbau & Innenausbau"
   heading="Trockenbaurechner: Gipskartonplatten, CW/UW & Q1–Q4"
   subtitle="Berechne Plattenanzahl (1250×2000 mm oder 1250×2600 mm), Schnellbauschrauben, Spachtelmasse nach Qualitätsstufe und Verlegeplan als A4-PDF."

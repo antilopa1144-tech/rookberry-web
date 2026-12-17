@@ -265,7 +265,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: boxes,
           purchaseUnitLabel: boxes === 1 ? "box" : "boxes",
           packSizeLabel: isUs ? "24 sq ft/box" : "2.13 m²/pack",
-          defaultUnitPrice: isUs ? 68 : 48,
+          defaultUnitPrice: 0,
           affiliateQuery: "lvp flooring",
         });
         break;
@@ -286,7 +286,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: boxes,
             purchaseUnitLabel: boxes === 1 ? "box" : "boxes",
             packSizeLabel: isUs ? "15 sq ft/box" : "1.44 m²/box",
-            defaultUnitPrice: isUs ? 44 : 36,
+            defaultUnitPrice: 0,
             affiliateQuery: "porcelain floor tile",
           },
           {
@@ -299,7 +299,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: mortarBags,
             purchaseUnitLabel: mortarBags === 1 ? "bag" : "bags",
             packSizeLabel: isUs ? "50 lb bag" : "20 kg bag",
-            defaultUnitPrice: isUs ? 24 : 18,
+            defaultUnitPrice: 0,
             affiliateQuery: "thinset mortar",
           },
         );
@@ -320,7 +320,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: tins,
           purchaseUnitLabel: isUs ? (tins === 1 ? "gal" : "gals") : tins === 1 ? "tin" : "tins",
           packSizeLabel: isUs ? "350 sq ft/gal" : "30 m²/tin",
-          defaultUnitPrice: isUs ? 42 : 34,
+          defaultUnitPrice: 0,
           affiliateQuery: "ceiling paint",
         });
         break;
@@ -339,7 +339,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: sheets,
           purchaseUnitLabel: sheets === 1 ? "sheet" : "sheets",
           packSizeLabel: isUs ? "32 sq ft/sheet" : "2.88 m²/sheet",
-          defaultUnitPrice: isUs ? 18 : 13,
+          defaultUnitPrice: 0,
           affiliateQuery: "drywall sheet",
         });
         break;
@@ -359,7 +359,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: bags,
           purchaseUnitLabel: bags === 1 ? "bag" : "bags",
           packSizeLabel: isUs ? "80 lb = 0.6 cu ft" : "25 kg = 12.5 L",
-          defaultUnitPrice: isUs ? 7.25 : 6.2,
+          defaultUnitPrice: 0,
           affiliateQuery: "concrete mix bag",
         });
         break;
@@ -378,7 +378,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: bundles,
           purchaseUnitLabel: bundles === 1 ? "bundle" : "bundles",
           packSizeLabel: isUs ? "33.3 sq ft" : "3.0 m²",
-          defaultUnitPrice: isUs ? 41 : 36,
+          defaultUnitPrice: 0,
           affiliateQuery: "roof shingles",
         });
         break;
@@ -401,7 +401,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: sheets,
             purchaseUnitLabel: sheets === 1 ? "sheet" : "sheets",
             packSizeLabel: isUs ? "32 sq ft/sheet" : "2.88 m²/sheet",
-            defaultUnitPrice: isUs ? 15.5 : 11.5,
+            defaultUnitPrice: 0,
             affiliateQuery: "drywall panel",
           },
           {
@@ -414,7 +414,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: studs,
             purchaseUnitLabel: studs === 1 ? "stud" : "studs",
             packSizeLabel: isUs ? "8 ft length" : "2.4 m length",
-            defaultUnitPrice: isUs ? 4.8 : 5.2,
+            defaultUnitPrice: 0,
             affiliateQuery: "2x4 framing stud",
           },
         );
@@ -435,7 +435,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: tins,
           purchaseUnitLabel: isUs ? (tins === 1 ? "gal" : "gals") : tins === 1 ? "tin" : "tins",
           packSizeLabel: isUs ? "350 sq ft/gal" : "30 m²/tin",
-          defaultUnitPrice: isUs ? 48 : 38,
+          defaultUnitPrice: 0,
           affiliateQuery: "interior wall paint",
         });
         break;
@@ -454,7 +454,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: sticks,
           purchaseUnitLabel: sticks === 1 ? "stick" : "sticks",
           packSizeLabel: isUs ? "8 ft/stick" : "2.4 m/length",
-          defaultUnitPrice: isUs ? 14 : 11,
+          defaultUnitPrice: 0,
           affiliateQuery: "baseboard moulding",
         });
         break;
@@ -475,7 +475,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: bays,
             purchaseUnitLabel: bays === 1 ? "bay" : "bays",
             packSizeLabel: isUs ? "8 ft span" : "1.83 m span",
-            defaultUnitPrice: isUs ? 74 : 52,
+            defaultUnitPrice: 0,
             affiliateQuery: "wood fence panel",
           },
           {
@@ -488,7 +488,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
             purchaseCount: posts,
             purchaseUnitLabel: posts === 1 ? "post" : "posts",
             packSizeLabel: isUs ? "8 ft post" : "2.4 m post",
-            defaultUnitPrice: isUs ? 16 : 14,
+            defaultUnitPrice: 0,
             affiliateQuery: "4x4 fence post",
           },
         );
@@ -508,7 +508,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: sections,
           purchaseUnitLabel: sections === 1 ? "length" : "lengths",
           packSizeLabel: isUs ? "10 ft/length" : "4.0 m/length",
-          defaultUnitPrice: isUs ? 22 : 16,
+          defaultUnitPrice: 0,
           affiliateQuery: "aluminum gutter section",
         });
         break;
@@ -525,7 +525,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: b.count,
           purchaseUnitLabel: b.count === 1 ? "fixture" : "fixtures",
           packSizeLabel: "1 fixture each",
-          defaultUnitPrice: isUs ? 24 : 18,
+          defaultUnitPrice: 0,
           affiliateQuery: "recessed led downlight",
         });
         break;
@@ -542,7 +542,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: b.count,
           purchaseUnitLabel: b.count === 1 ? "set" : "sets",
           packSizeLabel: "Outlet + box + plate",
-          defaultUnitPrice: isUs ? 11 : 12,
+          defaultUnitPrice: 0,
           affiliateQuery: "duplex receptacle kit",
         });
         break;
@@ -559,7 +559,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: b.count,
           purchaseUnitLabel: b.count === 1 ? "door" : "doors",
           packSizeLabel: "Complete door unit",
-          defaultUnitPrice: isUs ? 215 : 175,
+          defaultUnitPrice: 0,
           affiliateQuery: "interior prehung door",
         });
         break;
@@ -576,7 +576,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
           purchaseCount: b.count,
           purchaseUnitLabel: b.count === 1 ? "post" : "posts",
           packSizeLabel: "Post + footing mix",
-          defaultUnitPrice: isUs ? 32 : 26,
+          defaultUnitPrice: 0,
           affiliateQuery: "deck structural post",
         });
         break;

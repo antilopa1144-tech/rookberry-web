@@ -174,7 +174,7 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       purchaseCount: actualCount,
       purchaseUnitLabel: actualCount === 1 ? "fixture" : "fixtures",
       packSizeLabel: `${fixtureLumens} lm LED`,
-      defaultUnitPrice: 22,
+      defaultUnitPrice: 0,
       affiliateQuery: "6 inch led recessed wafer light",
     },
   ];
@@ -193,7 +193,7 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       purchaseCount: wireRolls,
       purchaseUnitLabel: wireRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "250 ft coil" : "50 m coil",
-      defaultUnitPrice: isUs ? 92 : 48,
+      defaultUnitPrice: 0,
       affiliateQuery: "14/2 nm-b electrical wire",
     });
   }
@@ -208,7 +208,7 @@ export function computeLighting(raw: LightingCalculatorInput): LightingCalculato
       purchaseCount: 1,
       purchaseUnitLabel: "switch",
       packSizeLabel: "Single pole / 3-way",
-      defaultUnitPrice: 26,
+      defaultUnitPrice: 0,
       affiliateQuery: "led dimmer wall switch",
     });
   }

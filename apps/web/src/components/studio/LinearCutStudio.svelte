@@ -200,7 +200,7 @@
         purchaseUnitLabel: result.stockCount === 1 ? "board" : "boards",
         packSizeLabel: formatMm(stockLengthMm, unitSystem),
         exactLabel: `${formatLinear(result.exactLengthM, unitSystem)} net (${result.partCount} cuts)`,
-        unitPrice: market === "us" ? 5.5 : 6.0,
+        unitPrice: 0,
       },
     ]);
     regionStore.setBomCount(totalCount);

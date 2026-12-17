@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice } from "../../lib/pricing";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -153,7 +154,8 @@
         purchaseUnitLabel: m.purchaseUnitLabel,
         packSizeLabel: m.packSizeLabel,
         exactLabel: m.exactQtyLabel,
-        unitPrice: m.defaultUnitPrice,
+        unitPrice: customPrices[m.id] ?? 0,
+        priceEntered: customPrices[m.id] != null,
       })),
     );
     if (persisted) {
@@ -206,6 +208,15 @@
 
   const PATTERN_OPTIONS: FlooringPattern[] = ["random", "third", "half", "diagonal", "herringbone"];
   const WASTE_OPTIONS: ScenarioId[] = ["tight", "recommended", "safe"];
+  let customPrices = $state<Record<string, number>>({});
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+  let priceMarket = $state("");
+  $effect(() => {
+    if (priceMarket !== market) {
+      priceMarket = market;
+      customPrices = {};
+    }
+  });
 </script>
 
 <div class="studio-workbench">
@@ -392,7 +403,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-base font-bold text-[var(--text-primary)]">Material Order Schedule</h2>
           <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            Est. {currencySymbol}{result.estimatedCost.toFixed(0)}
+            {pricing.label}
           </span>
         </div>
 
@@ -410,7 +421,11 @@
                   {item.purchaseCount} {item.purchaseUnitLabel}
                 </div>
                 <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-                  ~{currencySymbol}{(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}
+                  <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`} value={customPrices[item.id] ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                  class="field-input font-mono-num w-20 rounded-md px-2 py-1 text-right text-xs" />
+                {lineAmount(currencySymbol, item.purchaseCount, customPrices[item.id])}
                 </div>
               </div>
             </div>
@@ -441,7 +456,7 @@
             {result.boxesToOrder} {result.activeScenario.unitLabel}
           </div>
           <div class="font-mono-num text-xs text-[var(--text-secondary)]">
-            Covers {formatArea(result.totalCoverageM2, unitSystem)} · ~{currencySymbol}{result.estimatedCost.toFixed(0)}
+            Covers {formatArea(result.totalCoverageM2, unitSystem)} · {pricing.label}
           </div>
         </div>
       </div>
@@ -496,15 +511,13 @@
         <div class="grid grid-cols-2 gap-3">
           <SmartDimensionInput
             label="Room Length"
-            valueMm={input.roomLengthMm}
+            bind:valueMm={input.roomLengthMm}
             {unitSystem}
-            onChange={(mm) => (input.roomLengthMm = mm)}
           />
           <SmartDimensionInput
             label="Room Width"
-            valueMm={input.roomWidthMm}
+            bind:valueMm={input.roomWidthMm}
             {unitSystem}
-            onChange={(mm) => (input.roomWidthMm = mm)}
           />
         </div>
 
@@ -512,15 +525,13 @@
           <div class="grid grid-cols-2 gap-3">
             <SmartDimensionInput
               label="Cutout Length"
-              valueMm={input.cutoutLengthMm}
+              bind:valueMm={input.cutoutLengthMm}
               {unitSystem}
-              onChange={(mm) => (input.cutoutLengthMm = mm)}
             />
             <SmartDimensionInput
               label="Cutout Width"
-              valueMm={input.cutoutWidthMm}
+              bind:valueMm={input.cutoutWidthMm}
               {unitSystem}
-              onChange={(mm) => (input.cutoutWidthMm = mm)}
             />
           </div>
         {/if}
@@ -669,7 +680,7 @@
 
   <StickyEstimateBar
     headline={`${result.boxesToOrder} ${result.activeScenario.unitLabel}`}
-    sublabel={`${formatArea(result.netAreaM2, unitSystem)} · ~${currencySymbol}${result.estimatedCost.toFixed(0)}`}
+    sublabel={`${formatArea(result.netAreaM2, unitSystem)} · ${pricing.label}`}
     onAdd={handleAddToBom}
     {addedMessage}
     {embed}

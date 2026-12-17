@@ -5,14 +5,6 @@ import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/concrete-calculator" },
-  { lang: "de", path: "/de/betonrechner" },
-  { lang: "fr", path: "/fr/calculateur-beton" },
-  { lang: "es", path: "/es/calculadora-hormigon" },
-  { lang: "pl", path: "/pl/kalkulator-betonu" },
-];
-
 const faqs = [
   {
     q: "Ile worków betonu 25 kg potrzeba na 1 m³?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Kalkulator Betonu (m³, worki 25 kg i zbrojenie) — ${SITE_CONFIG.name}`}
   description="Darmowy kalkulator betonu w jednostkach metrycznych: oblicz m³ betonu towarowego z gruszki lub liczbę worków 25 kg na płytę, ławę fundamentową, słupki i schody z widokiem 3D."
   canonicalPath="/pl/kalkulator-betonu"
-  hreflangs={hreflangs}
   discipline="Beton i Fundamenty"
   heading="Kalkulator Betonu: Płyta, Ława i Słupki (m³ / worki 25 kg)"
   subtitle="Oblicz dokładną objętość mieszanki C20/25 w m³, liczbę worków 25 kg, podbudowę z tłucznia i zbrojenie — z przekrojem 3D i eksportem PDF A4."

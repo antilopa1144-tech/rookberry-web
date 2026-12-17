@@ -144,7 +144,7 @@
       [104, 158],
       [152, 158],
       [232, 158],
-    ]) {
+    ] as const) {
       ctx.beginPath();
       ctx.arc(tx, ty, 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -693,7 +693,7 @@
         <div class="font-mono-num flex items-center gap-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/75 px-3 py-1.5">
           <span class="inline-block h-2 w-2 rounded-full bg-[var(--status-reusable)]"></span>
           <span class="font-semibold text-[var(--text-primary)]">
-            {formatArea(liveResult.floorAreaM2, unitSystem)} · {primaryPack?.purchaseCount ?? 6} {primaryPack?.purchaseUnitLabel ?? "boxes"} · {currencySymbol}{estCost.toFixed(0)}
+            {formatArea(liveResult.floorAreaM2, unitSystem)} · {primaryPack?.purchaseCount ?? 6} {primaryPack?.purchaseUnitLabel ?? "boxes"}
           </span>
           <span class="hidden text-[var(--text-secondary)] sm:inline">Live BOM</span>
         </div>

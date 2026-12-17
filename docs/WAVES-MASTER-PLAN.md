@@ -147,3 +147,38 @@ Autonomous multi-wave engineering, architectural 3D visualization, contractor wo
   - Confirmed zero eager `three` / `pdfjs-dist` imports, `58/58` i18n parity, unit tests, Astro/TS typecheck, static build, and SEO audit.
 - [x] **Wave 50 — Master Phase F Production Deploy & Multi-Page Live QA**:
   - Deployed Batch 14 to Cloudflare Workers and verified live desktop & mobile experiences across AI plan takeoff, `/partners`, native DE/PL calculators, and `/projects`.
+
+## Phase G — SEO / AEO / GEO Dominance & DeepSeek Estimating Agent (Waves 51–60)
+
+- [x] **Wave 51 — GEO AI-Crawler Package (`robots.txt.ts`, `llms.txt.ts`, `llms-full.txt.ts`)**:
+  - Explicit AI search crawler allow rules (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `ClaudeBot`, `Applebot-Extended`, `Google-Extended`), comprehensive `/llms.txt` v2, and full SI formulas & concrete/drywall/code corpus at `/llms-full.txt`.
+- [x] **Wave 52 — Automated `BreadcrumbList`, Global Schema & Missing `FAQPage` Coverage**:
+  - Extracted shared `seo-schema.ts`, added automatic `BreadcrumbList` in `BaseLayout` & `WorkspaceLayout`, upgraded guides to `TechArticle`, added `SearchAction` on homepage `WebSite`, and added visible `FAQPage` coverage across `ai-takeoff`, `room-3d`, and all 14 native EU calculators.
+- [x] **Wave 53 — `/standards` E-E-A-T Hub, Topic Clusters, IndexNow & Stricter SEO Audit**:
+  - Launched `/standards` SI math & building codes matrix, `<RelatedResources>` topic clusters in `WorkspaceLayout`, IndexNow post-deploy pinger (`scripts/ping-indexnow.mjs`), and strict JSON-LD / `BreadcrumbList` / `hreflang` validation in `scripts/verify-seo.mjs`.
+- [x] **Waves 54–57 — 60 Deterministic Programmatic AEO Answer Pages (`/answers/*`) & CWV Check**:
+  - Generated 60 exact slab, drywall, paint, tile, deck, and flooring calculation pages at build time via `@kerfkit/core` (`answer-pages.ts`) with Featured-Snippet Quick Answer Cards, `TechArticle` + `HowTo` + `FAQPage` schema, and topic cross-links.
+- [x] **Wave 58 — Deterministic agent executor**
+  - Validate plans for 13 task types including linear cuts. Reject incomplete scopes, calculate in core, preserve explicit zeroes and apply the specified quote terms.
+- [x] **Wave 59 — Worker and project integration**
+  - `POST /api/ai/agent-estimate` uses the configured text model to produce a plan. The Worker runs the calculators. Only the browser resolves matching local Price Book entries and recalculates the quote.
+  - Preview uses a best-effort KV counter per IP per UTC day. Three successful requests including clarifications. This is not subscription enforcement or an atomic spending cap.
+- [x] **Wave 60 — Estimating preview**
+  - Review questions or itemized costs at `/tools/ai-takeoff`. Save the reviewed materials and terms together, then open the new project's Quote tab. Export and publication remain separate user actions.
+### Earlier local verification of Phase G (superseded pricing fixture)
+
+- The extended audit caught 29 issues on the prior build, including missing reciprocal alternates and x-default, and missing FAQ markup on the board foot calculator. The updated build contains 211 HTML pages. All 184 sitemap URLs passed the audit, including 23 pages with alternate languages and 150 with FAQPage markup. This checks rendered files only. Indexing, traffic and field CWV require separate evidence.
+- The core and Worker have nine focused agent tests. The browser check used the actual Worker handler with a fixture model response and in-memory KV. Test against a real provider before releasing.
+- Reproduction case for US pricing. Use a 2.4 × 3.2 m bathroom with a 2.6 m ceiling, no openings, 600 × 600 mm tile on five surfaces, 1.44 m² per box and a local price of $23.37 per box. Add moisture-resistant wall board, two ceiling coats, 18 hours at $75, 15% materials markup and 8% materials tax. With each surface rounded independently, five of 37 lines matched the Price Book. The preview, saved project and two-page PDF showed $3,808.68. This fixture checks consistency, not a supplier quote. A private draft has no public link or QR code.
+- [ ] **Release checks for Waves 58–60**
+  - Test real provider responses and quota behavior on a staging Worker. Confirm that the bathroom case returns five tile surfaces, moisture board, ceiling paint only, $1,350 labor, 15% markup and 8% tax, including after a clarification. Check the PDF and private sharing flow before release.
+  - Confirm authenticated entitlements, provider budget limits and per-account metering before offering increased Pro limits. Production deployment and live verification are pending for this revision.
+
+### Wave 61 — Supplier pricing and organic discovery
+
+- [x] Remove preset material rates and default agent labor charges, markup and tax. The older bathroom amount above is a historical test fixture and must not be used as a price reference.
+- [x] Support optional supplier inputs on calculators, all 60 worked answers and all 40 templates. Distinguish missing values from explicit zero. Show only priced subtotals until all rows are reviewed.
+- [x] Allow local price matching by product name, unit and currency. Preserve old projects for review. Block incomplete client exports and hosted proposals.
+- [x] Add a worked guide to box versus area pricing, visible FAQ answers, reciprocal links to related scenarios and price provenance guidance in both LLM resources.
+- [ ] Measure impressions, clicks, calculator opens, priced projects and export completion by landing page and market. Use real Search Console and analytics data before adding more pages. Recheck indexed canonicals and actual field CWV after deployment.
+- [ ] Add optional receipt date, pack identifier and supplier to local rates. Warn when packages change. Confirm real demand for cloud accounts and paid plans before enabling billing.

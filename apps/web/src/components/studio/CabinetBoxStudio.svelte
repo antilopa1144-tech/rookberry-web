@@ -150,7 +150,7 @@
 
   async function handleAddToProject() {
     const sheetCount = result.carcassNesting.totalSheets;
-    const unitPrice = sheetCount > 0 ? Math.round((result.estimatedCarcassSheetCost / sheetCount) * 100) / 100 : 65;
+    const unitPrice = 0;
     const items = [
       {
         name: `Cabinet Carcass Sheet (${result.stockPresetLabel})`,
@@ -170,7 +170,7 @@
         purchaseUnitLabel: "sheet",
         packSizeLabel: result.backParts[0]!.label,
         exactLabel: `${formatMm(result.backParts[0]!.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × ${formatMm(result.backParts[0]!.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
-        unitPrice: market === "us" ? 28 : 22,
+        unitPrice: 0,
       });
     }
     for (const hw of result.hardwareMaterials) {
@@ -645,7 +645,7 @@
             {result.carcassNesting.totalSheets} {result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"}
           </div>
           <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-            {result.totalCarcassPieces} carcass pieces · {result.carcassNesting.wastePercent}% nested waste · Edge banding: {formatLinear(result.totalEdgeBandingMeters, unitSystem)} · Est. {currencySymbol}{result.estimatedCarcassSheetCost + result.hardware.estimatedHardwareCost} (sheets + hardware)
+            {result.totalCarcassPieces} carcass pieces · {result.carcassNesting.wastePercent}% nested waste · Edge banding: {formatLinear(result.totalEdgeBandingMeters, unitSystem)}
           </p>
         </div>
       </div>
@@ -760,7 +760,7 @@
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h3>Hardware &amp; Edge-Banding BOM</h3>
         <span class="font-mono-num text-xs font-semibold text-[var(--accent-brass)]">
-          Est. {currencySymbol}{result.hardware.estimatedHardwareCost} hardware
+          Add prices in Projects
         </span>
       </div>
       <div class="divide-y divide-[var(--border-structural)]">
@@ -777,9 +777,6 @@
                 {hw.subtitle} · Exact: <span class="font-mono-num">{hw.exactQtyLabel}</span>
               </p>
             </div>
-            <span class="font-mono-num font-semibold text-[var(--text-primary)]">
-              {currencySymbol}{(hw.purchaseCount * hw.defaultUnitPrice).toFixed(0)}
-            </span>
           </div>
         {/each}
       </div>
@@ -788,7 +785,7 @@
 
   <StickyEstimateBar
     headline={`${result.carcassNesting.totalSheets} ${result.carcassNesting.totalSheets === 1 ? "sheet" : "sheets"} · ${result.totalCarcassPieces} parts`}
-    sublabel={`Est. ${currencySymbol}${result.estimatedCarcassSheetCost} · Edge ${formatLinear(result.totalEdgeBandingMeters, unitSystem)}`}
+    sublabel={`Edge ${formatLinear(result.totalEdgeBandingMeters, unitSystem)}`}
     onAdd={handleAddToProject}
     {addedMessage}
     {embed}

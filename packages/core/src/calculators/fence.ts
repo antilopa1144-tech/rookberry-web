@@ -200,7 +200,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: postCount,
       purchaseUnitLabel: postCount === 1 ? "post" : "posts",
       packSizeLabel: formatMm(fenceHeightMm + 600, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: 18,
+      defaultUnitPrice: 0,
       affiliateQuery: "4x4 treated fence post",
     },
     {
@@ -212,7 +212,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: concreteBags,
       purchaseUnitLabel: concreteBags === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "60 lb bag" : "20 kg bag",
-      defaultUnitPrice: isUs ? 6.5 : 7.0,
+      defaultUnitPrice: 0,
       affiliateQuery: "fast setting concrete fence post mix",
     },
     {
@@ -224,7 +224,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: Math.ceil(railCount * 1.05),
       purchaseUnitLabel: "rails",
       packSizeLabel: formatMm(postSpacingMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: 7.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "2x4 treated fence rail",
     },
   ];
@@ -241,7 +241,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: picketCount,
       purchaseUnitLabel: picketCount === 1 ? "picket" : "pickets",
       packSizeLabel: `${formatMm(picketWidthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} wide`,
-      defaultUnitPrice: 3.6,
+      defaultUnitPrice: 0,
       affiliateQuery: "wood fence pickets",
     });
   }
@@ -256,7 +256,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: gravelBags,
       purchaseUnitLabel: gravelBags === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "50 lb drainage bag" : "20 kg bag",
-      defaultUnitPrice: 6.2,
+      defaultUnitPrice: 0,
       affiliateQuery: "crushed drainage gravel bag",
     });
   }
@@ -271,7 +271,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: postCapsCount,
       purchaseUnitLabel: postCapsCount === 1 ? "cap" : "caps",
       packSizeLabel: isUs ? "Fits 3.5×3.5\" nominal 4×4" : "Fits 100×100 mm post",
-      defaultUnitPrice: 5.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "4x4 pyramid fence post cap",
     });
   }
@@ -286,7 +286,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: kickboardPieces,
       purchaseUnitLabel: kickboardPieces === 1 ? "board" : "boards",
       packSizeLabel: isUs ? "8 ft treated board" : "2.4 m gravel board",
-      defaultUnitPrice: 12.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "pressure treated fence gravel rot board",
     });
   }
@@ -301,7 +301,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: stainTins,
       purchaseUnitLabel: stainTins === 1 ? (isUs ? "gal" : "tin") : isUs ? "gals" : "tins",
       packSizeLabel: isUs ? "1 US gal (~250 sq ft)" : "5 L tin (~30 m²)",
-      defaultUnitPrice: 44,
+      defaultUnitPrice: 0,
       affiliateQuery: "exterior cedar fence stain sealer",
     });
   }
@@ -316,7 +316,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: gateCount,
       purchaseUnitLabel: gateCount === 1 ? "kit" : "kits",
       packSizeLabel: "2 hinges + latch",
-      defaultUnitPrice: 34,
+      defaultUnitPrice: 0,
       affiliateQuery: "heavy duty fence gate hardware kit",
     });
     materials.push({
@@ -328,7 +328,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       purchaseCount: gateCount,
       purchaseUnitLabel: gateCount === 1 ? "kit" : "kits",
       packSizeLabel: "Corner brackets + cable brace",
-      defaultUnitPrice: 29,
+      defaultUnitPrice: 0,
       affiliateQuery: "anti sag gate kit diagonal brace",
     });
   }
@@ -344,7 +344,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     purchaseCount: Math.max(1, fastPack.count),
     purchaseUnitLabel: fastPack.count === 1 ? "box" : "boxes",
     packSizeLabel: fastPack.option.label,
-    defaultUnitPrice: 28,
+    defaultUnitPrice: 0,
     affiliateQuery: "exterior fence screws",
   });
 

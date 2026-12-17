@@ -116,7 +116,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 60,
       paversPerPack: 100,
       packLabel: "100-paver bundle",
-      defaultPackPrice: 68,
+      defaultPackPrice: 0,
     },
     {
       id: "us-tumbled-6x9",
@@ -126,7 +126,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 60,
       paversPerPack: 48,
       packLabel: "48-paver layer",
-      defaultPackPrice: 64,
+      defaultPackPrice: 0,
     },
     {
       id: "us-slab-16x16",
@@ -136,7 +136,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 50,
       paversPerPack: 20,
       packLabel: "20-slab pack",
-      defaultPackPrice: 92,
+      defaultPackPrice: 0,
     },
   ],
   uk: [
@@ -148,7 +148,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 50,
       paversPerPack: 50,
       packLabel: "50-block pack (1 m²)",
-      defaultPackPrice: 32,
+      defaultPackPrice: 0,
     },
     {
       id: "uk-slab-600x600",
@@ -158,7 +158,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 20,
       paversPerPack: 10,
       packLabel: "10-flag pack (3.6 m²)",
-      defaultPackPrice: 125,
+      defaultPackPrice: 0,
     },
   ],
   eu: [
@@ -170,7 +170,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 60,
       paversPerPack: 50,
       packLabel: "50-pc m² layer",
-      defaultPackPrice: 28,
+      defaultPackPrice: 0,
     },
     {
       id: "eu-large-400x400",
@@ -180,7 +180,7 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       thicknessMm: 40,
       paversPerPack: 12,
       packLabel: "12-slab pack",
-      defaultPackPrice: 58,
+      defaultPackPrice: 0,
     },
   ],
 };
@@ -352,7 +352,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: activeScenario.purchasePacks,
       purchaseUnitLabel: activeScenario.purchasePacks === 1 ? "pack" : "packs",
       packSizeLabel: paverPreset.packLabel,
-      defaultUnitPrice: paverPreset.defaultPackPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: "concrete patio pavers",
     },
     {
@@ -364,7 +364,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: Math.max(1, Math.ceil(gravelBaseVolumeM3 / (isUs ? 0.76455 : 0.75))),
       purchaseUnitLabel: isUs ? "bulk yd³ / tote" : "bulk bag",
       packSizeLabel: isUs ? "1 yd³ tote / bulk" : "0.75 m³ jumbo bag",
-      defaultUnitPrice: isUs ? 62 : 58,
+      defaultUnitPrice: 0,
       affiliateQuery: "crushed gravel paver base aggregate",
     },
     {
@@ -376,7 +376,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: Math.max(1, Math.ceil(beddingSandVolumeM3 / 0.5)),
       purchaseUnitLabel: isUs ? "half-yard tote" : "jumbo bag",
       packSizeLabel: "0.5 m³ tote",
-      defaultUnitPrice: isUs ? 48 : 44,
+      defaultUnitPrice: 0,
       affiliateQuery: "coarse mason bedding sand pavers",
     },
     {
@@ -388,7 +388,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: polymericSandBags,
       purchaseUnitLabel: polymericSandBags === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "50 lb bag" : "20 kg bag",
-      defaultUnitPrice: isUs ? 29 : 24,
+      defaultUnitPrice: 0,
       affiliateQuery: "polymeric joint sand",
     },
   ];
@@ -405,7 +405,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: geoRolls,
       purchaseUnitLabel: geoRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "500 sq ft roll" : "50 m² roll",
-      defaultUnitPrice: isUs ? 54 : 46,
+      defaultUnitPrice: 0,
       affiliateQuery: "non woven geotextile fabric paver base",
     });
   }
@@ -420,7 +420,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: edgeRestraintPieces,
       purchaseUnitLabel: edgeRestraintPieces === 1 ? "strip" : "strips",
       packSizeLabel: isUs ? "8' strip" : "2.0 m strip",
-      defaultUnitPrice: 12,
+      defaultUnitPrice: 0,
       affiliateQuery: "paver edge restraint edging",
     });
 
@@ -434,7 +434,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: spikeBoxes,
       purchaseUnitLabel: spikeBoxes === 1 ? "box" : "boxes",
       packSizeLabel: "25-pack",
-      defaultUnitPrice: 16,
+      defaultUnitPrice: 0,
       affiliateQuery: "10 inch steel landscape spikes",
     });
   }
@@ -450,7 +450,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: borderPacks,
       purchaseUnitLabel: borderPacks === 1 ? "pack" : "packs",
       packSizeLabel: paverPreset.packLabel,
-      defaultUnitPrice: paverPreset.defaultPackPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: "paver border brick contrasting",
     });
   }
@@ -467,7 +467,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
       purchaseCount: sealerJugs,
       purchaseUnitLabel: sealerJugs === 1 ? "jug" : "jugs",
       packSizeLabel: isUs ? "1 gal (~125 sq ft)" : "5 L (~12 m²)",
-      defaultUnitPrice: isUs ? 46 : 42,
+      defaultUnitPrice: 0,
       affiliateQuery: "penetrating paver sealer joint stabilizing",
     });
   }

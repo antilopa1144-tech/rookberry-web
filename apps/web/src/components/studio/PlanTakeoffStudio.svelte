@@ -925,7 +925,7 @@
             {result.materials.length}
           </div>
           <div class="font-mono-num text-[11px] text-[var(--text-secondary)]">
-            {REGION_PRESETS[market].currencyCode} ({market.toUpperCase()})
+            {REGION_PRESETS[market].currency} ({market.toUpperCase()})
           </div>
         </div>
       </div>
@@ -1046,7 +1046,7 @@
                   {item.purchaseCount} {item.purchaseUnitLabel}
                 </div>
                 <div class="font-mono-num text-[11px] text-[var(--text-secondary)]">
-                  Est. {currencySymbol}{(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}
+                  Price in Projects
                 </div>
               </div>
             </div>

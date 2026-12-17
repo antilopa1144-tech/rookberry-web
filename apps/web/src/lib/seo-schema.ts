@@ -67,3 +67,39 @@ export function buildFaqSchema(faqs: Array<{ q: string; a: string }>): Record<st
     })),
   };
 }
+
+// Keep every translation and its English canonical in the same reciprocal group.
+const calculatorGroups: Array<Record<string, string> & { en: string }> = [
+  {
+    en: "/calculators/concrete-calculator",
+    de: "/de/betonrechner",
+    fr: "/fr/calculateur-beton",
+    es: "/es/calculadora-hormigon",
+    pl: "/pl/kalkulator-betonu",
+  },
+  {
+    en: "/calculators/tile-calculator",
+    de: "/de/fliesenrechner",
+    fr: "/fr/calculateur-carrelage",
+    es: "/es/calculadora-azulejos",
+    pl: "/pl/kalkulator-plytek",
+  },
+  {
+    en: "/calculators/deck-calculator",
+    de: "/de/terrassenrechner",
+    fr: "/fr/calculateur-terrasse",
+    es: "/es/calculadora-tarima",
+  },
+  {
+    en: "/calculators/drywall-calculator",
+    de: "/de/trockenbaurechner",
+    fr: "/fr/calculateur-placo",
+    es: "/es/calculadora-pladur",
+  },
+];
+
+export function calculatorAlternates(path: string) {
+  const group = calculatorGroups.find(routes => Object.values(routes).includes(path));
+  if (!group) return [];
+  return Object.entries({ ...group, "x-default": group.en }).map(([lang, path]) => ({ lang, path }));
+}

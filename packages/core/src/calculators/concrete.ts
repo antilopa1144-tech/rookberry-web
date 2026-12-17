@@ -88,7 +88,7 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     readyMixStepLabel: "0.5 yd³",
     shortLoadThresholdM3: 3 * CUBIC_YARD_M3, // 3 yd³
     shortLoadLabel: "3 yd³",
-    readyMixPricePerUnit: 165, // per cubic yard
+    readyMixPricePerUnit: 0, // per cubic yard
     readyMixUnitLabel: "yd³",
     grades: [
       "3000 PSI (Patios & Sidewalks)",
@@ -97,9 +97,9 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     ],
     defaultGrade: "4000 PSI (Driveways & Slabs)",
     bags: [
-      { id: "us-80lb", label: "80 lb Bag (0.60 cu ft)", weightKg: 36.287, yieldM3: 0.01699, unitPrice: 6.5 },
-      { id: "us-60lb", label: "60 lb Bag (0.45 cu ft)", weightKg: 27.216, yieldM3: 0.01274, unitPrice: 5.2 },
-      { id: "us-40lb", label: "40 lb Bag (0.30 cu ft)", weightKg: 18.144, yieldM3: 0.00850, unitPrice: 4.1 },
+      { id: "us-80lb", label: "80 lb Bag (0.60 cu ft)", weightKg: 36.287, yieldM3: 0.01699, unitPrice: 0 },
+      { id: "us-60lb", label: "60 lb Bag (0.45 cu ft)", weightKg: 27.216, yieldM3: 0.01274, unitPrice: 0 },
+      { id: "us-40lb", label: "40 lb Bag (0.30 cu ft)", weightKg: 18.144, yieldM3: 0.00850, unitPrice: 0 },
     ],
     defaultBagId: "us-80lb",
     subBaseLabel: '4" Crushed Gravel Sub-Base',
@@ -118,17 +118,17 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     expansionStripRollMm: 50 * MM_PER_FOOT,
     expansionStripLabel: '1/2" Foam Expansion Joint Strip (50\' Roll)',
     defaultPrices: {
-      gravelPerTonOrM3: 52, // per US ton
-      sandPerTonOrM3: 46, // per US ton
-      cementBag: 15.5,
-      rebarStick: 14,
-      rebarChairPack25: 16,
-      tieWireRoll: 9.5,
-      formBoard: 13,
-      formStakeBundle10: 14,
-      vaporBarrierRoll: 34,
-      insulationBoard: 38,
-      expansionStripRoll: 19,
+      gravelPerTonOrM3: 0, // per US ton
+      sandPerTonOrM3: 0, // per US ton
+      cementBag: 0,
+      rebarStick: 0,
+      rebarChairPack25: 0,
+      tieWireRoll: 0,
+      formBoard: 0,
+      formStakeBundle10: 0,
+      vaporBarrierRoll: 0,
+      insulationBoard: 0,
+      expansionStripRoll: 0,
     },
   },
   uk: {
@@ -137,7 +137,7 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     readyMixStepLabel: "0.5 m³",
     shortLoadThresholdM3: 2.0,
     shortLoadLabel: "2.0 m³",
-    readyMixPricePerUnit: 145, // per m³
+    readyMixPricePerUnit: 0, // per m³
     readyMixUnitLabel: "m³",
     grades: [
       "C20 (Footings & Garden Paths)",
@@ -146,8 +146,8 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     ],
     defaultGrade: "C25 (Slabs & Driveways)",
     bags: [
-      { id: "uk-25kg", label: "25 kg Ready-Mix Concrete", weightKg: 25, yieldM3: 0.0125, unitPrice: 7.2 },
-      { id: "uk-20kg", label: "20 kg Fast-Set Postcrete", weightKg: 20, yieldM3: 0.011, unitPrice: 6.8 },
+      { id: "uk-25kg", label: "25 kg Ready-Mix Concrete", weightKg: 25, yieldM3: 0.0125, unitPrice: 0 },
+      { id: "uk-20kg", label: "20 kg Fast-Set Postcrete", weightKg: 20, yieldM3: 0.011, unitPrice: 0 },
     ],
     defaultBagId: "uk-25kg",
     subBaseLabel: "100 mm MOT Type 1 Sub-Base",
@@ -166,17 +166,17 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     expansionStripRollMm: 15_000,
     expansionStripLabel: "10 mm Perimeter Expansion Foam (15 m Roll)",
     defaultPrices: {
-      gravelPerTonOrM3: 65, // per metric tonne
-      sandPerTonOrM3: 58,
-      cementBag: 7.5,
-      rebarStick: 11,
-      rebarChairPack25: 12,
-      tieWireRoll: 8,
-      formBoard: 12,
-      formStakeBundle10: 15,
-      vaporBarrierRoll: 32,
-      insulationBoard: 13,
-      expansionStripRoll: 14,
+      gravelPerTonOrM3: 0, // per metric tonne
+      sandPerTonOrM3: 0,
+      cementBag: 0,
+      rebarStick: 0,
+      rebarChairPack25: 0,
+      tieWireRoll: 0,
+      formBoard: 0,
+      formStakeBundle10: 0,
+      vaporBarrierRoll: 0,
+      insulationBoard: 0,
+      expansionStripRoll: 0,
     },
   },
   eu: {
@@ -185,7 +185,7 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     readyMixStepLabel: "0.5 m³",
     shortLoadThresholdM3: 2.0,
     shortLoadLabel: "2.0 m³",
-    readyMixPricePerUnit: 155, // per m³
+    readyMixPricePerUnit: 0, // per m³
     readyMixUnitLabel: "m³",
     grades: [
       "C20/25 (Standard Slab)",
@@ -194,8 +194,8 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     ],
     defaultGrade: "C25/30 (Structural / Frost)",
     bags: [
-      { id: "eu-25kg", label: "25 kg Concrete Bag", weightKg: 25, yieldM3: 0.0125, unitPrice: 5.5 },
-      { id: "eu-40kg", label: "40 kg Heavy Concrete Bag", weightKg: 40, yieldM3: 0.02, unitPrice: 8.2 },
+      { id: "eu-25kg", label: "25 kg Concrete Bag", weightKg: 25, yieldM3: 0.0125, unitPrice: 0 },
+      { id: "eu-40kg", label: "40 kg Heavy Concrete Bag", weightKg: 40, yieldM3: 0.02, unitPrice: 0 },
     ],
     defaultBagId: "eu-25kg",
     subBaseLabel: "100 mm Crushed Gravel Sub-Base",
@@ -214,17 +214,17 @@ export const CONCRETE_STANDARDS: Record<MarketStandard, ConcreteMarketStandard> 
     expansionStripRollMm: 20_000,
     expansionStripLabel: "10 mm Perimeter Expansion Strip (20 m Roll)",
     defaultPrices: {
-      gravelPerTonOrM3: 48, // per tonne
-      sandPerTonOrM3: 42,
-      cementBag: 6.2,
-      rebarStick: 10,
-      rebarChairPack25: 11,
-      tieWireRoll: 7.5,
-      formBoard: 13,
-      formStakeBundle10: 14,
-      vaporBarrierRoll: 28,
-      insulationBoard: 12.5,
-      expansionStripRoll: 15,
+      gravelPerTonOrM3: 0, // per tonne
+      sandPerTonOrM3: 0,
+      cementBag: 0,
+      rebarStick: 0,
+      rebarChairPack25: 0,
+      tieWireRoll: 0,
+      formBoard: 0,
+      formStakeBundle10: 0,
+      vaporBarrierRoll: 0,
+      insulationBoard: 0,
+      expansionStripRoll: 0,
     },
   },
 };
@@ -663,7 +663,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: readyMixOrderUnits,
       purchaseUnitLabel: std.readyMixUnitLabel,
       packSizeLabel: `${std.readyMixStepLabel} step`,
-      defaultUnitPrice: std.readyMixPricePerUnit,
+      defaultUnitPrice: 0,
       affiliateQuery: `ready mix concrete ${raw.grade}`,
     });
   } else if (raw.supplyMode === "bags") {
@@ -676,7 +676,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: activeScenario.bagsCount,
       purchaseUnitLabel: activeScenario.bagsCount === 1 ? "bag" : "bags",
       packSizeLabel: bagOption.label,
-      defaultUnitPrice: bagOption.unitPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: `concrete mix ${bagOption.label}`,
     });
   } else {
@@ -694,7 +694,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: cementBags,
       purchaseUnitLabel: cementBags === 1 ? "bag" : "bags",
       packSizeLabel: `${Math.round(std.cementBagWeightKg)} kg`,
-      defaultUnitPrice: std.defaultPrices.cementBag,
+      defaultUnitPrice: 0,
       affiliateQuery: "portland cement bag",
     });
     materials.push({
@@ -706,7 +706,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: sandUnits,
       purchaseUnitLabel: aggUnitLabel,
       packSizeLabel: "0.25 step",
-      defaultUnitPrice: std.defaultPrices.sandPerTonOrM3,
+      defaultUnitPrice: 0,
       affiliateQuery: "washed concrete sharp sand",
     });
     materials.push({
@@ -718,7 +718,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: gravelAggUnits,
       purchaseUnitLabel: aggUnitLabel,
       packSizeLabel: "0.25 step",
-      defaultUnitPrice: std.defaultPrices.gravelPerTonOrM3,
+      defaultUnitPrice: 0,
       affiliateQuery: "crushed stone concrete aggregate",
     });
   }
@@ -740,7 +740,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: gravelCount,
       purchaseUnitLabel: raw.marketStandard === "us" ? "tons" : "tonnes",
       packSizeLabel: "~1,600 kg/m³ compacted",
-      defaultUnitPrice: std.defaultPrices.gravelPerTonOrM3,
+      defaultUnitPrice: 0,
       affiliateQuery: "crushed gravel base aggregate",
     });
   }
@@ -757,7 +757,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: rolls,
       purchaseUnitLabel: rolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatArea(std.vaporBarrierRollAreaM2, raw.unitSystem),
-      defaultUnitPrice: std.defaultPrices.vaporBarrierRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: "10 mil poly vapor barrier concrete slab",
     });
   }
@@ -774,7 +774,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: boards,
       purchaseUnitLabel: boards === 1 ? "board" : "boards",
       packSizeLabel: formatArea(std.insulationBoardAreaM2, raw.unitSystem),
-      defaultUnitPrice: std.defaultPrices.insulationBoard,
+      defaultUnitPrice: 0,
       affiliateQuery: "xps rigid foam insulation board slab",
     });
   }
@@ -802,7 +802,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: sticks,
       purchaseUnitLabel: sticks === 1 ? "bar" : "bars",
       packSizeLabel: formatMm(std.rebarStickLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.rebarStick,
+      defaultUnitPrice: 0,
       affiliateQuery: "rebar reinforcement bar",
     });
 
@@ -820,7 +820,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: chairPacks,
       purchaseUnitLabel: chairPacks === 1 ? "pack" : "packs",
       packSizeLabel: "25 / pack",
-      defaultUnitPrice: std.defaultPrices.rebarChairPack25,
+      defaultUnitPrice: 0,
       affiliateQuery: "concrete rebar support chairs",
     });
 
@@ -834,7 +834,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: tieRolls,
       purchaseUnitLabel: tieRolls === 1 ? "roll" : "rolls",
       packSizeLabel: "~350 ties/roll",
-      defaultUnitPrice: std.defaultPrices.tieWireRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: "16 gauge rebar tie wire roll",
     });
   }
@@ -851,7 +851,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: formBoards,
       purchaseUnitLabel: formBoards === 1 ? "board" : "boards",
       packSizeLabel: formatMm(std.formBoardLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.formBoard,
+      defaultUnitPrice: 0,
       affiliateQuery: "2x6 lumber form board",
     });
 
@@ -866,7 +866,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: stakeBundles,
       purchaseUnitLabel: stakeBundles === 1 ? "bundle" : "bundles",
       packSizeLabel: "10 / bundle",
-      defaultUnitPrice: std.defaultPrices.formStakeBundle10,
+      defaultUnitPrice: 0,
       affiliateQuery: "wooden concrete form stakes",
     });
   }
@@ -886,7 +886,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       purchaseCount: stripRolls,
       purchaseUnitLabel: stripRolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatMm(std.expansionStripRollMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.expansionStripRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: "concrete foam expansion joint strip",
     });
   }

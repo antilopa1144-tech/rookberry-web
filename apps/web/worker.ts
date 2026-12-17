@@ -1,3 +1,4 @@
+import { executeAgentEstimatePlan, parseAgentPlan } from "../../packages/core/src/calculators/agent-executor";
 import {
   dispatchWebhookAlert,
   isSafePublicHttpsUrl,
@@ -90,6 +91,7 @@ function checkRateLimit(request: Request): { allowed: boolean; retryAfterSec: nu
 // Durable KV-backed daily AI budget (prevents unexpected neuron overage across all edge isolates)
 const AI_DAILY_GLOBAL_LIMIT = 400;
 const AI_DAILY_PER_IP_LIMIT = 30;
+const AGENT_FREE_DAILY_LIMIT = 3;
 
 async function hashIpShort(ip: string): Promise<string> {
   const bytes = new TextEncoder().encode(ip);
@@ -303,7 +305,7 @@ function extractTextString(raw: unknown): string {
 async function callDeepSeekChat(
   env: AppEnv,
   messages: Array<{
-    role: "system" | "user";
+    role: "system" | "user" | "assistant";
     content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
   }>,
   options: { jsonObject?: boolean; maxTokens?: number } = {},
@@ -337,9 +339,10 @@ async function callDeepSeekChat(
 
 async function runTextModel(
   env: AppEnv,
-  messages: Array<{ role: "system" | "user"; content: string }>,
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
   responseMode?: { type: "json_schema"; json_schema: Record<string, unknown> } | { type: "json_object" },
   maxTokens = 900,
+  onProvider?: (provider: string) => void,
 ): Promise<unknown> {
   if (env.DEEPSEEK_API_KEY) {
     try {
@@ -347,7 +350,10 @@ async function runTextModel(
         jsonObject: Boolean(responseMode),
         maxTokens,
       });
-      if (ds) return { response: ds };
+      if (ds) {
+        onProvider?.(env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL);
+        return { response: ds };
+      }
     } catch (err) {
       console.log(
         JSON.stringify({
@@ -526,7 +532,7 @@ export default {
         country: cf?.country ?? null,
         colo: cf?.colo ?? null,
         aiGatewayId: env.AI_GATEWAY_ID ?? null,
-        aiProvider: env.DEEPSEEK_API_KEY ? "deepseek-v4.1-flash" : "cloudflare-workers-ai",
+        aiProvider: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : "cloudflare-workers-ai",
         workersAiEnabled: Boolean(env.AI),
         deepseekConfigured: Boolean(env.DEEPSEEK_API_KEY),
         waitlistConfigured: Boolean(env.WAITLIST_KV),
@@ -1072,9 +1078,9 @@ export default {
         "You are a senior jobsite superintendent checking a contractor's material order before they drive to the supply house.",
         `Market standard: ${market.toUpperCase()} (${market === "us" ? "USD" : market === "uk" ? "GBP" : "EUR"}).`,
         "Inspect the BOM items and return 3 to 4 genuinely important MISSING consumables, prep materials, or fasteners that are NOT already listed (e.g., waterproofing membrane for bathroom tile, thinset/grout/spacers, drywall joint tape/compound/screws, primer, silicone caulk, painter's tape).",
-        "Do NOT suggest items already present in the BOM. Keep each suggestion practical, realistic in price, and concise.",
+        "Do NOT suggest items already present in the BOM. Suggest quantities only. Do not quote or invent prices.",
         "Return ONLY a JSON object in this exact shape:",
-        '{"summary":"Found 3 missing prep & setting materials for this scope.","missingItems":[{"title":"Waterproofing Membrane","reason":"Required under bathroom tile in wet zones.","suggestedName":"Liquid Waterproofing Membrane (1 gal)","quantity":1,"unitLabel":"bucket","estimatedUnitPrice":58}]}',
+        '{"summary":"Found 3 missing prep & setting materials for this scope.","missingItems":[{"title":"Waterproofing Membrane","reason":"Required under bathroom tile in wet zones.","suggestedName":"Liquid Waterproofing Membrane (1 gal)","quantity":1,"unitLabel":"bucket"}]}',
       ].join(" ");
 
       try {
@@ -1097,7 +1103,7 @@ export default {
             suggestedName: String(e.suggestedName ?? e.title ?? "Jobsite Consumable").slice(0, 72),
             quantity: Math.round(clampNum(e.quantity, 1, 100, 1)),
             unitLabel: String(e.unitLabel ?? "pcs").slice(0, 20),
-            estimatedUnitPrice: Math.round(clampNum(e.estimatedUnitPrice, 1, 5000, 15) * 100) / 100,
+            estimatedUnitPrice: 0,
           };
         });
 
@@ -1483,7 +1489,7 @@ Rules:
         await recordKvTelemetry(env.WAITLIST_KV, "ai_plan_detect");
         return jsonResponse({
           ok: true,
-          provider: env.DEEPSEEK_API_KEY ? "deepseek-v4.1-flash" : "cloudflare-workers-ai",
+          provider: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : "cloudflare-workers-ai",
           calibration,
           traces,
           summary: typeof parsed.summary === "string" ? parsed.summary.slice(0, 240) : `Detected ${traces.length} trace(s)`,
@@ -1491,6 +1497,172 @@ Rules:
       } catch (err) {
         return jsonResponse(
           { ok: false, error: err instanceof Error ? err.message : "AI blueprint detection failed." },
+          502,
+        );
+      }
+    }
+
+    // Pro Preview AI Estimating Agent: POST /api/ai/agent-estimate
+    if (url.pathname === "/api/ai/agent-estimate" && request.method === "POST") {
+      if (!env.DEEPSEEK_API_KEY && !env.AI) {
+        return jsonResponse({ ok: false, configured: false, error: "AI estimating agent unavailable." }, 503);
+      }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Rate limited. Please wait a moment." }, 429, {
+          "Retry-After": String(rate.retryAfterSec),
+        });
+      }
+      const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
+      if (!body.ok) return body.response;
+
+      const prompt = typeof body.data.prompt === "string" ? body.data.prompt.trim() : "";
+      if (!prompt) {
+        return jsonResponse({ ok: false, error: "Describe your project dimensions or scope first." }, 400);
+      }
+      const market = body.data.marketStandard ?? "us";
+      const unitSystem = body.data.unitSystem ?? "imperial_frac";
+      if (prompt.length > 3000 || (market !== "us" && market !== "uk" && market !== "eu") ||
+          (unitSystem !== "metric" && unitSystem !== "imperial_frac" && unitSystem !== "imperial_dec")) {
+        return jsonResponse({ ok: false, error: "Check the region, units and 3,000 character limit." }, 400);
+      }
+      if (!env.WAITLIST_KV) return jsonResponse({ ok: false, error: "Usage tracking unavailable." }, 503);
+
+      const day = new Date().toISOString().slice(0, 10);
+      const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+      const ipHash = await hashIpShort(ip);
+      const agentKey = `quota:agent:day:${day}:${ipHash}`;
+      let agentUsed: number;
+      try {
+        agentUsed = Number((await env.WAITLIST_KV.get(agentKey)) ?? "0");
+        if (!Number.isSafeInteger(agentUsed) || agentUsed < 0) throw new Error();
+      } catch {
+        return jsonResponse({ ok: false, error: "Usage tracking unavailable. Try again later." }, 503);
+      }
+      if (agentUsed >= AGENT_FREE_DAILY_LIMIT) {
+        return jsonResponse(
+          {
+            ok: false,
+            quotaExceeded: true,
+            freeQuota: { used: agentUsed, limit: AGENT_FREE_DAILY_LIMIT, remaining: 0 },
+            error:
+              "You used all 3 free Estimating Agent runs today. Instant calculators remain unlimited. Try again after midnight UTC.",
+          },
+          429,
+        );
+      }
+
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        return jsonResponse({ ok: false, error: quota.reason ?? "Daily AI capacity reached." }, 429);
+      }
+
+      const rawHistory = Array.isArray(body.data.history) ? body.data.history.slice(-6) : [];
+      const historyMsgs: Array<{ role: "user" | "assistant"; content: string }> = rawHistory.flatMap((h) => {
+        if (!h || typeof h !== "object") return [];
+        const obj = h as Record<string, unknown>;
+        const role = obj.role === "assistant" ? "assistant" : obj.role === "user" ? "user" : null;
+        const content = typeof obj.content === "string" ? obj.content.trim().slice(0, 3600) : "";
+        return role && content ? [{ role, content }] : [];
+      });
+
+      const systemPrompt = `You are the Rookberry Estimating Agent for construction contractors (market=${market}, units=${unitSystem}).
+Convert the user's natural-language job scope (and any follow-up instructions) into JSON ONLY matching this TypeScript schema:
+{
+  "projectName": string,
+  "clientName": string | undefined,
+  "summary": string,
+  "clarifyingQuestions": string[],
+  "tasks": [
+    // Pick up to 8 tasks from these tool objects. ALL DIMENSIONS MUST BE IN MILLIMETERS (mm)!
+    // Conversions: 1 ft = 304.8 mm, 1 in = 25.4 mm, 1 m = 1000 mm.
+    { "tool": "room_bundle", "room": string, "roomLengthMm": number, "roomWidthMm": number, "ceilingHeightMm": number, "doorCount": number, "windowCount": number, "trades": ["framing"|"drywall"|"insulation"|"paint"|"flooring"|"tile"|"baseboard"|"lighting"] },
+    { "tool": "concrete", "room": string, "lengthMm": number, "widthMm": number, "thicknessMm": number, "supplyMode": "ready-mix" | "bags", "includeRebar": boolean, "includeFormwork": boolean, "includeSubBase": boolean },
+    { "tool": "drywall", "room": string, "wallLengthMm": number, "roomWidthMm": number, "wallHeightMm": number, "includeCeiling": boolean, "boardType": "standard"|"moisture"|"fire_x", "doorCount": number, "windowCount": number },
+    { "tool": "paint", "room": string, "roomLengthMm": number, "roomWidthMm": number, "wallHeightMm": number, "coats": 1 | 2 | 3, "includeCeiling": boolean, "includePrimer": boolean, "ceilingOnly": boolean, "doorCount": number, "windowCount": number },
+    { "tool": "tile", "room": string, "roomLengthMm": number, "roomWidthMm": number, "tileLengthMm": number, "tileWidthMm": number, "boxCoverageM2": number, "pattern": "straight" | "offset-half" | "diagonal" },
+    { "tool": "linear_cut", "room": string, "stockLengthMm": number, "sawKerfMm": number, "parts": [{ "label": string, "lengthMm": number, "quantity": number }] },
+    { "tool": "deck", "room": string, "deckLengthMm": number, "deckWidthMm": number },
+    { "tool": "flooring", "room": string, "roomLengthMm": number, "roomWidthMm": number },
+    { "tool": "framing", "room": string, "wallLengthMm": number, "wallHeightMm": number },
+    { "tool": "roofing", "room": string, "buildingLengthMm": number, "buildingWidthMm": number, "pitchRisePer12": number },
+    { "tool": "fence", "room": string, "totalLengthMm": number, "fenceHeightMm": number, "gateCount": number },
+    { "tool": "paver", "room": string, "patioLengthMm": number, "patioWidthMm": number },
+    { "tool": "insulation", "room": string, "areaLengthMm": number, "areaWidthMm": number, "application": "attic" | "wall" | "floor" }
+  ],
+  "quoteTerms": {
+    "markupPercent": number,
+    "taxPercent": number,
+    "laborHours": number | undefined,
+    "laborRate": number | undefined,
+    "laborFlatFee": number | undefined,
+    "notes": string
+  }
+}
+Strict Rules:
+1. NEVER compute or invent final bag/sheet/box counts — emit ONLY accurate SI mm dimensions so Rookberry's deterministic math engine calculates the quantities.
+2. Omit unspecified optional fields, including quote terms. Preserve zeros. Percentages use points (8% = 8). Never invent prices, hours, rates, discounts, openings or dimensions.
+3. If required dimensions, affected opening counts or scope are unclear, return tasks: [] and 1-3 short clarifyingQuestions in the user's language. Never quietly drop a trade. Return the complete revised plan on follow-ups, retaining client, dimensions and terms unless changed.
+4. Use room_bundle for standard whole-room trades only. Use separate drywall for moisture board, separate tile for each rectangular surface with specified tile size (e.g. floor and four walls), separate paint with ceilingOnly:true for just the ceiling (two coats without primer). Ask before using gross wall tile areas with openings. Box coverage is optional. Keep each surface separately labeled.
+5. Keep projectName under 60 characters. State assumptions in the summary. Never report prices, costs or totals in prose. Never add material prices. Omit absent quote fields entirely. If the user only requests quantities, omit quoteTerms. Use explicit zero counts for confirmed no openings.`;
+
+      try {
+        let provider = "cloudflare-workers-ai";
+        const raw = await runTextModel(
+          env,
+          [{ role: "system", content: systemPrompt }, ...historyMsgs, { role: "user", content: prompt }],
+          { type: "json_object" },
+          2000,
+          (name) => { provider = name; },
+        );
+        const parsed = extractJsonObject(raw);
+        if (!parsed) {
+          return jsonResponse({ ok: false, error: "Could not parse AI agent plan. Try rephrasing dimensions." }, 422);
+        }
+
+        let plan;
+        try {
+          plan = parseAgentPlan(parsed);
+          // Model suggestions are not a source of rates. Only carry numbers from the user's own brief.
+          const brief = [...historyMsgs.filter(m => m.role === "user").map(m => m.content), prompt].join(" ");
+          const numbers = new Set(Array.from(brief.matchAll(/\d+(?:[.,]\d+)?/g), m => Number(m[0].replace(",", "."))));
+          const terms = plan.quoteTerms;
+          if (terms) {
+            for (const key of ["laborRate", "laborFlatFee", "laborHours", "markupPercent", "taxPercent"] as const) {
+              const value = terms[key];
+              if (value != null && (!numbers.has(value) ||
+                ((key === "taxPercent" || key === "markupPercent") && !/[%％]|percent|процент/i.test(brief)) ||
+                ((key === "laborRate" || key === "laborFlatFee") && !/[$£€]|USD|EUR|GBP|hour|labor|labour|rate|работ|ставк|час/i.test(brief)))) {
+                delete terms[key];
+              }
+            }
+          }
+        } catch (error) {
+          // A malformed tool call must never result in a partial estimate.
+          plan = parseAgentPlan({
+            projectName: parsed.projectName,
+            clarifyingQuestions: [error instanceof Error ? error.message : "Please check the dimensions."],
+          });
+        }
+        const execution = plan.tasks.length ? executeAgentEstimatePlan(plan, market, unitSystem) : null;
+        const nextUsed = agentUsed + 1;
+        await env.WAITLIST_KV.put(agentKey, String(nextUsed), { expirationTtl: 90000 });
+        await recordKvTelemetry(env.WAITLIST_KV, "agent_estimate_run");
+
+        return jsonResponse({
+          ok: true,
+          provider,
+          execution,
+          plan,
+          freeQuota: {
+            used: nextUsed,
+            limit: AGENT_FREE_DAILY_LIMIT,
+            remaining: Math.max(0, AGENT_FREE_DAILY_LIMIT - nextUsed),
+          },
+        });
+      } catch {
+        return jsonResponse(
+          { ok: false, error: "Estimate unavailable. Check your dimensions or try again later." },
           502,
         );
       }

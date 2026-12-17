@@ -100,7 +100,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 3.72, // 40 sq ft
       packUnitLabel: "bag",
       packSizeLabel: "40 sq ft bag",
-      defaultPackPrice: 28,
+      defaultPackPrice: 0,
       minCavityDepthMm: 89,
     },
     {
@@ -113,7 +113,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 4.55, // 49 sq ft
       packUnitLabel: "bag",
       packSizeLabel: "49 sq ft bag",
-      defaultPackPrice: 44,
+      defaultPackPrice: 0,
       minCavityDepthMm: 140,
     },
     {
@@ -126,7 +126,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.9, // 31.25 sq ft
       packUnitLabel: "bag",
       packSizeLabel: "31.3 sq ft bag",
-      defaultPackPrice: 42,
+      defaultPackPrice: 0,
       minCavityDepthMm: 235,
     },
     {
@@ -139,7 +139,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 1.67, // ~18 sq ft per 25 lb bag @ R-49
       packUnitLabel: "bag",
       packSizeLabel: "25 lb bag (18 sq ft)",
-      defaultPackPrice: 17,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -152,7 +152,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.88, // ~31 sq ft per bag @ R-38
       packUnitLabel: "bag",
       packSizeLabel: "31 sq ft bag",
-      defaultPackPrice: 34,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -165,7 +165,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.97, // 32 sq ft sheet
       packUnitLabel: "board",
       packSizeLabel: "4×8 ft board",
-      defaultPackPrice: 45,
+      defaultPackPrice: 0,
       minCavityDepthMm: 51,
     },
   ],
@@ -180,7 +180,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 6.0,
       packUnitLabel: "pack",
       packSizeLabel: "6.0 m² pack",
-      defaultPackPrice: 29,
+      defaultPackPrice: 0,
       minCavityDepthMm: 100,
     },
     {
@@ -193,7 +193,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 4.32,
       packUnitLabel: "pack",
       packSizeLabel: "4.32 m² pack",
-      defaultPackPrice: 36,
+      defaultPackPrice: 0,
       minCavityDepthMm: 145,
     },
     {
@@ -206,7 +206,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 5.5,
       packUnitLabel: "roll",
       packSizeLabel: "5.5 m² combi-roll",
-      defaultPackPrice: 34,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -219,7 +219,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.1,
       packUnitLabel: "bag",
       packSizeLabel: "12.5 kg bag (2.1 m²)",
-      defaultPackPrice: 18,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -232,7 +232,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.88,
       packUnitLabel: "sheet",
       packSizeLabel: "2.88 m² board",
-      defaultPackPrice: 48,
+      defaultPackPrice: 0,
       minCavityDepthMm: 100,
     },
   ],
@@ -247,7 +247,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 5.4,
       packUnitLabel: "pack",
       packSizeLabel: "5.4 m² pack",
-      defaultPackPrice: 28,
+      defaultPackPrice: 0,
       minCavityDepthMm: 100,
     },
     {
@@ -260,7 +260,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 3.6,
       packUnitLabel: "pack",
       packSizeLabel: "3.6 m² pack",
-      defaultPackPrice: 35,
+      defaultPackPrice: 0,
       minCavityDepthMm: 160,
     },
     {
@@ -273,7 +273,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.6,
       packUnitLabel: "pack",
       packSizeLabel: "2.6 m² pack",
-      defaultPackPrice: 38,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -286,7 +286,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 2.2,
       packUnitLabel: "bag",
       packSizeLabel: "14 kg bag (2.2 m²)",
-      defaultPackPrice: 19,
+      defaultPackPrice: 0,
       minCavityDepthMm: 0,
     },
     {
@@ -299,7 +299,7 @@ export const INSULATION_SPECS: Record<MarketStandard, ThermalSpecPreset[]> = {
       packCoverageM2: 3.0, // 4 boards/pack
       packUnitLabel: "pack",
       packSizeLabel: "3.0 m² pack (4 pcs)",
-      defaultPackPrice: 54,
+      defaultPackPrice: 0,
       minCavityDepthMm: 100,
     },
   ],
@@ -478,7 +478,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       purchaseUnitLabel:
         activeScenario.purchasePacks === 1 ? spec.packUnitLabel : `${spec.packUnitLabel}s`,
       packSizeLabel: spec.packSizeLabel,
-      defaultUnitPrice: spec.defaultPackPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: spec.label,
     },
   ];
@@ -496,7 +496,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
       purchaseCount: barrierRolls,
       purchaseUnitLabel: barrierRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "500 sq ft roll" : "50 m² roll",
-      defaultUnitPrice: isUs ? 46 : 62,
+      defaultUnitPrice: 0,
       affiliateQuery: "vapor barrier membrane insulation roll",
     });
   }
@@ -515,7 +515,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         purchaseCount: tapeRolls,
         purchaseUnitLabel: tapeRolls === 1 ? "roll" : "rolls",
         packSizeLabel: isUs ? "165' roll" : "25 m roll",
-        defaultUnitPrice: 18,
+        defaultUnitPrice: 0,
         affiliateQuery: "vapor barrier seam tape construction",
       });
     }
@@ -531,7 +531,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         purchaseCount: wireBoxes,
         purchaseUnitLabel: wireBoxes === 1 ? "box" : "boxes",
         packSizeLabel: "100-pack",
-        defaultUnitPrice: 22,
+        defaultUnitPrice: 0,
         affiliateQuery: "insulation support wires",
       });
     } else if (spec.method === "batts" || raw.includeVaporBarrier) {
@@ -545,7 +545,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         purchaseCount: stapleBoxes,
         purchaseUnitLabel: stapleBoxes === 1 ? "box" : "boxes",
         packSizeLabel: "1,250-pack",
-        defaultUnitPrice: 8,
+        defaultUnitPrice: 0,
         affiliateQuery: "T50 heavy duty staples insulation",
       });
     }
@@ -563,7 +563,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         purchaseCount: foamCans,
         purchaseUnitLabel: foamCans === 1 ? "kit" : "kits",
         packSizeLabel: "16 oz / 500 ml + sealant",
-        defaultUnitPrice: 19,
+        defaultUnitPrice: 0,
         affiliateQuery: "great stuff gap filler insulating foam",
       });
     }
@@ -581,7 +581,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
         purchaseCount: bafflePacks,
         purchaseUnitLabel: bafflePacks === 1 ? "pack" : "packs",
         packSizeLabel: "10 chutes / pack",
-        defaultUnitPrice: 29,
+        defaultUnitPrice: 0,
         affiliateQuery: "attic insulation rafter vent baffles",
       });
     }

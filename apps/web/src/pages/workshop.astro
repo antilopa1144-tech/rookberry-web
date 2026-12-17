@@ -12,11 +12,6 @@ const benchmarkShareToken = encodeShareState({
   edgeTrimMm: 5,
   minReusableOffcutMm: 300,
   allowRotation: true,
-  sheetUnitPrice: 60,
-  edgeBandingRatePerM: 2,
-  setupFee: 10,
-  minimumOrder: 80,
-  taxPercent: 0,
   parts: [
     {
       id: "bench-door",
@@ -69,7 +64,7 @@ const jsonLd = {
             href={benchmarkHref}
             class="inline-flex items-center justify-center rounded-full bg-[var(--accent-blueprint)] px-6 py-3 text-sm font-semibold text-[var(--accent-blueprint-fg)] shadow-sm transition-colors hover:bg-[var(--accent-blueprint-hover)]"
           >
-            Open Live Sample Order ($86 → $80)
+            Open sample cutting list
           </a>
           <a
             href={reviewMailto}
@@ -121,61 +116,12 @@ const jsonLd = {
       </div>
     </div>
 
-    <!-- Transparent Benchmark Walkthrough -->
-    <div class="surface-card space-y-4 p-6">
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 class="text-xl font-bold text-[var(--text-primary)]">Verifiable Pricing Example (1-Sheet Order)</h2>
-          <p class="mt-1 text-sm text-[var(--text-secondary)]">
-            Stock: <span class="font-mono-num">1220 × 2440 mm</span> @ <span class="font-mono-num">$60/sheet</span> · Trim <span class="font-mono-num">5 mm</span> · Kerf <span class="font-mono-num">3 mm</span> · Edge banding <span class="font-mono-num">$2/m</span> (all 4 sides) · Setup <span class="font-mono-num">$10</span> · Minimum order <span class="font-mono-num">$80</span>.
-          </p>
-        </div>
-        <a href={benchmarkHref} class="font-mono-num text-sm font-semibold text-[var(--accent-brass)] hover:underline">
-          Load this exact order →
-        </a>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-[var(--border-structural)] text-xs uppercase tracking-wider text-[var(--text-secondary)]">
-              <th class="py-2.5 pr-4">Revision</th>
-              <th class="py-2.5 pr-4">Panels (500 × 500 mm)</th>
-              <th class="py-2.5 pr-4">Edge Banding</th>
-              <th class="py-2.5 pr-4">Raw Subtotal</th>
-              <th class="py-2.5 pr-4">Client Total</th>
-              <th class="py-2.5">Rule Applied</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[var(--border-structural)] font-mono-num">
-            <tr>
-              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #1</td>
-              <td class="py-3 pr-4">4 pcs (all 4 sides)</td>
-              <td class="py-3 pr-4">8.0 m ($16.00)</td>
-              <td class="py-3 pr-4">$86.00</td>
-              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$86.00</td>
-              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Standard pricing ($60 + $16 + $10)</td>
-            </tr>
-            <tr>
-              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #2</td>
-              <td class="py-3 pr-4">3 pcs (all 4 sides)</td>
-              <td class="py-3 pr-4">6.0 m ($12.00)</td>
-              <td class="py-3 pr-4">$82.00</td>
-              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$82.00</td>
-              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Delta vs Rev #1: -2.0 m edge, -$4.00</td>
-            </tr>
-            <tr>
-              <td class="py-3 pr-4 font-semibold text-[var(--text-primary)]">Rev #3</td>
-              <td class="py-3 pr-4">2 pcs (all 4 sides)</td>
-              <td class="py-3 pr-4">4.0 m ($8.00)</td>
-              <td class="py-3 pr-4">$78.00</td>
-              <td class="py-3 pr-4 font-bold text-[var(--accent-brass)]">$80.00</td>
-              <td class="py-3 font-sans text-xs text-[var(--text-secondary)]">Minimum shop order ($80) applied automatically</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <section class="surface-card space-y-3 p-6">
+      <h2 class="text-xl font-bold">How quantity changes the edge banding order</h2>
+      <p>Each 500 × 500 mm door needs 2 m of edging on four sides. Four doors use 8 m. Three doors use 6 m. Check the sheet layout before changing your order, since fewer parts can still require the same number of sheets.</p>
+      <p>Enter your sheet price, edge rate, setup fee and minimum order to calculate your quote.</p>
+      <a href={benchmarkHref} class="underline">Load the door cutting list</a>
+    </section>
 
     <!-- Connected Tools -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

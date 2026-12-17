@@ -197,7 +197,7 @@ function applyCustomPrices(
       overridden !== undefined && Number.isFinite(overridden) && overridden >= 0
         ? overridden
         : item.defaultUnitPrice;
-    return { ...item, defaultUnitPrice: base * priceMultiplier };
+    return { ...item, defaultUnitPrice: base * priceMultiplier, priceEntered: item.priceEntered || overridden != null };
   });
 }
 
@@ -508,7 +508,7 @@ export async function downloadDrywallPdf(options: {
     const lineCost = item.purchaseCount * item.defaultUnitPrice;
     grandTotal += lineCost;
     const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
-    const price = pdfText(`${currencySymbol}${lineCost.toFixed(0)}`, unicode);
+    const price = pdfText(item.priceEntered ? `${currencySymbol}${lineCost.toFixed(2)}` : "—", unicode);
     page.drawText(pdfText(line.slice(0, 72), unicode), {
       x: margin,
       y,
@@ -528,7 +528,7 @@ export async function downloadDrywallPdf(options: {
   }
 
   y -= 6;
-  page.drawText(pdfText(`Estimated Total: ${currencySymbol}${grandTotal.toFixed(0)}`, unicode), {
+  page.drawText(pdfText(materials.some(m => m.priceEntered) ? `Priced subtotal: ${currencySymbol}${grandTotal.toFixed(2)}` : "Quantities only", unicode), {
     x: margin,
     y,
     size: 11,
@@ -598,7 +598,7 @@ export async function downloadProjectBomPdf(options: {
       bomRoomMap.set(r, grp);
     }
     grp.items.push(item);
-    grp.subtotal += item.purchaseCount * item.unitPrice;
+    if (item.priceEntered) grp.subtotal += item.purchaseCount * item.unitPrice;
   }
   const bomGroups = Array.from(bomRoomMap.values());
   const showRoomHeaders =
@@ -641,10 +641,10 @@ export async function downloadProjectBomPdf(options: {
         page = doc.addPage([pageW, pageH]);
         y = pageH - 42;
       }
-      const lineCost = item.purchaseCount * item.unitPrice;
+      const lineCost = item.priceEntered ? item.purchaseCount * item.unitPrice : 0;
       total += lineCost;
       const mark = item.checked ? "[x]" : "[ ]";
-      const priceText = pdfText(`${currencySymbol}${lineCost.toFixed(2)}`, unicode);
+      const priceText = pdfText(item.priceEntered ? `${currencySymbol}${lineCost.toFixed(2)}` : "—", unicode);
       page.drawText(
         pdfText(`${mark} ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name}`.slice(0, 70), unicode),
         { x: margin, y, size: 9.5, font, color: rgb(0.13, 0.122, 0.11) },
@@ -665,7 +665,7 @@ export async function downloadProjectBomPdf(options: {
   }
 
   y -= 8;
-  const totalText = pdfText(`${currencySymbol}${total.toFixed(2)}`, unicode);
+  const totalText = pdfText(items.some(i => !i.priceEntered) ? "Draft" : `${currencySymbol}${total.toFixed(2)}`, unicode);
   page.drawText("ESTIMATED MATERIAL TOTAL", {
     x: margin,
     y,
@@ -717,7 +717,7 @@ export async function downloadClientQuotePdf(options: {
   } = options;
   const t = getUiStrings(locale);
   const isShopOrder = mode === "shop_order";
-  const hasUnpricedItems = quote.lines.some((l) => l.baseUnitPrice <= 0 && l.quantity > 0);
+  const hasUnpricedItems = quote.lines.some((l) => !Number.isFinite(l.baseUnitPrice) && l.quantity > 0);
 
   const doc = await PDFDocument.create();
   const { font, fontBold, mono, unicode } = await embedPdfFonts(doc);
@@ -1287,7 +1287,7 @@ async function appendMaterialChecklistToPdf(
       y = pageH - 42;
     }
     const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
-    const price = pdfText(`${currencySymbol}${(item.purchaseCount * item.defaultUnitPrice).toFixed(0)}`, unicode);
+    const price = pdfText(item.priceEntered ? `${currencySymbol}${(item.purchaseCount * item.defaultUnitPrice).toFixed(2)}` : "—", unicode);
     page.drawText(pdfText(line.slice(0, 72), unicode), {
       x: margin,
       y,
@@ -2140,7 +2140,7 @@ export async function downloadRoomProjectPdf(options: {
       font: fontBold,
       color: ink,
     });
-    const tradeSub = pdfText(`${currencySymbol}${tradeTotal.toFixed(0)}`, unicode);
+    const tradeSub = pdfText(priced.some(i => i.priceEntered) ? `${currencySymbol}${tradeTotal.toFixed(2)}` : "—", unicode);
     page.drawText(tradeSub, {
       x: pageW - margin - 8 - mono.widthOfTextAtSize(tradeSub, 8.5),
       y: y + 1,
@@ -2157,7 +2157,7 @@ export async function downloadRoomProjectPdf(options: {
       }
       const lineCost = item.purchaseCount * item.defaultUnitPrice;
       const line = `[ ] ${item.purchaseCount} ${item.purchaseUnitLabel} — ${item.name} (${item.packSizeLabel})`;
-      const price = pdfText(`${currencySymbol}${lineCost.toFixed(0)}`, unicode);
+      const price = pdfText(item.priceEntered ? `${currencySymbol}${lineCost.toFixed(2)}` : "—", unicode);
       page.drawText(pdfText(line.slice(0, 74), unicode), {
         x: margin + 6,
         y,
@@ -2189,8 +2189,8 @@ export async function downloadRoomProjectPdf(options: {
     color: hairline,
   });
   y -= 16;
-  const totalLabel = pdfText(`${currencySymbol}${grandTotal.toFixed(0)}`, unicode);
-  page.drawText("ESTIMATED MULTI-TRADE MATERIAL TOTAL", {
+  const totalLabel = pdfText(grandTotal ? `${currencySymbol}${grandTotal.toFixed(2)}` : "—", unicode);
+  page.drawText("PRICED MATERIAL SUBTOTAL", {
     x: margin,
     y,
     size: 10.5,
@@ -2239,7 +2239,7 @@ export async function downloadPanelCutPdf(options: {
   y -= 18;
   page.drawText(
     pdfText(
-      `Sheet: ${stockLabel} | Kerf: ${formatMm(result.input.kerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Total Sheets: ${result.totalSheets} (${currencySymbol}${(result.totalSheets * unitPrice).toFixed(0)}) | Waste: ${result.wastePercent}%`,
+      `Sheet: ${stockLabel} | Kerf: ${formatMm(result.input.kerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Total Sheets: ${result.totalSheets}${unitPrice ? " (" + currencySymbol + (result.totalSheets * unitPrice).toFixed(2) + ")" : ""} | Waste: ${result.wastePercent}%`,
       unicode,
     ),
     { x: margin, y, size: 9.5, font, color: rgb(0.39, 0.365, 0.333) },

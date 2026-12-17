@@ -13,6 +13,8 @@ const sitemapXml = fs.readFileSync(sitemapPath, "utf8");
 const locMatches = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
 const errors = [];
+const alternateGroups = new Map();
+let faqCount = 0;
 const titles = new Map();
 const descriptions = new Map();
 
@@ -80,20 +82,38 @@ for (const loc of locMatches) {
     errors.push(`${loc}: missing BreadcrumbList JSON-LD schema`);
   }
 
-  // Validate hreflang alternate URLs resolve in dist
-  for (const altMatch of html.matchAll(/<link\s+rel="alternate"\s+hreflang="[^"]+"\s+href="([^"]+)"/gi)) {
+  if (/^\/(answers|templates)\/[^/]+$/.test(pathname)) {
+    if (!html.includes("<material-prices") || !html.includes("data-qty=")) errors.push(`${loc}: missing purchase quantities`);
+    if (!html.includes('href="/guides/material-takeoff-cost"')) errors.push(`${loc}: missing cost guide`);
+    if (/Est\.\s*[$£€]\s*\d/.test(html)) errors.push(`${loc}: unexpected preset supplier price`);
+  }
+  const localizedCalculator = /^\/(de|fr|pl|es)\/[^/]+$/.test(pathname);
+  const needsFaq = localizedCalculator || /^\/(calculators|answers)\//.test(pathname) ||
+    ["/tools/ai-takeoff", "/planners/room-3d"].includes(pathname);
+  if (schemaTypes.has("FAQPage")) faqCount++;
+  else if (needsFaq) errors.push(`${loc}: missing FAQPage JSON-LD schema`);
+
+  const links = new Map();
+  for (const tag of html.match(/<link\b[^>]*\bhreflang="[^"]+"[^>]*>/gi) ?? []) {
+    const lang = tag.match(/\bhreflang="([^"]+)"/i)[1].toLowerCase();
+    const href = tag.match(/\bhref="([^"]+)"/i)?.[1];
+    if (links.has(lang)) errors.push(`${loc}: duplicate hreflang ${lang}`);
     try {
-      const altUrl = new URL(altMatch[1]);
-      if (altUrl.origin === new URL(loc).origin) {
-        const cleanAlt = altUrl.pathname.replace(/^\/|\/$/g, "");
-        const altFile = cleanAlt ? path.join(distDir, cleanAlt, "index.html") : path.join(distDir, "index.html");
-        if (!fs.existsSync(altFile)) {
-          errors.push(`${loc}: broken hreflang target "${altMatch[1]}"`);
-        }
+      const target = new URL(href);
+      if (target.origin !== new URL(loc).origin || !fs.existsSync(urlToHtmlFile(target.href))) {
+        errors.push(`${loc}: invalid hreflang target ${href}`);
       }
+      links.set(lang, target.href.replace(/\/$/, ""));
     } catch {
-      errors.push(`${loc}: malformed hreflang href "${altMatch[1]}"`);
+      errors.push(`${loc}: malformed hreflang href ${href}`);
     }
+  }
+  if (links.size || localizedCalculator) {
+    const self = loc.replace(/\/$/, "");
+    const lang = html.match(/<html\b[^>]*\blang="([^"]+)"/i)?.[1]?.toLowerCase().split("-")[0];
+    if (!lang || links.get(lang) !== self) errors.push(`${loc}: missing self hreflang for ${lang}`);
+    if (!links.has("x-default")) errors.push(`${loc}: missing x-default`);
+    alternateGroups.set(self, links);
   }
 
   // Check internal hrefs resolve to built static routes
@@ -115,6 +135,16 @@ for (const loc of locMatches) {
   }
 }
 
+// Each member must point back and publish the same language map.
+for (const [source, links] of alternateGroups) {
+  for (const target of new Set(links.values())) {
+    const other = alternateGroups.get(target);
+    if (!other || other.size !== links.size || [...links].some(([lang, url]) => other.get(lang) !== url)) {
+      errors.push(`${source}: asymmetric hreflang group with ${target}`);
+    }
+  }
+}
+console.log(`SEO Audit: ${alternateGroups.size} pages with language alternates, ${faqCount} with FAQPage.`);
 console.log(`SEO Audit: checked ${locMatches.length} sitemap URLs.`);
 if (errors.length > 0) {
   console.error(`SEO Audit FAILED (${errors.length} issues):`);

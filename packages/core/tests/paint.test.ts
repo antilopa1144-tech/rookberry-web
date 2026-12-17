@@ -15,7 +15,7 @@ describe("computePaint", () => {
     expect(res.materials.some((m) => m.id === "paint-primer")).toBe(true);
   });
 
-  it("A07: scales default container unit price by actual bucket size and reports total volume", () => {
+  it("A07: leaves container prices unset and reports total volume", () => {
     const smallRoom = computePaint({
       ...createDefaultPaintInput("us", "imperial_frac"),
       roomLengthMm: 3000,
@@ -37,7 +37,7 @@ describe("computePaint", () => {
 
     const smallWall = smallRoom.materials.find((m) => m.id === "paint-walls")!;
     const bigWall = bigRoom.materials.find((m) => m.id === "paint-walls")!;
-    expect(bigWall.defaultUnitPrice).toBeGreaterThan(smallWall.defaultUnitPrice);
+    expect([bigWall.defaultUnitPrice, smallWall.defaultUnitPrice]).toEqual([0, 0]);
     expect(bigWall.subtitle.toLowerCase()).toContain("total");
   });
 

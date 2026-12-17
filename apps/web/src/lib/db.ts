@@ -1,3 +1,4 @@
+import { unitKey } from "./pricing";
 import Dexie, { type Table } from "dexie";
 import { REGION_PRESETS, type MarketStandard } from "@kerfkit/core";
 
@@ -82,6 +83,7 @@ export interface StoredBomItem {
   packSizeLabel: string;
   exactLabel: string;
   unitPrice: number;
+  priceEntered?: boolean;
   marketStandard?: MarketStandard;
   currencyCode?: string;
   priceUpdatedAt?: number;
@@ -335,9 +337,14 @@ export async function importPriceBookCsv(
     const cols = parseCsvLine(lines[i]!);
     if (i === 0 && cols[0]?.toLowerCase() === "name") continue;
     const name = cols[0] ?? "";
-    const price = Number(String(cols[1] ?? "").replace(/[^0-9.-]/g, ""));
-    const unitLabel = cols[2] || "unit";
-    if (!name || !Number.isFinite(price) || price < 0) continue;
+    const rawPrice = (cols[1] ?? "").trim();
+    const currency = cols[3]?.trim().toUpperCase();
+    const unitLabel = cols[2]?.trim();
+    if (!name || !unitLabel || (currency && currency !== REGION_PRESETS[marketStandard].currency)) continue;
+    // Do not coerce missing prices to zero or drop a comma decimal separator.
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(rawPrice)) continue;
+    const price = Number(rawPrice.replace(",", "."));
+    if (!Number.isFinite(price) || price > 1_000_000) continue;
     await savePriceBookEntry({
       marketStandard,
       name,
@@ -427,6 +434,7 @@ export async function addItemsToActiveProject(
       "id" | "projectId" | "sourceTool" | "checked" | "createdAt" | "marketStandard" | "currencyCode" | "priceUpdatedAt"
     >
   >,
+  applySavedPrices = true,
 ): Promise<{ project: StoredProject; totalCount: number; persisted: boolean; switchedProject?: boolean }> {
   let project = await ensureActiveProject(marketStandard);
   const db = getDb();
@@ -466,19 +474,22 @@ export async function addItemsToActiveProject(
     // Apply saved contractor Price Book overrides for this market automatically
     const savedPrices = new Map<string, number>();
     try {
-      const entries = await db.priceBook.where("marketStandard").equals(marketStandard).toArray();
+      const entries = applySavedPrices ? await db.priceBook.where("marketStandard").equals(marketStandard).toArray() : [];
       for (const entry of entries) {
-        savedPrices.set(entry.normalizedName, entry.unitPrice);
+        if (entry.currencyCode === currencyCode && Number.isFinite(entry.unitPrice) && entry.unitPrice >= 0) {
+          savedPrices.set(entry.normalizedName + "|" + unitKey(entry.unitLabel), entry.unitPrice);
+        }
       }
     } catch {
       // Ignore if priceBook not yet initialized
     }
 
     const rows: StoredBomItem[] = items.map((item, idx) => {
-      const remembered = savedPrices.get(normalizeMaterialKey(item.name));
+      const remembered = savedPrices.get(normalizeMaterialKey(item.name) + "|" + unitKey(item.purchaseUnitLabel));
       return {
         ...item,
-        unitPrice: remembered !== undefined ? remembered : item.unitPrice,
+        unitPrice: item.priceEntered ? item.unitPrice : remembered ?? 0,
+        priceEntered: !!item.priceEntered || remembered !== undefined,
         id: `${sourceTool}-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
         projectId: project.id,
         sourceTool,
@@ -496,6 +507,71 @@ export async function addItemsToActiveProject(
     return { project, totalCount, persisted: true, switchedProject };
   } catch {
     dbUnavailable = true;
+    return { project, totalCount: 0, persisted: false };
+  }
+}
+
+export async function createProjectWithQuoteAndItems(params: {
+  name: string;
+  marketStandard: MarketStandard;
+  quoteSettings: StoredQuoteSettings;
+  items: Array<{
+    sourceTool: BomSourceTool;
+    room?: string;
+    name: string;
+    category: string;
+    purchaseCount: number;
+    purchaseUnitLabel: string;
+    packSizeLabel: string;
+    exactLabel: string;
+    unitPrice: number;
+    priceEntered?: boolean;
+  }>;
+}): Promise<{ project: StoredProject; totalCount: number; persisted: boolean }> {
+  const now = Date.now();
+  const project: StoredProject = {
+    id: makeRecordId("proj"),
+    name: params.name.trim().slice(0, 80) || "AI Agent Estimate",
+    marketStandard: params.marketStandard,
+    quoteSettings: { ...params.quoteSettings },
+    createdAt: now,
+    updatedAt: now,
+  };
+  const db = getDb();
+  if (!db || !params.items.length) return { project, totalCount: 0, persisted: false };
+
+  try {
+    const currencyCode = REGION_PRESETS[params.marketStandard].currency;
+    // Persist the reviewed prices, including valid zero prices, without a second lookup.
+    const rows: StoredBomItem[] = params.items.map((item, idx) => {
+      return {
+        id: `${makeRecordId("agent")}-${idx}`,
+        projectId: project.id,
+        sourceTool: item.sourceTool || "ai-takeoff",
+        room: item.room?.trim() || "Main Space",
+        name: item.name,
+        category: item.category,
+        purchaseCount: item.purchaseCount,
+        purchaseUnitLabel: item.purchaseUnitLabel || "pcs",
+        packSizeLabel: item.packSizeLabel || "",
+        exactLabel: item.exactLabel || "",
+        unitPrice: item.unitPrice,
+        priceEntered: !!item.priceEntered,
+        marketStandard: params.marketStandard,
+        currencyCode,
+        priceUpdatedAt: now,
+        checked: false,
+        createdAt: now + idx,
+      };
+    });
+
+    await db.transaction("rw", db.projects, db.bomItems, async () => {
+      await db.projects.add(project);
+      await db.bomItems.bulkAdd(rows);
+    });
+    setActiveProjectId(project.id);
+    return { project, totalCount: rows.length, persisted: true };
+  } catch {
     return { project, totalCount: 0, persisted: false };
   }
 }

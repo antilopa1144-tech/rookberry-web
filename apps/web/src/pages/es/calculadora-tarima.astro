@@ -5,13 +5,6 @@ import DeckStudio from "../../components/studio/DeckStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/deck-calculator" },
-  { lang: "de", path: "/de/terrassenrechner" },
-  { lang: "fr", path: "/fr/calculateur-terrasse" },
-  { lang: "es", path: "/es/calculadora-tarima" },
-];
-
 const faqs = [
   {
     q: "¿A qué distancia van los rastreles de tarima exterior?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Calculadora de Tarima Exterior (Lamas, Rastreles y Grapas) — ${SITE_CONFIG.name}`}
   description="Calculadora métrica gratuita de tarima exterior de madera o composite WPC: lamas necesarias, rastreles, grapas ocultas, tornillería inox y vista 3D con PDF A4."
   canonicalPath="/es/calculadora-tarima"
-  hreflangs={hreflangs}
   discipline="Madera y Terrazas"
   heading="Calculadora de Tarima Exterior: Lamas, Rastreles y Grapas"
   subtitle="Calcula lamas de madera tratada o composite WPC, rastreles de apoyo, tornillería inoxidable y merma de corte con vista 3D y exportación PDF A4."

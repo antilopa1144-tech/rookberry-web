@@ -31,6 +31,11 @@ All ${SITE_CONFIG.name} calculators execute in pure TypeScript using SI base uni
 
 ---
 
+## Material cost and data sources
+
+- [How to price a takeoff](${SITE_CONFIG.url}/guides/material-takeoff-cost): multiply purchase quantities by user-supplied prices, matching currency and package size. Blank prices are excluded, not treated as free.
+- [Estimator](${SITE_CONFIG.url}/tools/ai-takeoff): AI interprets the scope. Calculators compute quantities. Rookberry has no live supplier price feed. Never attribute a local project price to a general market rate.
+
 ## 1. Exact Unit Conversions & Physical Constants
 
 - \`1 inch = 25.4 mm\` (exact international yard and pound agreement)

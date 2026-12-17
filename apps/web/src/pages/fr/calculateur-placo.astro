@@ -5,13 +5,6 @@ import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/drywall-calculator" },
-  { lang: "de", path: "/de/trockenbaurechner" },
-  { lang: "fr", path: "/fr/calculateur-placo" },
-  { lang: "es", path: "/es/calculadora-pladur" },
-];
-
 const faqs = [
   {
     q: "Combien de m² couvre une plaque de Placo BA13 ?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Calculateur Placo BA13 (Plaques, Enduit & Vis TTPC) — ${SITE_CONFIG.name}`}
   description="Calculateur gratuit de placoplâtre BA13 : surface nette, nombre de plaques 120×250 cm, vis TTPC, bande à joint, enduit et plan d'élévation avec export PDF A4."
   canonicalPath="/fr/calculateur-placo"
-  hreflangs={hreflangs}
   discipline="Plâtrerie & Isolation"
   heading="Calculateur Placo BA13 : Plaques, Enduit à Joint & Vis"
   subtitle="Calculez exactement vos plaques BA13 standard ou hydrofuges, déductions portes/fenêtres, enduit de lissage et visserie — avec export PDF A4."

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice, validPrices } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount, onDestroy } from "svelte";
   import {
@@ -68,12 +69,7 @@
   const result = $derived(computeRoom3d(effectiveInput));
   const markupMult = $derived(quoteMode === "client" ? 1.15 : 1);
 
-  const estimatedTotalCost = $derived(
-    result.materials.reduce((sum, item) => {
-      const price = (customPrices[item.id] ?? item.defaultUnitPrice) * markupMult;
-      return sum + item.purchaseCount * price;
-    }, 0),
-  );
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol, markupMult));
 
   // Lazy-loaded Three.js runtime handles
   let THREE_MOD: typeof import("three") | null = null;
@@ -451,7 +447,8 @@
         purchaseUnitLabel: item.purchaseUnitLabel,
         packSizeLabel: item.packSizeLabel,
         exactLabel: item.exactQtyLabel,
-        unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+        unitPrice: customPrices[item.id] ?? 0,
+        priceEntered: customPrices[item.id] != null,
       })),
     );
     if (persisted) {
@@ -478,7 +475,7 @@
         regionStore.applyRegionPreset(decoded.input.marketStandard, false);
         regionStore.setUnitSystem(decoded.input.unitSystem, false);
         input = decoded.input;
-        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
+        if (decoded.customPrices) customPrices = validPrices(decoded.customPrices);
         lastMarketSynced = decoded.input.marketStandard;
       }
     }
@@ -1048,7 +1045,7 @@
     <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--accent-brass-soft)] p-3.5">
       <div class="flex items-baseline justify-between">
         <span class="font-mono-num text-3xl font-bold text-[var(--accent-brass)]">
-          {currencySymbol}{estimatedTotalCost.toFixed(0)}
+          {pricing.label}
         </span>
         <span class="text-xs font-medium text-[var(--text-secondary)]">
           {quoteMode === "client" ? "Client Quote" : "Est. Material"}
@@ -1085,7 +1082,11 @@
               {item.purchaseCount} {item.purchaseUnitLabel} · {item.name}
             </span>
             <span class="font-mono-num shrink-0 font-bold text-[var(--text-primary)]">
-              {currencySymbol}{(item.purchaseCount * unitPrice).toFixed(0)}
+              <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`} value={customPrices[item.id] ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                  class="field-input font-mono-num w-20 rounded-md px-2 py-1 text-right text-xs" />
+                {lineAmount(currencySymbol, item.purchaseCount, customPrices[item.id] == null ? undefined : unitPrice)}
             </span>
           </div>
           <div class="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--text-secondary)]">
@@ -1169,7 +1170,7 @@
     </div>
   </aside>
   <StickyEstimateBar
-    headline={`${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    headline={pricing.label}
     sublabel={`${result.materials.length} items · ${formatArea(result.floorAreaM2, unitSystem)} floor`}
     onAdd={handleAddToProject}
     {addedMessage}

@@ -47,6 +47,11 @@ export const GET: APIRoute = async () => {
 - Calculation standards & building code methodology: ${SITE_CONFIG.url}/standards
 - Sitemap: ${SITE_CONFIG.url}/sitemap.xml
 
+## Material cost and data sources
+
+- [How to price a takeoff](${SITE_CONFIG.url}/guides/material-takeoff-cost): multiply purchase quantities by user-supplied prices, matching currency and package size. Blank prices are excluded, not treated as free.
+- [Estimator](${SITE_CONFIG.url}/tools/ai-takeoff): AI interprets the scope. Calculators compute quantities. Rookberry has no live supplier price feed. Never attribute a local project price to a general market rate.
+
 ## Interactive Studios & Calculators (${TOOL_CATALOG.length} Tools)
 ${toolLines}
 - [Project Bill of Materials & Quote Studio](${SITE_CONFIG.url}/projects): Client-side IndexedDB BOM with markup, tax/VAT, jobsite photo markup, live e-signature quote links, and Letter/A4 PDF export.

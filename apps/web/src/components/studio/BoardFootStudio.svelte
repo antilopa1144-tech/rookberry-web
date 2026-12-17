@@ -29,8 +29,8 @@
   }
   const units = $derived(regionStore.unitSystem);
   const symbol = $derived(regionStore.config.currencySymbol);
-  let prices = $state<Record<MarketStandard, number>>({ us: 4.25, uk: 0, eu: 0 });
-  const rate = $derived(prices[regionStore.marketStandard]);
+  let prices = $state<Partial<Record<MarketStandard, number>>>({});
+  const rate = $derived(prices[regionStore.marketStandard] ?? 0);
   const result = $derived(invalid.size || !(rate >= 0 && rate <= 100000) ||
     Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-7
       ? null : computeBoardFeet(rows, Math.round(rate * 100)));
@@ -91,6 +91,7 @@
         packSizeLabel: `${bf(bfEach)} BF / board`,
         exactLabel: `${bf(bfEach * qty)} BF (${order.shortLabel})`,
         unitPrice,
+        priceEntered: prices[regionStore.marketStandard] != null,
       };
     });
     const { totalCount, persisted } = await addItemsToActiveProject(market, "board-foot", items);
@@ -141,7 +142,7 @@
     {/each}
     <label class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-structural)] pt-4 text-sm font-semibold">
       Price per board foot ({symbol})
-      <input type="number" class="field-input w-28 px-3 py-2 font-mono-num" min="0" max="100000" step="0.01" bind:value={prices[regionStore.marketStandard]} />
+      <input type="number" class="field-input w-28 px-3 py-2 font-mono-num" min="0" max="100000" step="0.01" placeholder="Optional" bind:value={prices[regionStore.marketStandard]} />
     </label>
     <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">

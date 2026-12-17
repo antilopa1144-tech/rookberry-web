@@ -97,33 +97,33 @@ const RESISTIVITY_75C: Record<ConductorMaterial, number> = {
 };
 
 const US_WIRE_TABLE: WireSizeOption[] = [
-  { id: "14", label: "14 AWG (2.08 mm²)", shortLabel: "14 AWG", areaMm2: 2.08, ampacityCu: 15, ampacityAl: 0, pricePerMeterCu: 1.65, pricePerMeterAl: 0 },
-  { id: "12", label: "12 AWG (3.31 mm²)", shortLabel: "12 AWG", areaMm2: 3.31, ampacityCu: 20, ampacityAl: 0, pricePerMeterCu: 2.35, pricePerMeterAl: 0 },
-  { id: "10", label: "10 AWG (5.26 mm²)", shortLabel: "10 AWG", areaMm2: 5.26, ampacityCu: 30, ampacityAl: 25, pricePerMeterCu: 3.7, pricePerMeterAl: 2.4 },
-  { id: "8", label: "8 AWG (8.37 mm²)", shortLabel: "8 AWG", areaMm2: 8.37, ampacityCu: 50, ampacityAl: 40, pricePerMeterCu: 5.8, pricePerMeterAl: 3.4 },
-  { id: "6", label: "6 AWG (13.3 mm²)", shortLabel: "6 AWG", areaMm2: 13.3, ampacityCu: 65, ampacityAl: 50, pricePerMeterCu: 8.4, pricePerMeterAl: 4.5 },
-  { id: "4", label: "4 AWG (21.15 mm²)", shortLabel: "4 AWG", areaMm2: 21.15, ampacityCu: 85, ampacityAl: 65, pricePerMeterCu: 12.6, pricePerMeterAl: 6.2 },
-  { id: "3", label: "3 AWG (26.67 mm²)", shortLabel: "3 AWG", areaMm2: 26.67, ampacityCu: 100, ampacityAl: 75, pricePerMeterCu: 15.5, pricePerMeterAl: 7.4 },
-  { id: "2", label: "2 AWG (33.62 mm²)", shortLabel: "2 AWG", areaMm2: 33.62, ampacityCu: 115, ampacityAl: 90, pricePerMeterCu: 19.2, pricePerMeterAl: 8.8 },
-  { id: "1", label: "1 AWG (42.41 mm²)", shortLabel: "1 AWG", areaMm2: 42.41, ampacityCu: 130, ampacityAl: 100, pricePerMeterCu: 24.5, pricePerMeterAl: 10.6 },
-  { id: "1/0", label: "1/0 AWG (53.49 mm²)", shortLabel: "1/0 AWG", areaMm2: 53.49, ampacityCu: 150, ampacityAl: 120, pricePerMeterCu: 30.8, pricePerMeterAl: 12.8 },
-  { id: "2/0", label: "2/0 AWG (67.43 mm²)", shortLabel: "2/0 AWG", areaMm2: 67.43, ampacityCu: 175, ampacityAl: 135, pricePerMeterCu: 38.4, pricePerMeterAl: 15.5 },
-  { id: "3/0", label: "3/0 AWG (85.01 mm²)", shortLabel: "3/0 AWG", areaMm2: 85.01, ampacityCu: 200, ampacityAl: 155, pricePerMeterCu: 47.0, pricePerMeterAl: 18.6 },
-  { id: "4/0", label: "4/0 AWG (107.2 mm²)", shortLabel: "4/0 AWG", areaMm2: 107.2, ampacityCu: 230, ampacityAl: 180, pricePerMeterCu: 58.0, pricePerMeterAl: 22.0 },
+  { id: "14", label: "14 AWG (2.08 mm²)", shortLabel: "14 AWG", areaMm2: 2.08, ampacityCu: 15, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "12", label: "12 AWG (3.31 mm²)", shortLabel: "12 AWG", areaMm2: 3.31, ampacityCu: 20, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "10", label: "10 AWG (5.26 mm²)", shortLabel: "10 AWG", areaMm2: 5.26, ampacityCu: 30, ampacityAl: 25, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "8", label: "8 AWG (8.37 mm²)", shortLabel: "8 AWG", areaMm2: 8.37, ampacityCu: 50, ampacityAl: 40, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "6", label: "6 AWG (13.3 mm²)", shortLabel: "6 AWG", areaMm2: 13.3, ampacityCu: 65, ampacityAl: 50, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "4", label: "4 AWG (21.15 mm²)", shortLabel: "4 AWG", areaMm2: 21.15, ampacityCu: 85, ampacityAl: 65, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "3", label: "3 AWG (26.67 mm²)", shortLabel: "3 AWG", areaMm2: 26.67, ampacityCu: 100, ampacityAl: 75, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "2", label: "2 AWG (33.62 mm²)", shortLabel: "2 AWG", areaMm2: 33.62, ampacityCu: 115, ampacityAl: 90, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "1", label: "1 AWG (42.41 mm²)", shortLabel: "1 AWG", areaMm2: 42.41, ampacityCu: 130, ampacityAl: 100, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "1/0", label: "1/0 AWG (53.49 mm²)", shortLabel: "1/0 AWG", areaMm2: 53.49, ampacityCu: 150, ampacityAl: 120, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "2/0", label: "2/0 AWG (67.43 mm²)", shortLabel: "2/0 AWG", areaMm2: 67.43, ampacityCu: 175, ampacityAl: 135, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "3/0", label: "3/0 AWG (85.01 mm²)", shortLabel: "3/0 AWG", areaMm2: 85.01, ampacityCu: 200, ampacityAl: 155, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "4/0", label: "4/0 AWG (107.2 mm²)", shortLabel: "4/0 AWG", areaMm2: 107.2, ampacityCu: 230, ampacityAl: 180, pricePerMeterCu: 0, pricePerMeterAl: 0 },
 ];
 
 const IEC_WIRE_TABLE: WireSizeOption[] = [
-  { id: "1.5mm2", label: "1.5 mm²", shortLabel: "1.5 mm²", areaMm2: 1.5, ampacityCu: 16, ampacityAl: 0, pricePerMeterCu: 1.35, pricePerMeterAl: 0 },
-  { id: "2.5mm2", label: "2.5 mm²", shortLabel: "2.5 mm²", areaMm2: 2.5, ampacityCu: 24, ampacityAl: 0, pricePerMeterCu: 2.05, pricePerMeterAl: 0 },
-  { id: "4mm2", label: "4 mm²", shortLabel: "4 mm²", areaMm2: 4, ampacityCu: 32, ampacityAl: 0, pricePerMeterCu: 3.2, pricePerMeterAl: 0 },
-  { id: "6mm2", label: "6 mm²", shortLabel: "6 mm²", areaMm2: 6, ampacityCu: 41, ampacityAl: 0, pricePerMeterCu: 4.7, pricePerMeterAl: 0 },
-  { id: "10mm2", label: "10 mm²", shortLabel: "10 mm²", areaMm2: 10, ampacityCu: 57, ampacityAl: 0, pricePerMeterCu: 7.5, pricePerMeterAl: 0 },
-  { id: "16mm2", label: "16 mm²", shortLabel: "16 mm²", areaMm2: 16, ampacityCu: 76, ampacityAl: 59, pricePerMeterCu: 11.4, pricePerMeterAl: 5.5 },
-  { id: "25mm2", label: "25 mm²", shortLabel: "25 mm²", areaMm2: 25, ampacityCu: 101, ampacityAl: 78, pricePerMeterCu: 17.5, pricePerMeterAl: 7.9 },
-  { id: "35mm2", label: "35 mm²", shortLabel: "35 mm²", areaMm2: 35, ampacityCu: 125, ampacityAl: 96, pricePerMeterCu: 24.0, pricePerMeterAl: 10.4 },
-  { id: "50mm2", label: "50 mm²", shortLabel: "50 mm²", areaMm2: 50, ampacityCu: 151, ampacityAl: 117, pricePerMeterCu: 33.0, pricePerMeterAl: 13.8 },
-  { id: "70mm2", label: "70 mm²", shortLabel: "70 mm²", areaMm2: 70, ampacityCu: 192, ampacityAl: 149, pricePerMeterCu: 46.0, pricePerMeterAl: 18.5 },
-  { id: "95mm2", label: "95 mm²", shortLabel: "95 mm²", areaMm2: 95, ampacityCu: 232, ampacityAl: 180, pricePerMeterCu: 62.0, pricePerMeterAl: 24.0 },
+  { id: "1.5mm2", label: "1.5 mm²", shortLabel: "1.5 mm²", areaMm2: 1.5, ampacityCu: 16, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "2.5mm2", label: "2.5 mm²", shortLabel: "2.5 mm²", areaMm2: 2.5, ampacityCu: 24, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "4mm2", label: "4 mm²", shortLabel: "4 mm²", areaMm2: 4, ampacityCu: 32, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "6mm2", label: "6 mm²", shortLabel: "6 mm²", areaMm2: 6, ampacityCu: 41, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "10mm2", label: "10 mm²", shortLabel: "10 mm²", areaMm2: 10, ampacityCu: 57, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "16mm2", label: "16 mm²", shortLabel: "16 mm²", areaMm2: 16, ampacityCu: 76, ampacityAl: 59, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "25mm2", label: "25 mm²", shortLabel: "25 mm²", areaMm2: 25, ampacityCu: 101, ampacityAl: 78, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "35mm2", label: "35 mm²", shortLabel: "35 mm²", areaMm2: 35, ampacityCu: 125, ampacityAl: 96, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "50mm2", label: "50 mm²", shortLabel: "50 mm²", areaMm2: 50, ampacityCu: 151, ampacityAl: 117, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "70mm2", label: "70 mm²", shortLabel: "70 mm²", areaMm2: 70, ampacityCu: 192, ampacityAl: 149, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "95mm2", label: "95 mm²", shortLabel: "95 mm²", areaMm2: 95, ampacityCu: 232, ampacityAl: 180, pricePerMeterCu: 0, pricePerMeterAl: 0 },
 ];
 
 const US_BREAKERS = [15, 20, 25, 30, 40, 50, 60, 70, 80, 100, 125, 150, 175, 200, 225];
@@ -429,7 +429,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
           purchaseCount: activeScenario.totalSpools,
           purchaseUnitLabel: activeScenario.totalSpools === 1 ? "coil" : "coils",
           packSizeLabel: activeScenario.packPlanDisplay,
-          defaultUnitPrice: packPriceFactor,
+          defaultUnitPrice: 0,
           affiliateQuery: `${effectiveRow.shortLabel} ${raw.material} electrical wire cable`,
         },
       ];
@@ -444,7 +444,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
       purchaseCount: 1,
       purchaseUnitLabel: "breaker",
       packSizeLabel: `${breakerRatingAmps}A`,
-      defaultUnitPrice: isUs ? 28 : 24,
+      defaultUnitPrice: 0,
       affiliateQuery: `${breakerRatingAmps} amp circuit breaker`,
     });
 
@@ -461,7 +461,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
       purchaseCount: clampPacks,
       purchaseUnitLabel: clampPacks === 1 ? "box" : "boxes",
       packSizeLabel: "50-pack",
-      defaultUnitPrice: 9,
+      defaultUnitPrice: 0,
       affiliateQuery: "insulated electrical cable staples clips",
     });
 
@@ -476,7 +476,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
       purchaseCount: connectorPacks,
       purchaseUnitLabel: "pack",
       packSizeLabel: "10-pack",
-      defaultUnitPrice: 8,
+      defaultUnitPrice: 0,
       affiliateQuery: "lever wire connectors electrical",
     });
 
@@ -492,7 +492,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
         purchaseCount: conduitSticks,
         purchaseUnitLabel: conduitSticks === 1 ? "stick" : "sticks",
         packSizeLabel: isUs ? "10 ft length" : "3.0 m length",
-        defaultUnitPrice: isUs ? 11 : 9,
+        defaultUnitPrice: 0,
         affiliateQuery: "3/4 pvc electrical conduit 10ft",
       });
     }

@@ -362,7 +362,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
           purchaseCount: totalStudSticks,
           purchaseUnitLabel: totalStudSticks === 1 ? "stud" : "studs",
           packSizeLabel: formatMm(stockLenMm, raw.unitSystem, { metricUnit: "m" }),
-          defaultUnitPrice: raw.studSize === "2x6" ? 7.8 : 4.5,
+          defaultUnitPrice: 0,
           affiliateQuery: `${raw.studSize} framing lumber stud`,
         },
         {
@@ -374,7 +374,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
           purchaseCount: platePieces,
           purchaseUnitLabel: platePieces === 1 ? "board" : "boards",
           packSizeLabel: formatMm(plateStockLenMm, raw.unitSystem, { metricUnit: "m" }),
-          defaultUnitPrice: raw.studSize === "2x6" ? 11 : 6.8,
+          defaultUnitPrice: 0,
           affiliateQuery: `${raw.studSize} framing lumber`,
         },
       ];
@@ -391,7 +391,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: headerBoards,
       purchaseUnitLabel: headerBoards === 1 ? "board" : "boards",
       packSizeLabel: isUs ? `${Math.round(headerStockLenMm / MM_PER_FOOT)} ft` : `${(headerStockLenMm / 1000).toFixed(1)} m`,
-      defaultUnitPrice: Math.max(12, Math.round(22 * maxHeaderSpec.unitPriceMultiplier * (headerStockLenMm / (isUs ? 8 * MM_PER_FOOT : 2400)))),
+      defaultUnitPrice: 0,
       affiliateQuery: `${maxHeaderSpec.label} framing lumber`,
     });
   }
@@ -406,7 +406,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: sheathingSheets,
       purchaseUnitLabel: sheathingSheets === 1 ? "sheet" : "sheets",
       packSizeLabel: isUs ? "4×8 ft" : "1220×2440 mm",
-      defaultUnitPrice: 18,
+      defaultUnitPrice: 0,
       affiliateQuery: "osb structural sheathing panel",
     });
 
@@ -421,7 +421,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: sheathingNailBoxes,
       purchaseUnitLabel: sheathingNailBoxes === 1 ? "box" : "boxes",
       packSizeLabel: "500-ct box",
-      defaultUnitPrice: 19,
+      defaultUnitPrice: 0,
       affiliateQuery: "8d ring shank sheathing nails",
     });
   }
@@ -437,7 +437,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: nailsBox,
       purchaseUnitLabel: nailsBox === 1 ? "box" : "boxes",
       packSizeLabel: "500-ct box",
-      defaultUnitPrice: 24,
+      defaultUnitPrice: 0,
       affiliateQuery: "16d framing nails",
     });
   }
@@ -457,7 +457,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: gasketRolls,
       purchaseUnitLabel: gasketRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "50 ft roll" : "15 m roll",
-      defaultUnitPrice: 18,
+      defaultUnitPrice: 0,
       affiliateQuery: "foam sill sealer gasket anchor bolts",
     });
   }
@@ -475,7 +475,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: wrapRolls,
       purchaseUnitLabel: wrapRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "900 sq ft" : "75 m²",
-      defaultUnitPrice: 125,
+      defaultUnitPrice: 0,
       affiliateQuery: "housewrap weather resistive barrier roll",
     });
   }
@@ -500,7 +500,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
       purchaseCount: battPacks,
       purchaseUnitLabel: battPacks === 1 ? "pack" : "packs",
       packSizeLabel: isUs ? "40 sq ft/bag" : "5.0 m²/pack",
-      defaultUnitPrice: raw.studSize === "2x6" ? 54 : 38,
+      defaultUnitPrice: 0,
       affiliateQuery: "fiberglass mineral wool stud wall insulation batts",
     });
   }

@@ -48,14 +48,14 @@ export const ROOFING_STANDARDS: Record<MarketStandard, RoofingMarketStandard> = 
     ridgeCapCoverageM: 6.096, // 20 lf bundle
     ridgeCapLabel: "Hip & Ridge Cap Bundle (20 lf)",
     defaultPrices: {
-      shingleBundle: 42,
-      metalSheetPerM2: 34,
-      tileEach: 3.5,
-      underlaymentRoll: 95,
-      iceShieldRoll: 78,
-      dripEdge: 11,
-      ridgeCapBundle: 62,
-      nailsBox: 44,
+      shingleBundle: 0,
+      metalSheetPerM2: 0,
+      tileEach: 0,
+      underlaymentRoll: 0,
+      iceShieldRoll: 0,
+      dripEdge: 0,
+      ridgeCapBundle: 0,
+      nailsBox: 0,
     },
   },
   uk: {
@@ -73,14 +73,14 @@ export const ROOFING_STANDARDS: Record<MarketStandard, RoofingMarketStandard> = 
     ridgeCapCoverageM: 6.0,
     ridgeCapLabel: "Ridge Tile / Cap Pack (6 m)",
     defaultPrices: {
-      shingleBundle: 38,
-      metalSheetPerM2: 32,
-      tileEach: 2.4,
-      underlaymentRoll: 78,
-      iceShieldRoll: 65,
-      dripEdge: 12,
-      ridgeCapBundle: 55,
-      nailsBox: 35,
+      shingleBundle: 0,
+      metalSheetPerM2: 0,
+      tileEach: 0,
+      underlaymentRoll: 0,
+      iceShieldRoll: 0,
+      dripEdge: 0,
+      ridgeCapBundle: 0,
+      nailsBox: 0,
     },
   },
   eu: {
@@ -98,14 +98,14 @@ export const ROOFING_STANDARDS: Record<MarketStandard, RoofingMarketStandard> = 
     ridgeCapCoverageM: 6.0,
     ridgeCapLabel: "Ridge Cap Set (6 m)",
     defaultPrices: {
-      shingleBundle: 36,
-      metalSheetPerM2: 30,
-      tileEach: 2.2,
-      underlaymentRoll: 72,
-      iceShieldRoll: 62,
-      dripEdge: 11,
-      ridgeCapBundle: 52,
-      nailsBox: 34,
+      shingleBundle: 0,
+      metalSheetPerM2: 0,
+      tileEach: 0,
+      underlaymentRoll: 0,
+      iceShieldRoll: 0,
+      dripEdge: 0,
+      ridgeCapBundle: 0,
+      nailsBox: 0,
     },
   },
 };
@@ -335,7 +335,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: activeScenario.bundlesOrUnits,
       purchaseUnitLabel: activeScenario.bundlesOrUnits === 1 ? "bundle" : "bundles",
       packSizeLabel: "3 bundles / square",
-      defaultUnitPrice: std.defaultPrices.shingleBundle,
+      defaultUnitPrice: 0,
       affiliateQuery: "architectural asphalt shingles bundle",
     });
   } else if (raw.materialType === "tiles") {
@@ -348,7 +348,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: activeScenario.bundlesOrUnits,
       purchaseUnitLabel: "tiles",
       packSizeLabel: `${std.tilesPerM2}/m²`,
-      defaultUnitPrice: std.defaultPrices.tileEach,
+      defaultUnitPrice: 0,
       affiliateQuery: "interlocking roof tiles",
     });
   } else {
@@ -362,7 +362,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: Math.ceil(activeScenario.areaM2),
       purchaseUnitLabel: "m²",
       packSizeLabel: `Rafter run: ${formatMm(rafterLengthMm, raw.unitSystem)}`,
-      defaultUnitPrice: std.defaultPrices.metalSheetPerM2,
+      defaultUnitPrice: 0,
       affiliateQuery: "standing seam metal roofing panel",
     });
   }
@@ -378,7 +378,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: underlayRolls,
       purchaseUnitLabel: underlayRolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatArea(std.underlaymentRollM2, raw.unitSystem),
-      defaultUnitPrice: std.defaultPrices.underlaymentRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: "synthetic roofing underlayment roll",
     });
 
@@ -394,7 +394,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: iceRolls,
       purchaseUnitLabel: iceRolls === 1 ? "roll" : "rolls",
       packSizeLabel: formatArea(std.iceShieldRollM2, raw.unitSystem),
-      defaultUnitPrice: std.defaultPrices.iceShieldRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: "ice and water shield roofing",
     });
   }
@@ -414,7 +414,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: dripEdges,
       purchaseUnitLabel: dripEdges === 1 ? "piece" : "pieces",
       packSizeLabel: formatMm(std.dripEdgeLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: std.defaultPrices.dripEdge,
+      defaultUnitPrice: 0,
       affiliateQuery: "roofing drip edge flashing",
     });
 
@@ -435,7 +435,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
         purchaseCount: ridgeBundles,
         purchaseUnitLabel: ridgeBundles === 1 ? "pack" : "packs",
         packSizeLabel: formatLinear(std.ridgeCapCoverageM, raw.unitSystem),
-        defaultUnitPrice: std.defaultPrices.ridgeCapBundle,
+        defaultUnitPrice: 0,
         affiliateQuery: "hip and ridge cap shingles",
       });
     }
@@ -450,7 +450,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: nailBoxes,
       purchaseUnitLabel: nailBoxes === 1 ? "box" : "boxes",
       packSizeLabel: "~3.5 squares/box",
-      defaultUnitPrice: std.defaultPrices.nailsBox,
+      defaultUnitPrice: 0,
       affiliateQuery: "coil roofing nails",
     });
 
@@ -470,7 +470,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
         purchaseCount: starterBundles,
         purchaseUnitLabel: starterBundles === 1 ? "bundle" : "bundles",
         packSizeLabel: raw.marketStandard === "us" ? "105 lf/bundle" : "25 m",
-        defaultUnitPrice: 44,
+        defaultUnitPrice: 0,
         affiliateQuery: "starter strip shingles bundle",
       });
     }
@@ -491,7 +491,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
         purchaseCount: ventSticks,
         purchaseUnitLabel: ventSticks === 1 ? "stick" : "sticks",
         packSizeLabel: raw.marketStandard === "us" ? "4 ft / pc" : "1 m / pc",
-        defaultUnitPrice: 14,
+        defaultUnitPrice: 0,
         affiliateQuery: "ridge vent 4ft shingle over",
       });
     }
@@ -506,7 +506,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
         purchaseCount: includePipeBoots,
         purchaseUnitLabel: includePipeBoots === 1 ? "boot" : "boots",
         packSizeLabel: "1 each",
-        defaultUnitPrice: 18,
+        defaultUnitPrice: 0,
         affiliateQuery: "roof vent pipe boot flashing",
       });
     }
@@ -524,7 +524,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       purchaseCount: deckSheets,
       purchaseUnitLabel: deckSheets === 1 ? "sheet" : "sheets",
       packSizeLabel: raw.marketStandard === "us" ? "4×8 ft" : "1220×2440 mm",
-      defaultUnitPrice: 22,
+      defaultUnitPrice: 0,
       affiliateQuery: "osb plywood roof sheathing panel",
     });
   }

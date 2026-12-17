@@ -44,7 +44,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: 'US Double (20.5"×33\')',
     rollWidthMm: 521,
     rollLengthMm: 10058,
-    defaultPricePerRoll: 68,
+    defaultPricePerRoll: 0,
   },
   {
     id: "us-single",
@@ -53,7 +53,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: 'US Single (20.5"×16.5\')',
     rollWidthMm: 521,
     rollLengthMm: 5029,
-    defaultPricePerRoll: 38,
+    defaultPricePerRoll: 0,
   },
   {
     id: "us-wide",
@@ -62,7 +62,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: 'US Wide (27"×27\')',
     rollWidthMm: 686,
     rollLengthMm: 8230,
-    defaultPricePerRoll: 98,
+    defaultPricePerRoll: 0,
   },
   {
     id: "uk-euro",
@@ -71,7 +71,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: "530 mm × 10.05 m",
     rollWidthMm: 530,
     rollLengthMm: 10050,
-    defaultPricePerRoll: 32,
+    defaultPricePerRoll: 0,
   },
   {
     id: "uk-wide",
@@ -80,7 +80,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: "700 mm × 10.05 m",
     rollWidthMm: 700,
     rollLengthMm: 10050,
-    defaultPricePerRoll: 54,
+    defaultPricePerRoll: 0,
   },
   {
     id: "eu-euro",
@@ -89,7 +89,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: "530 mm × 10.05 m",
     rollWidthMm: 530,
     rollLengthMm: 10050,
-    defaultPricePerRoll: 34,
+    defaultPricePerRoll: 0,
   },
   {
     id: "eu-wide",
@@ -98,7 +98,7 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     shortLabel: "1060 mm × 10.05 m",
     rollWidthMm: 1060,
     rollLengthMm: 10050,
-    defaultPricePerRoll: 64,
+    defaultPricePerRoll: 0,
   },
 ];
 
@@ -310,7 +310,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
       purchaseCount: rollsToOrder,
       purchaseUnitLabel: "rolls",
       packSizeLabel: `${formatMm(rollWidthMm, input.unitSystem)} × ${(rollLengthMm / 1000).toFixed(2)} m`,
-      defaultUnitPrice: preset.defaultPricePerRoll,
+      defaultUnitPrice: 0,
     },
   ];
 
@@ -325,7 +325,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
       purchaseCount: pasteTubs,
       purchaseUnitLabel: isUs ? "gal" : "tubs",
       packSizeLabel: isUs ? "1 gal tub" : "5-roll tub",
-      defaultUnitPrice: isUs ? 22 : 16,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -340,7 +340,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
       purchaseCount: primerCans,
       purchaseUnitLabel: isUs ? "gal" : "tins",
       packSizeLabel: isUs ? "1 gal (350 sq ft)" : "2.5 L (25 m²)",
-      defaultUnitPrice: isUs ? 34 : 24,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -356,7 +356,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
       purchaseCount: liningRolls,
       purchaseUnitLabel: "rolls",
       packSizeLabel: "Cross-lined substrate prep",
-      defaultUnitPrice: 14,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -369,7 +369,7 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
       purchaseCount: 1,
       purchaseUnitLabel: "kit",
       packSizeLabel: "Smoother + seam roller + blades",
-      defaultUnitPrice: 24,
+      defaultUnitPrice: 0,
     });
   }
 

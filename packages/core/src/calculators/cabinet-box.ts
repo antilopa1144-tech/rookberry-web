@@ -606,12 +606,11 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       purchaseCount: edgeBandingRolls,
       purchaseUnitLabel: edgeBandingRolls === 1 ? "roll" : "rolls",
       packSizeLabel: input.marketStandard === "us" ? "25 ft roll" : "10 m roll",
-      defaultUnitPrice: 12,
+      defaultUnitPrice: 0,
       affiliateQuery: "iron on wood edge banding roll",
     });
   }
   if (euroHinges > 0) {
-    const hingePrice = hingeStyle === "soft_close" ? 6.5 : 3.8;
     hardwareMaterials.push({
       id: "cab-euro-hinges",
       category: "fasteners",
@@ -624,7 +623,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       purchaseCount: euroHinges,
       purchaseUnitLabel: euroHinges === 1 ? "hinge" : "hinges",
       packSizeLabel: "1 cup + plate",
-      defaultUnitPrice: hingePrice,
+      defaultUnitPrice: 0,
       affiliateQuery: "35mm soft close euro cabinet hinge",
     });
   }
@@ -638,7 +637,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       purchaseCount: doorPulls,
       purchaseUnitLabel: doorPulls === 1 ? "pull" : "pulls",
       packSizeLabel: "1 each",
-      defaultUnitPrice: 6.0,
+      defaultUnitPrice: 0,
       affiliateQuery: "128mm cabinet bar pull handle",
     });
   }
@@ -653,7 +652,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       purchaseCount: pinPacks,
       purchaseUnitLabel: pinPacks === 1 ? "pack" : "packs",
       packSizeLabel: "20 / pack",
-      defaultUnitPrice: 6.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "5mm cabinet shelf support pins",
     });
   }
@@ -667,7 +666,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     purchaseCount: screwBoxes,
     purchaseUnitLabel: screwBoxes === 1 ? "box" : "boxes",
     packSizeLabel: "50 / box",
-    defaultUnitPrice: 9.5,
+    defaultUnitPrice: 0,
     affiliateQuery: "confirmat cabinet assembly screws",
   });
 

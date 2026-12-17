@@ -28,7 +28,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3200,
     slabWidthMm: 1600,
     isLinearWorktop: false,
-    defaultPricePerSlab: 1650,
+    defaultPricePerSlab: 0,
   },
   {
     id: "us-granite-std",
@@ -39,7 +39,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 2896,
     slabWidthMm: 1803,
     isLinearWorktop: false,
-    defaultPricePerSlab: 1450,
+    defaultPricePerSlab: 0,
   },
   {
     id: "us-butcher-block",
@@ -50,7 +50,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 2438,
     slabWidthMm: 635,
     isLinearWorktop: true,
-    defaultPricePerSlab: 310,
+    defaultPricePerSlab: 0,
   },
   {
     id: "us-laminate-postform",
@@ -61,7 +61,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3048,
     slabWidthMm: 648,
     isLinearWorktop: true,
-    defaultPricePerSlab: 175,
+    defaultPricePerSlab: 0,
   },
   {
     id: "uk-quartz-jumbo",
@@ -72,7 +72,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3200,
     slabWidthMm: 1600,
     isLinearWorktop: false,
-    defaultPricePerSlab: 1350,
+    defaultPricePerSlab: 0,
   },
   {
     id: "uk-butcher-oak",
@@ -83,7 +83,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3000,
     slabWidthMm: 620,
     isLinearWorktop: true,
-    defaultPricePerSlab: 245,
+    defaultPricePerSlab: 0,
   },
   {
     id: "uk-laminate-3m",
@@ -94,7 +94,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3000,
     slabWidthMm: 600,
     isLinearWorktop: true,
-    defaultPricePerSlab: 118,
+    defaultPricePerSlab: 0,
   },
   {
     id: "eu-quartz-jumbo",
@@ -105,7 +105,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3200,
     slabWidthMm: 1600,
     isLinearWorktop: false,
-    defaultPricePerSlab: 1480,
+    defaultPricePerSlab: 0,
   },
   {
     id: "eu-butcher-oak",
@@ -116,7 +116,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3000,
     slabWidthMm: 635,
     isLinearWorktop: true,
-    defaultPricePerSlab: 265,
+    defaultPricePerSlab: 0,
   },
   {
     id: "eu-laminate-3m",
@@ -127,7 +127,7 @@ export const COUNTERTOP_PRESETS: CountertopPreset[] = [
     slabLengthMm: 3050,
     slabWidthMm: 600,
     isLinearWorktop: true,
-    defaultPricePerSlab: 125,
+    defaultPricePerSlab: 0,
   },
 ];
 
@@ -410,7 +410,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: slabsToOrder,
       purchaseUnitLabel: unitLabel,
       packSizeLabel: `${formatMm(preset.slabLengthMm, input.unitSystem)} × ${formatMm(preset.slabWidthMm, input.unitSystem)}`,
-      defaultUnitPrice: preset.defaultPricePerSlab,
+      defaultUnitPrice: 0,
     },
   ];
 
@@ -431,7 +431,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: edgeUnits,
       purchaseUnitLabel: "m",
       packSizeLabel: "Finished linear meter",
-      defaultUnitPrice: edgeRatePerM,
+      defaultUnitPrice: 0,
     });
 
     const totalCutouts = sinkCutouts + cooktopCutouts;
@@ -444,7 +444,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
         purchaseCount: totalCutouts,
         purchaseUnitLabel: totalCutouts === 1 ? "cutout" : "cutouts",
         packSizeLabel: "Includes inner polish & rod slots",
-        defaultUnitPrice: isUs ? 195 : 165,
+        defaultUnitPrice: 0,
       });
     }
   }
@@ -460,7 +460,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: seamCount,
       purchaseUnitLabel: seamCount === 1 ? "kit" : "kits",
       packSizeLabel: "1 joint hardware + cartridge",
-      defaultUnitPrice: isUs ? 38 : 32,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -475,7 +475,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: substrateSheets,
       purchaseUnitLabel: substrateSheets === 1 ? "sheet" : "sheets",
       packSizeLabel: isUs ? "4×8 ft (32 sq ft)" : "2.88 m² sheet",
-      defaultUnitPrice: isUs ? 62 : 54,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -491,7 +491,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: sealerBottles,
       purchaseUnitLabel: sealerBottles === 1 ? "bottle" : "bottles",
       packSizeLabel: "~10 m² (105 sq ft) coverage",
-      defaultUnitPrice: isUs ? 32 : 28,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -506,7 +506,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: backsplashBoxes,
       purchaseUnitLabel: "boxes",
       packSizeLabel: formatArea(backsplashBoxCoverageM2, input.unitSystem) + " / box",
-      defaultUnitPrice: isUs ? 42 : 34,
+      defaultUnitPrice: 0,
     });
     materials.push({
       id: "backsplash-adhesive-grout",
@@ -518,7 +518,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       purchaseCount: Math.max(1, Math.ceil(backsplashAreaM2 / 4.5)),
       purchaseUnitLabel: "kits",
       packSizeLabel: isUs ? "Covers ~50 sq ft" : "Covers ~4.5 m²",
-      defaultUnitPrice: isUs ? 48 : 36,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -532,7 +532,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     purchaseCount: siliconeTubes,
     purchaseUnitLabel: "tubes",
     packSizeLabel: isUs ? "10 oz cartridge" : "310 ml cartridge",
-    defaultUnitPrice: isUs ? 11 : 9,
+    defaultUnitPrice: 0,
   });
 
   const estimatedCost = materials.reduce(

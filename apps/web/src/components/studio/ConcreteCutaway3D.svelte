@@ -716,7 +716,7 @@
           const stake = new THREE.Mesh(stakeGeo, stakeMat);
           stake.position.set(x, curY + (boardH + 0.14) / 2 - 0.08, z);
           stake.castShadow = true;
-          dioramaRoot.add(stake);
+          dioramaRoot?.add(stake);
         };
         const stakeSpacing = Math.max(0.55, Math.min(1.1, L / 4));
         for (let x = -L / 2 + 0.18; x <= L / 2 - 0.12; x += stakeSpacing) {

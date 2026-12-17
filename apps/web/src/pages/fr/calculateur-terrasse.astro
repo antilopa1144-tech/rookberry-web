@@ -5,13 +5,6 @@ import DeckStudio from "../../components/studio/DeckStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/deck-calculator" },
-  { lang: "de", path: "/de/terrassenrechner" },
-  { lang: "fr", path: "/fr/calculateur-terrasse" },
-  { lang: "es", path: "/es/calculadora-tarima" },
-];
-
 const faqs = [
   {
     q: "Quel entraxe de lambourdes pour une terrasse bois ou composite ?",
@@ -43,7 +36,6 @@ const jsonLd = [
   title={`Calculateur Terrasse (Lames Bois/Composite, Lambourdes & Clips) — ${SITE_CONFIG.name}`}
   description="Calculateur gratuit de terrasse en mètres : nombre exact de lames bois ou composite, lambourdes (entraxe 40 cm), plots, vis inox et plan de pose 3D avec export PDF A4."
   canonicalPath="/fr/calculateur-terrasse"
-  hreflangs={hreflangs}
   discipline="Terrasse & Menuiserie"
   heading="Calculateur Terrasse : Lames, Lambourdes & Quincaillerie"
   subtitle="Calculez vos lames bois ou composite, lambourdes d'ossature, visserie inox et pertes de coupe — avec vue 3D et export PDF A4."

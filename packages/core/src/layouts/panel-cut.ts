@@ -120,7 +120,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 8 * MM_PER_FOOT,
       kerfMm: 3.175,
       minReusableOffcutMm: 304.8,
-      unitPrice: 48,
+      unitPrice: 0,
     },
     {
       id: "us-birch-5x5",
@@ -130,7 +130,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 5 * MM_PER_FOOT,
       kerfMm: 3.175,
       minReusableOffcutMm: 304.8,
-      unitPrice: 72,
+      unitPrice: 0,
     },
     {
       id: "us-panel-4x4",
@@ -140,7 +140,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 4 * MM_PER_FOOT,
       kerfMm: 3.175,
       minReusableOffcutMm: 254,
-      unitPrice: 28,
+      unitPrice: 0,
     },
     {
       id: "us-mdf-49x97",
@@ -150,7 +150,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 97 * MM_PER_INCH,
       kerfMm: 3.175,
       minReusableOffcutMm: 304.8,
-      unitPrice: 54,
+      unitPrice: 0,
     },
   ],
   uk: [
@@ -162,7 +162,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 2440,
       kerfMm: 3,
       minReusableOffcutMm: 300,
-      unitPrice: 42,
+      unitPrice: 0,
     },
     {
       id: "uk-osb-2400x1200",
@@ -172,7 +172,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 2400,
       kerfMm: 3,
       minReusableOffcutMm: 300,
-      unitPrice: 29,
+      unitPrice: 0,
     },
     {
       id: "uk-birch-1525",
@@ -182,7 +182,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 1525,
       kerfMm: 3,
       minReusableOffcutMm: 250,
-      unitPrice: 58,
+      unitPrice: 0,
     },
   ],
   eu: [
@@ -194,7 +194,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 2500,
       kerfMm: 3,
       minReusableOffcutMm: 300,
-      unitPrice: 46,
+      unitPrice: 0,
     },
     {
       id: "eu-ply-2440x1220",
@@ -204,7 +204,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 2440,
       kerfMm: 3,
       minReusableOffcutMm: 300,
-      unitPrice: 44,
+      unitPrice: 0,
     },
     {
       id: "eu-melamine-2800x2070",
@@ -214,7 +214,7 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       heightMm: 2800,
       kerfMm: 3.2,
       minReusableOffcutMm: 300,
-      unitPrice: 68,
+      unitPrice: 0,
     },
   ],
 };

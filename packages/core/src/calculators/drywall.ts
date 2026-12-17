@@ -118,7 +118,9 @@ export interface MaterialLineItem {
   purchaseCount: number;
   purchaseUnitLabel: string;
   packSizeLabel: string;
+  /** Zero is a numeric placeholder. Only explicitly entered prices belong in a quote. */
   defaultUnitPrice: number;
+  priceEntered?: boolean;
   affiliateQuery: string;
 }
 
@@ -411,7 +413,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     purchaseUnitLabel:
       activeScenario.purchaseSheets === 1 ? terms.sheetUnit : terms.sheetUnitPlural,
     packSizeLabel: sheetPreset.shortLabel,
-    defaultUnitPrice: round(std.defaultPrices.sheet * boardMeta.priceMultiplier, 2),
+    defaultUnitPrice: 0,
     affiliateQuery: `${terms.drywall} ${boardMeta.shortLabel} ${sheetPreset.shortLabel}`,
   });
 
@@ -444,7 +446,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
         purchaseCount: studCount,
         purchaseUnitLabel: studCount === 1 ? "pc" : "pcs",
         packSizeLabel: studLenLabel,
-        defaultUnitPrice: std.defaultPrices.stud,
+        defaultUnitPrice: 0,
         affiliateQuery: `${terms.stud} ${studLenLabel}`,
       },
       {
@@ -459,7 +461,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
         purchaseCount: trackPieces,
         purchaseUnitLabel: trackPieces === 1 ? "pc" : "pcs",
         packSizeLabel: studLenLabel,
-        defaultUnitPrice: std.defaultPrices.track,
+        defaultUnitPrice: 0,
         affiliateQuery: `${terms.trackLabel} ${studLenLabel}`,
       },
     );
@@ -480,7 +482,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     purchaseCount: screwPlan.count,
     purchaseUnitLabel: screwPlan.count === 1 ? "box" : "boxes",
     packSizeLabel: screwPlan.option.label,
-    defaultUnitPrice: std.defaultPrices.screwBox,
+    defaultUnitPrice: 0,
     affiliateQuery: `${terms.drywall} screws ${screwPlan.option.label}`,
   });
 
@@ -497,7 +499,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       purchaseCount: tapeRolls,
       purchaseUnitLabel: tapeRolls === 1 ? "roll" : "rolls",
       packSizeLabel: std.tapeRollLabel,
-      defaultUnitPrice: std.defaultPrices.tapeRoll,
+      defaultUnitPrice: 0,
       affiliateQuery: `${terms.tape} ${std.tapeRollLabel}`,
     });
 
@@ -526,7 +528,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
             ? "bag"
             : "bags",
       packSizeLabel: compoundPlan.option.label,
-      defaultUnitPrice: compoundPlan.option.unitPrice ?? std.defaultPrices.compoundPack,
+      defaultUnitPrice: 0,
       affiliateQuery: `${terms.jointCompound} ${compoundPlan.option.label}`,
     });
 
@@ -545,7 +547,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
         purchaseCount: beadSticks,
         purchaseUnitLabel: beadSticks === 1 ? "stick" : "sticks",
         packSizeLabel: raw.marketStandard === "us" ? "8 ft" : "2.5 m",
-        defaultUnitPrice: raw.marketStandard === "us" ? 6.5 : 5.5,
+        defaultUnitPrice: 0,
         affiliateQuery: "drywall corner bead",
       });
     }
@@ -561,7 +563,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       purchaseCount: primerPlan.totalContainers,
       purchaseUnitLabel: primerPlan.totalContainers === 1 ? "container" : "containers",
       packSizeLabel: primerPlan.displayName,
-      defaultUnitPrice: std.defaultPrices.primerContainer,
+      defaultUnitPrice: 0,
       affiliateQuery: `${terms.primer} ${primerPlan.displayName}`,
     });
   }
@@ -584,7 +586,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       purchaseCount: insulPacks,
       purchaseUnitLabel: insulPacks === 1 ? "pack" : "packs",
       packSizeLabel: raw.marketStandard === "us" ? "48 sq ft/bag" : "4.5 m²/pack",
-      defaultUnitPrice: 64,
+      defaultUnitPrice: 0,
       affiliateQuery: "mineral wool acoustic insulation batts",
     });
   }

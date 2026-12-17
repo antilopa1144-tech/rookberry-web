@@ -114,19 +114,6 @@ export function createDefaultPaintInput(
   };
 }
 
-function estimatePaintUnitPrice(
-  plan: ReturnType<typeof pickOptimalContainers>,
-  isUs: boolean,
-  baseStdCanPrice: number,
-): number {
-  if (plan.totalContainers <= 0) return baseStdCanPrice;
-  const stdSizeL = isUs ? GAL_US_IN_LITERS : 2.5;
-  const avgContainerL = plan.totalVolume / plan.totalContainers;
-  const ratio = avgContainerL / stdSizeL;
-  const bulkFactor = ratio >= 3.5 ? 0.84 : ratio >= 1.8 ? 0.9 : 1;
-  return Math.max(12, Math.round(baseStdCanPrice * ratio * bulkFactor));
-}
-
 export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   const isUs = raw.marketStandard === "us";
   const roomLengthMm = clamp(raw.roomLengthMm, 800, 30_000);
@@ -166,7 +153,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       purchaseCount: wallPaintPlan.totalContainers,
       purchaseUnitLabel: wallPaintPlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: `${wallPaintPlan.displayName} (${formatLiquid(wallPaintPlan.totalVolume, raw.marketStandard)})`,
-      defaultUnitPrice: estimatePaintUnitPrice(wallPaintPlan, isUs, isUs ? 44 : 36),
+      defaultUnitPrice: 0,
       affiliateQuery: "interior wall paint eggshell",
     },
   ];
@@ -183,7 +170,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       purchaseCount: accentPlan.totalContainers,
       purchaseUnitLabel: accentPlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: `${accentPlan.displayName} (${formatLiquid(accentPlan.totalVolume, raw.marketStandard)})`,
-      defaultUnitPrice: estimatePaintUnitPrice(accentPlan, isUs, isUs ? 46 : 38),
+      defaultUnitPrice: 0,
       affiliateQuery: "accent wall interior paint",
     });
   }
@@ -201,7 +188,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       purchaseCount: ceilPlan.totalContainers,
       purchaseUnitLabel: ceilPlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: `${ceilPlan.displayName} (${formatLiquid(ceilPlan.totalVolume, raw.marketStandard)})`,
-      defaultUnitPrice: estimatePaintUnitPrice(ceilPlan, isUs, isUs ? 36 : 30),
+      defaultUnitPrice: 0,
       affiliateQuery: "flat white ceiling paint",
     });
   }
@@ -226,7 +213,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       purchaseCount: primePlan.totalContainers,
       purchaseUnitLabel: primePlan.totalContainers === 1 ? "can" : "cans",
       packSizeLabel: `${primePlan.displayName} (${formatLiquid(primePlan.totalVolume, raw.marketStandard)})`,
-      defaultUnitPrice: estimatePaintUnitPrice(primePlan, isUs, isUs ? 32 : 26),
+      defaultUnitPrice: 0,
       affiliateQuery: "drywall primer sealer",
     });
   }
@@ -247,7 +234,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
       purchaseCount: trimCans,
       purchaseUnitLabel: trimCans === 1 ? (isUs ? "qt" : "tin") : isUs ? "qts" : "tins",
       packSizeLabel: isUs ? "1 qt can" : "1 L tin",
-      defaultUnitPrice: isUs ? 24 : 22,
+      defaultUnitPrice: 0,
       affiliateQuery: "semi gloss trim door enamel paint",
     });
   }
@@ -264,7 +251,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
         purchaseCount: tapeRolls,
         purchaseUnitLabel: tapeRolls === 1 ? "roll" : "rolls",
         packSizeLabel: isUs ? "60 yd" : "50 m",
-        defaultUnitPrice: 7.5,
+        defaultUnitPrice: 0,
         affiliateQuery: "painters masking tape",
       },
       {
@@ -276,7 +263,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
         purchaseCount: 1,
         purchaseUnitLabel: "kit",
         packSizeLabel: "Complete set",
-        defaultUnitPrice: 22,
+        defaultUnitPrice: 0,
         affiliateQuery: "paint roller tray kit",
       },
     );

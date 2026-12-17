@@ -1,4 +1,4 @@
-import type { MarketStandard, PlanScaleCalibration, PlanTrace, RoomProjectInput, UnitSystem } from "@kerfkit/core";
+import type { AgentEstimatePlan, AgentExecutionResult, MarketStandard, PlanScaleCalibration, PlanTrace, RoomProjectInput, UnitSystem } from "@kerfkit/core";
 
 export interface AiRoomParseResponse {
   ok: true;
@@ -257,5 +257,52 @@ export async function detectPlanWithAi(params: {
     calibration: data.calibration ?? null,
     traces: Array.isArray(data.traces) ? data.traces : [],
     summary: data.summary ?? "Blueprint analyzed",
+  };
+}
+
+export class AgentQuotaError extends Error {}
+
+export interface AiAgentEstimateResponse {
+  ok: true;
+  provider: string;
+  plan: AgentEstimatePlan;
+  execution: AgentExecutionResult | null;
+  freeQuota: { used: number; limit: number; remaining: number };
+}
+
+export async function runEstimatingAgentWithAi(params: {
+  prompt: string;
+  marketStandard: MarketStandard;
+  unitSystem: UnitSystem;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}): Promise<AiAgentEstimateResponse> {
+  const res = await fetch("/api/ai/agent-estimate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.headers.get("content-type")?.includes("application/json")) {
+    throw new Error("The agent requires an online connection to the estimating service.");
+  }
+  const data = (await res.json()) as {
+    execution?: AgentExecutionResult | null;
+    ok?: boolean;
+    provider?: string;
+    plan?: AgentEstimatePlan;
+    freeQuota?: { used: number; limit: number; remaining: number };
+    error?: string;
+  };
+  if (res.status === 429 && data.freeQuota?.remaining === 0) throw new AgentQuotaError(data.error);
+  if (!res.ok || !data.ok || !data.plan || !data.freeQuota ||
+      (!!data.plan.tasks.length !== !!data.execution) ||
+      (data.execution && (data.execution.marketStandard !== params.marketStandard || data.execution.unitSystem !== params.unitSystem))) {
+    throw new Error(data.error ?? "AI Estimating Agent request failed.");
+  }
+  return {
+    ok: true,
+    provider: data.provider ?? "AI",
+    execution: data.execution ?? null,
+    plan: data.plan,
+    freeQuota: data.freeQuota,
   };
 }

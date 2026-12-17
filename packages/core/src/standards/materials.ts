@@ -273,8 +273,8 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     tapeMPerM2: 1.15, // ~0.35 ft per sq ft of board seams
     compoundType: "liquid_bucket",
     compoundPacks: [
-      { coverageM2: 41.8, sizeLabel: "4.5 gal Pail", unitPrice: 21 },
-      { coverageM2: 9.3, sizeLabel: "1 gal Tub", unitPrice: 12 },
+      { coverageM2: 41.8, sizeLabel: "4.5 gal Pail", unitPrice: 0 },
+      { coverageM2: 9.3, sizeLabel: "1 gal Tub", unitPrice: 0 },
     ],
     primerCoverageM2PerL: 8.6, // ~350 sq ft / gal
     primerContainers: [
@@ -285,13 +285,13 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     cornerBeadLengthMm: 8 * MM_PER_FOOT,
     cornerBeadLabel: "8' Metal Corner Bead",
     defaultPrices: {
-      sheet: 16,
-      stud: 4.2,
-      track: 4.5,
-      screwBox: 24,
-      tapeRoll: 7.5,
-      compoundPack: 21,
-      primerContainer: 32,
+      sheet: 0,
+      stud: 0,
+      track: 0,
+      screwBox: 0,
+      tapeRoll: 0,
+      compoundPack: 0,
+      primerContainer: 0,
     },
   },
   uk: {
@@ -344,8 +344,8 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     tapeMPerM2: 1.1,
     compoundType: "dry_bag",
     compoundPacks: [
-      { coverageM2: 22, sizeLabel: "12.5 kg Bag", unitPrice: 18 },
-      { coverageM2: 44, sizeLabel: "25 kg Bag", unitPrice: 29 },
+      { coverageM2: 22, sizeLabel: "12.5 kg Bag", unitPrice: 0 },
+      { coverageM2: 44, sizeLabel: "25 kg Bag", unitPrice: 0 },
     ],
     primerCoverageM2PerL: 8.5,
     primerContainers: [
@@ -356,13 +356,13 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     cornerBeadLengthMm: 2400,
     cornerBeadLabel: "2.4 m Angle Bead",
     defaultPrices: {
-      sheet: 11.5,
-      stud: 4.8,
-      track: 5.2,
-      screwBox: 14,
-      tapeRoll: 6.5,
-      compoundPack: 24,
-      primerContainer: 26,
+      sheet: 0,
+      stud: 0,
+      track: 0,
+      screwBox: 0,
+      tapeRoll: 0,
+      compoundPack: 0,
+      primerContainer: 0,
     },
   },
   eu: {
@@ -415,8 +415,8 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     tapeMPerM2: 1.1,
     compoundType: "dry_bag",
     compoundPacks: [
-      { coverageM2: 10, sizeLabel: "5 kg Bag", unitPrice: 12 },
-      { coverageM2: 45, sizeLabel: "25 kg Bag", unitPrice: 28 },
+      { coverageM2: 10, sizeLabel: "5 kg Bag", unitPrice: 0 },
+      { coverageM2: 45, sizeLabel: "25 kg Bag", unitPrice: 0 },
     ],
     primerCoverageM2PerL: 8.5,
     primerContainers: [
@@ -427,13 +427,13 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     cornerBeadLengthMm: 2500,
     cornerBeadLabel: "2.5 m Corner Profile",
     defaultPrices: {
-      sheet: 12,
-      stud: 6.5,
-      track: 6.2,
-      screwBox: 15,
-      tapeRoll: 7,
-      compoundPack: 24,
-      primerContainer: 24,
+      sheet: 0,
+      stud: 0,
+      track: 0,
+      screwBox: 0,
+      tapeRoll: 0,
+      compoundPack: 0,
+      primerContainer: 0,
     },
   },
 };

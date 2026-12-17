@@ -35,7 +35,7 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     jointMm: 10,
     isBlock: false,
     mortarFactorM3PerUnit: 0.00048,
-    unitPrice: 0.85,
+    unitPrice: 0,
   },
   {
     id: "us-cmu-8in",
@@ -47,7 +47,7 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     jointMm: 10,
     isBlock: true,
     mortarFactorM3PerUnit: 0.0014,
-    unitPrice: 3.1,
+    unitPrice: 0,
   },
   {
     id: "uk-metric-brick",
@@ -59,7 +59,7 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     jointMm: 10,
     isBlock: false,
     mortarFactorM3PerUnit: 0.00052,
-    unitPrice: 0.95,
+    unitPrice: 0,
   },
   {
     id: "eu-poroton-block",
@@ -71,7 +71,7 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     jointMm: 10,
     isBlock: true,
     mortarFactorM3PerUnit: 0.0012,
-    unitPrice: 3.4,
+    unitPrice: 0,
   },
 ];
 
@@ -185,7 +185,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       purchaseCount: unitsPurchase,
       purchaseUnitLabel: unit.isBlock ? "blocks" : "bricks",
       packSizeLabel: `${unit.lengthMm}×${unit.heightMm} mm face`,
-      defaultUnitPrice: unit.unitPrice,
+      defaultUnitPrice: 0,
       affiliateQuery: unit.isBlock ? "8 inch concrete masonry block cmu" : "modular clay facing brick",
     },
     {
@@ -197,7 +197,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       purchaseCount: mortarBags,
       purchaseUnitLabel: mortarBags === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "80 lb premix bag" : "25 kg bag",
-      defaultUnitPrice: isUs ? 8.5 : 7.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "type s mortar mix 80 lb",
     },
   ];
@@ -216,7 +216,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       purchaseCount: tieBoxes,
       purchaseUnitLabel: tieBoxes === 1 ? "box" : "boxes",
       packSizeLabel: "50-pack ties",
-      defaultUnitPrice: 22,
+      defaultUnitPrice: 0,
       affiliateQuery: "brick veneer wall ties galvanized",
     });
   }
@@ -232,7 +232,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       purchaseCount: openingCount,
       purchaseUnitLabel: openingCount === 1 ? "lintel" : "lintels",
       packSizeLabel: "100×100×6 mm steel angle",
-      defaultUnitPrice: 48,
+      defaultUnitPrice: 0,
       affiliateQuery: "steel masonry lintel angle iron",
     });
   }
@@ -247,7 +247,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       purchaseCount: footingConcreteBags,
       purchaseUnitLabel: footingConcreteBags === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "80 lb bag" : "25 kg bag",
-      defaultUnitPrice: isUs ? 6.8 : 6.2,
+      defaultUnitPrice: 0,
       affiliateQuery: "80 lb high strength concrete mix",
     });
   }

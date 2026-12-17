@@ -5,14 +5,6 @@ import ConcreteStudio from "../../components/studio/ConcreteStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/concrete-calculator" },
-  { lang: "de", path: "/de/betonrechner" },
-  { lang: "fr", path: "/fr/calculateur-beton" },
-  { lang: "es", path: "/es/calculadora-hormigon" },
-  { lang: "pl", path: "/pl/kalkulator-betonu" },
-];
-
 const faqs = [
   {
     q: "Wie viele 25-kg-Säcke Beton braucht man für 1 m³?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Betonrechner (m³, 25 kg Säcke & Bewehrung) — ${SITE_CONFIG.name}`}
   description="Kostenloser Betonrechner im EU-Metrik-Standard: Transportbeton in m³ oder 25-kg-Säcke für Bodenplatte, Streifenfundament, Punktfundament und Treppe inkl. Q188/Bewehrung."
   canonicalPath="/de/betonrechner"
-  hreflangs={hreflangs}
   discipline="Beton & Fundament"
   heading="Betonrechner: Bodenplatte, Fundament & Treppe (DIN / m³)"
   subtitle="Berechne exaktes Betonvolumen in m³, 25-kg-Säcke, Frostschutzschicht und Bewehrung — mit interaktiver 3D-Schnittansicht und A4-PDF-Export."

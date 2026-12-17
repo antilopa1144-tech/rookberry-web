@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice, validPrices } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
@@ -290,35 +291,12 @@
     allRoomsResults.reduce((s, r) => s + r.combinedMaterials.length, 0),
   );
 
-  const multiRoomEstimatedCost = $derived(
-    allRoomsResults.reduce(
-      (sum, r) =>
-        sum +
-        r.combinedMaterials.reduce((rs, item) => {
-          const price = customPrices[item.id] ?? item.defaultUnitPrice;
-          return rs + item.purchaseCount * price;
-        }, 0),
-      0,
-    ),
-  );
+  const activeTrades = $derived(result.trades.filter(t => t.enabled));
+  const multiRoomPricing = $derived(priceSummary(allRoomsResults.flatMap(r => r.combinedMaterials), customPrices, currencySymbol));
+  const tradeCost = (tradeId: RoomTradeId) =>
+    priceSummary(result.trades.find(t => t.id === tradeId)?.materials ?? [], customPrices, currencySymbol).label;
 
-  const activeTrades = $derived(result.trades.filter((t) => t.enabled));
-
-  const tradeCost = (tradeId: RoomTradeId) => {
-    const t = result.trades.find((x) => x.id === tradeId);
-    if (!t || !t.enabled) return 0;
-    return t.materials.reduce((sum, item) => {
-      const price = customPrices[item.id] ?? item.defaultUnitPrice;
-      return sum + item.purchaseCount * price;
-    }, 0);
-  };
-
-  const estimatedTotalCost = $derived(
-    result.combinedMaterials.reduce((sum, item) => {
-      const price = customPrices[item.id] ?? item.defaultUnitPrice;
-      return sum + item.purchaseCount * price;
-    }, 0),
-  );
+  const pricing = $derived(priceSummary(result.combinedMaterials, customPrices, currencySymbol));
 
   // Scaled 2D floor plan SVG geometry (rect or L-shape)
   const floorSvg = $derived.by(() => {
@@ -403,7 +381,8 @@
         purchaseUnitLabel: item.purchaseUnitLabel,
         packSizeLabel: item.packSizeLabel,
         exactLabel: item.exactQtyLabel,
-        unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+        unitPrice: customPrices[item.id] ?? 0,
+        priceEntered: customPrices[item.id] != null,
       }));
     });
   }
@@ -481,7 +460,7 @@
         regionStore.applyRegionPreset(decoded.input.marketStandard, false);
         regionStore.setUnitSystem(decoded.input.unitSystem, false);
         input = decoded.input;
-        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
+        if (decoded.customPrices) customPrices = validPrices(decoded.customPrices);
         lastMarketSynced = decoded.input.marketStandard;
       }
     }
@@ -545,7 +524,7 @@
       </button>
       {#if rooms.length > 1}
         <span class="font-mono-num ml-auto text-[11px] font-semibold text-[var(--text-secondary)]">
-          {rooms.length} Rooms Rollup: {formatArea(multiRoomFloorAreaM2, unitSystem)} · {multiRoomMaterialCount} lines · {currencySymbol}{multiRoomEstimatedCost.toFixed(0)}
+          {rooms.length} Rooms Rollup: {formatArea(multiRoomFloorAreaM2, unitSystem)} · {multiRoomMaterialCount} lines · {multiRoomPricing.label}
         </span>
       {/if}
     </div>
@@ -875,7 +854,7 @@
               Wall Stud Framing &amp; Sheathing
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.framing ? `${currencySymbol}${tradeCost("framing").toFixed(0)}` : "Off"}
+              {input.trades.framing ? tradeCost("framing") : "Off"}
             </span>
           </label>
         </div>
@@ -888,7 +867,7 @@
               Wall &amp; Cavity Insulation
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.insulation ? `${currencySymbol}${tradeCost("insulation").toFixed(0)}` : "Off"}
+              {input.trades.insulation ? tradeCost("insulation") : "Off"}
             </span>
           </label>
         </div>
@@ -901,7 +880,7 @@
               {market === "uk" ? "Plasterboard & Drylining" : "Drywall & Finishing"}
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.drywall ? `${currencySymbol}${tradeCost("drywall").toFixed(0)}` : "Off"}
+              {input.trades.drywall ? tradeCost("drywall") : "Off"}
             </span>
           </label>
           {#if input.trades.drywall}
@@ -926,7 +905,7 @@
               Paint &amp; Primer
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.paint ? `${currencySymbol}${tradeCost("paint").toFixed(0)}` : "Off"}
+              {input.trades.paint ? tradeCost("paint") : "Off"}
             </span>
           </label>
           {#if input.trades.paint}
@@ -959,7 +938,7 @@
               Hardwood / LVP Flooring
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.flooring ? `${currencySymbol}${tradeCost("flooring").toFixed(0)}` : "Off"}
+              {input.trades.flooring ? tradeCost("flooring") : "Off"}
             </span>
           </label>
         </div>
@@ -972,7 +951,7 @@
               Floor Tile &amp; Grout
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.tile ? `${currencySymbol}${tradeCost("tile").toFixed(0)}` : "Off"}
+              {input.trades.tile ? tradeCost("tile") : "Off"}
             </span>
           </label>
           {#if input.trades.tile}
@@ -1002,7 +981,7 @@
               {market === "uk" ? "Skirting & Architrave" : "Baseboard & Door Casing"}
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.baseboard ? `${currencySymbol}${tradeCost("baseboard").toFixed(0)}` : "Off"}
+              {input.trades.baseboard ? tradeCost("baseboard") : "Off"}
             </span>
           </label>
           {#if input.trades.baseboard}
@@ -1023,7 +1002,7 @@
               Recessed Ceiling Lighting
             </span>
             <span class="font-mono-num text-xs text-[var(--accent-brass)]">
-              {input.trades.lighting ? `${currencySymbol}${tradeCost("lighting").toFixed(0)}` : "Off"}
+              {input.trades.lighting ? tradeCost("lighting") : "Off"}
             </span>
           </label>
         </div>
@@ -1053,12 +1032,12 @@
             Combined Room Materials ({activeTrades.length} {activeTrades.length === 1 ? "trade" : "trades"} · {currencyCode})
           </div>
           <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
-            {currencySymbol}{estimatedTotalCost.toFixed(0)}
+            {pricing.label}
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
             {result.combinedMaterials.length} purchase lines · Floor {formatArea(result.geometry.floorAreaM2, unitSystem)} · Walls {formatArea(result.geometry.netWallAreaM2, unitSystem)}
             {#if rooms.length > 1}
-              · All {rooms.length} Rooms: <strong class="text-[var(--text-primary)]">{currencySymbol}{multiRoomEstimatedCost.toFixed(0)}</strong>
+              · All {rooms.length} Rooms: <strong class="text-[var(--text-primary)]">{multiRoomPricing.label}</strong>
             {/if}
           </div>
         </div>
@@ -1131,7 +1110,7 @@
               </div>
               {#if trade.enabled}
                 <span class="font-mono-num shrink-0 whitespace-nowrap rounded-full bg-[var(--accent-brass-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-brass)]">
-                  {currencySymbol}{tradeCost(trade.id).toFixed(0)}
+                  {tradeCost(trade.id)}
                 </span>
               {/if}
             </div>
@@ -1158,7 +1137,7 @@
             Unified Material Schedule ({result.combinedMaterials.length} lines)
           </h3>
           <span class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
+            {pricing.label}
           </span>
         </div>
 
@@ -1166,11 +1145,11 @@
           <div class="space-y-1">
             <div class="font-mono-num flex items-center justify-between rounded-lg bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]">
               <span>{trade.title}</span>
-              <span>{currencySymbol}{tradeCost(trade.id).toFixed(0)}</span>
+              <span>{tradeCost(trade.id)}</span>
             </div>
             <div class="divide-y divide-[var(--border-structural)]">
               {#each trade.materials as item (item.id)}
-                {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
+                {@const unitPrice = customPrices[item.id]}
                 <div class="flex flex-col justify-between gap-2 py-2.5 sm:flex-row sm:items-center">
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-baseline gap-2">
@@ -1187,21 +1166,15 @@
                   <div class="flex items-center gap-2 self-end sm:self-center">
                     <label class="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
                       <span>{currencySymbol}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.5"
-                        aria-label={`Unit price for ${item.name}`}
-                        value={unitPrice}
-                        oninput={(e) => {
-                          const val = Number((e.currentTarget as HTMLInputElement).value);
-                          customPrices = { ...customPrices, [item.id]: Number.isFinite(val) ? val : 0 };
-                        }}
-                        class="field-input font-mono-num w-16 px-2 py-1 text-right text-xs"
+                      <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`}
+                  value={unitPrice ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                        class="field-input font-mono-num w-20 px-2 py-1 text-right text-xs"
                       />
                     </label>
                     <span class="font-mono-num w-16 text-right text-xs font-semibold text-[var(--text-primary)]">
-                      {currencySymbol}{(item.purchaseCount * unitPrice).toFixed(0)}
+                      {lineAmount(currencySymbol, item.purchaseCount, unitPrice)}
                     </span>
                   </div>
                 </div>
@@ -1218,7 +1191,7 @@
   </section>
 
   <StickyEstimateBar
-    headline={`${currencySymbol}${estimatedTotalCost.toFixed(0)}`}
+    headline={pricing.label}
     sublabel={`${activeTrades.length} trades · ${result.combinedMaterials.length} items`}
     onAdd={handleAddToProject}
     {addedMessage}

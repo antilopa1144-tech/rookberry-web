@@ -5,14 +5,6 @@ import TileStudio from "../../components/studio/TileStudio.svelte";
 import FaqSection from "../../components/FaqSection.astro";
 import { buildFaqSchema } from "../../lib/seo-schema";
 
-const hreflangs = [
-  { lang: "en", path: "/calculators/tile-calculator" },
-  { lang: "de", path: "/de/fliesenrechner" },
-  { lang: "fr", path: "/fr/calculateur-carrelage" },
-  { lang: "es", path: "/es/calculadora-azulejos" },
-  { lang: "pl", path: "/pl/kalkulator-plytek" },
-];
-
 const faqs = [
   {
     q: "Wie viel Verschnitt sollte ich beim Fliesenrechner einplanen?",
@@ -44,7 +36,6 @@ const jsonLd = [
   title={`Fliesenrechner 2D/3D (Fliesenbedarf, Kleber & Fugenmörtel) — ${SITE_CONFIG.name}`}
   description="Kostenloser Fliesenrechner mit 2D-Verlegeplan und 3D-Schnitt: Kartons, Fliesenkleber (20-kg-Säcke), Fugenmörtel und Verschnitt für Kreuzfuge, Halbverband oder 45° Diagonal."
   canonicalPath="/de/fliesenrechner"
-  hreflangs={hreflangs}
   discipline="Fliesen & Beläge"
   heading="Fliesenrechner: Verlegeplan, Fliesenkleber & Fugenmörtel"
   subtitle="Millimetergenaue Raum- und Fliesenmaße mit Verschnitt-Szenarien (Knapp / Empfohlen / Reserve) und komplettem Einkaufszettel im A4-PDF."

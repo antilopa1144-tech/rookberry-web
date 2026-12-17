@@ -54,7 +54,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1219,
     boxCoverageM2: 1.858,
     planksPerBox: 8,
-    defaultPricePerBox: 64,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: false,
   },
   {
@@ -67,7 +67,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1219,
     boxCoverageM2: 1.849,
     planksPerBox: 8,
-    defaultPricePerBox: 46,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   {
@@ -80,7 +80,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1829,
     boxCoverageM2: 1.858,
     planksPerBox: 12,
-    defaultPricePerBox: 112,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   {
@@ -93,7 +93,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1219,
     boxCoverageM2: 2.323,
     planksPerBox: 15,
-    defaultPricePerBox: 118,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   // UK Metric presets
@@ -107,7 +107,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1220,
     boxCoverageM2: 2.196,
     planksPerBox: 10,
-    defaultPricePerBox: 58,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: false,
   },
   {
@@ -120,7 +120,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1285,
     boxCoverageM2: 1.48,
     planksPerBox: 6,
-    defaultPricePerBox: 34,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   {
@@ -133,7 +133,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1900,
     boxCoverageM2: 2.166,
     planksPerBox: 6,
-    defaultPricePerBox: 98,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   // EU Metric presets
@@ -147,7 +147,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1220,
     boxCoverageM2: 2.196,
     planksPerBox: 10,
-    defaultPricePerBox: 64,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: false,
   },
   {
@@ -160,7 +160,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1380,
     boxCoverageM2: 2.131,
     planksPerBox: 8,
-    defaultPricePerBox: 36,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
   {
@@ -173,7 +173,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     plankLengthMm: 1900,
     boxCoverageM2: 2.166,
     planksPerBox: 6,
-    defaultPricePerBox: 108,
+    defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
   },
 ];
@@ -644,7 +644,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: boxesToOrder,
       purchaseUnitLabel: boxUnit,
       packSizeLabel: `${formatArea(boxCoverageM2, input.unitSystem)} / ${isUs ? "box" : "pack"}`,
-      defaultUnitPrice: preset.defaultPricePerBox,
+      defaultUnitPrice: 0,
     },
   ];
 
@@ -659,7 +659,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: underlaymentRolls,
       purchaseUnitLabel: "rolls",
       packSizeLabel: isUs ? "100 sq ft roll" : "15 m² roll",
-      defaultUnitPrice: isUs ? 38 : 29,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -674,7 +674,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: transitionStrips,
       purchaseUnitLabel: "strips",
       packSizeLabel: isUs ? '72" length' : "900 mm bar",
-      defaultUnitPrice: isUs ? 34 : 18,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -689,7 +689,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: quarterRoundSticks,
       purchaseUnitLabel: "sticks",
       packSizeLabel: isUs ? "8 ft length" : "2.4 m length",
-      defaultUnitPrice: isUs ? 12 : 7,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -704,7 +704,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: polyRolls,
       purchaseUnitLabel: polyRolls === 1 ? "roll" : "rolls",
       packSizeLabel: isUs ? "100 sq ft roll" : "15 m² roll",
-      defaultUnitPrice: isUs ? 26 : 22,
+      defaultUnitPrice: 0,
     });
   }
 
@@ -719,7 +719,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: bagsNeeded,
       purchaseUnitLabel: bagsNeeded === 1 ? "bag" : "bags",
       packSizeLabel: isUs ? "50 lb bag (~16 sq ft @ 1/4\")" : "20 kg bag (~1.5 m²)",
-      defaultUnitPrice: isUs ? 38 : 32,
+      defaultUnitPrice: 0,
     } as unknown as FlooringMaterialItem);
   }
 
@@ -732,7 +732,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       purchaseCount: stairNosingCount,
       purchaseUnitLabel: stairNosingCount === 1 ? "strip" : "strips",
       packSizeLabel: isUs ? '94" length' : "900 mm",
-      defaultUnitPrice: isUs ? 44 : 26,
+      defaultUnitPrice: 0,
     });
   }
 

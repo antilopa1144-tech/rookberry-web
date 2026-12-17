@@ -14,7 +14,7 @@ describe("PROJECT_TEMPLATES (40 Programmatic SEO Templates)", () => {
       expect(ev.headlineMetric.length).toBeGreaterThan(2);
       expect(ev.materials.length).toBeGreaterThan(0);
       expect(ev.prefillHref).toContain("?s=");
-      expect(ev.estimatedTotalCost).toBeGreaterThan(0);
+      expect(ev.estimatedTotalCost).toBe(0);
     }
   });
 });

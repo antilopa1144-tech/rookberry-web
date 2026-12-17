@@ -352,7 +352,7 @@
         const hingesN = doorH / Math.max(0.4, scale) <= 1.0 ? 2 : doorH / Math.max(0.4, scale) <= 1.6 ? 3 : 4;
         const cupX = hingeOnRight ? -0.026 : 0.026;
         for (let h = 0; h < hingesN; h++) {
-          const frac = hingesN === 1 ? 0.5 : h / (hingesN - 1);
+          const frac = h / (hingesN - 1);
           const cy = -doorH / 2 + 0.075 + frac * Math.max(0.05, doorH - 0.15);
           const cup = new THREE.Mesh(cupGeo, metalMat);
           cup.position.set(cupX, cy, -T / 2 - 0.002);

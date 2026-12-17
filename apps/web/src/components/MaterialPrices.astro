@@ -1,0 +1,51 @@
+---
+interface Props {
+  symbol: string;
+}
+const { symbol } = Astro.props;
+---
+<material-prices class="block" data-symbol={symbol}>
+  <slot />
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-structural)] p-5 text-sm">
+    <div>
+      <strong data-price-caption>Use your supplier’s prices</strong>
+      <p class="mt-1 text-xs text-[var(--text-secondary)]">
+        Enter a price per purchase unit. Blank items are excluded. Prices stay on this page.
+        <a class="underline" href="/guides/material-takeoff-cost">How to price this list</a>
+      </p>
+    </div>
+    <output class="font-mono-num text-lg font-bold text-[var(--accent-brass)]" aria-live="polite">—</output>
+  </div>
+</material-prices>
+<script>
+  import { lineAmount, priceSummary, readPrice } from "../lib/pricing";
+  class MaterialPrices extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener("input", this.update);
+      this.update();
+    }
+    disconnectedCallback() {
+      this.removeEventListener("input", this.update);
+    }
+    update = () => {
+      const symbol = this.dataset.symbol ?? "";
+      const prices: Record<string, number> = {};
+      const rows = Array.from(this.querySelectorAll<HTMLInputElement>("input[data-qty]"), (field, index) => {
+        const id = String(index);
+        const purchaseCount = Number(field.dataset.qty);
+        const value = readPrice(field);
+        if (value !== undefined) prices[id] = value;
+        const label = field.parentElement?.querySelector("[data-line]");
+        if (label) label.textContent = lineAmount(symbol, purchaseCount, value);
+        return { id, purchaseCount };
+      });
+      const summary = priceSummary(rows, prices, symbol);
+      const caption = this.querySelector("[data-price-caption]");
+      const output = this.querySelector("output");
+      if (caption) caption.textContent = !summary.priced ? "Use your supplier’s prices"
+        : summary.missing ? `Subtotal · ${summary.missing} unpriced` : "Material total";
+      if (output) output.textContent = summary.amount;
+    };
+  }
+  if (!customElements.get("material-prices")) customElements.define("material-prices", MaterialPrices);
+</script>

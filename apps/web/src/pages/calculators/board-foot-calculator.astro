@@ -1,8 +1,19 @@
 ---
 import { SITE_CONFIG } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
 import BoardFootStudio from "../../components/studio/BoardFootStudio.svelte";
 
+const faqs = [
+  {
+    q: "How many board feet are in a board?",
+    a: "One board foot (BF) is 144 cubic inches. Multiply thickness and width in inches by length in feet, then divide by 12. Multiply by the number of boards.",
+  },
+  {
+    q: "Nominal or actual dimensions?",
+    a: "Use the billed size for cost. For physical volume enter measured dimensions. A board billed as 2 × 4 inches and 8 feet long is 5.33 BF. At a measured 1.5 × 3.5 inches the same piece contains 3.5 BF.",
+  },
+] as const;
 const path = "/calculators/board-foot-calculator";
 ---
 <WorkspaceLayout
@@ -12,21 +23,21 @@ const path = "/calculators/board-foot-calculator";
   discipline="Woodworking"
   heading="Board Foot Calculator"
   subtitle="Enter your cutting stock by size. Compare net volume, spare boards and the price of your order."
-  jsonLd={{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Board Foot Calculator",
+  jsonLd={[{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Board Foot Calculator",
     applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }}
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }, buildFaqSchema([...faqs])]}
 >
   <BoardFootStudio client:load />
   <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
     <div class="surface-card space-y-3 p-6 text-sm">
-      <h2 class="text-lg font-bold">How many board feet are in a board?</h2>
-      <p>One board foot (BF) is 144 cubic inches. Multiply thickness and width in inches by length in feet, then divide by 12. Multiply by the number of boards.</p>
-      <p>For ten 1 × 6 inch boards, each 8 feet long, the net volume is 1 × 6 × 8 ÷ 12 × 10 = 40 BF. With 10% extra, buy 11 boards or 44 BF. At $4.25 per BF, the order costs $187.</p>
+      <h2 class="text-lg font-bold">{faqs[0].q}</h2>
+      <p>{faqs[0].a}</p>
+      <p>For ten 1 × 6 inch boards, each 8 feet long, the net volume is 1 × 6 × 8 ÷ 12 × 10 = 40 BF. With 10% extra, buy 11 boards or 44 BF. Multiply 44 BF by your supplier’s rate per board foot.</p>
       <a class="underline" href="https://extension.psu.edu/valuing-standing-timber">Board foot definition at Penn State Extension</a>
     </div>
     <div class="surface-card space-y-3 p-6 text-sm">
-      <h2 class="text-lg font-bold">Nominal or actual dimensions?</h2>
-      <p>Use the billed size for cost. For physical volume enter measured dimensions. A board billed as 2 × 4 inches and 8 feet long is 5.33 BF. At a measured 1.5 × 3.5 inches the same piece contains 3.5 BF.</p>
+      <h2 class="text-lg font-bold">{faqs[1].q}</h2>
+      <p>{faqs[1].a}</p>
       <p>This tally buys whole pieces of each size. If shorter parts can share a longer board, plan the cuts and kerf first.</p>
       <div class="flex flex-wrap gap-4 font-semibold underline"><a href="/tools/cut-list-optimizer">Plan lumber cuts</a><a href="/tools/sheet-cut-optimizer">Plan plywood cuts</a></div>
     </div>

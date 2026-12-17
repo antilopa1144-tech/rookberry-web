@@ -298,7 +298,7 @@
                   </span>
                 </div>
                 <span class="font-mono-num shrink-0 font-semibold text-[var(--text-primary)]">
-                  {liveProject.currencySymbol}{trade.estimatedCost.toFixed(0)}
+                  {trade.materials.length} items
                 </span>
               </div>
             {/each}
@@ -308,10 +308,10 @@
           <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
               <div class="text-xs text-[var(--text-secondary)]">
-                Estimated Materials ({liveProject.combinedMaterials.length} purchase lines)
+                Materials to order
               </div>
               <div class="font-mono-num text-3xl font-bold tracking-[-0.03em] text-[var(--accent-brass)]">
-                {liveProject.currencySymbol}{liveProject.estimatedTotalCost.toFixed(0)}
+                {liveProject.combinedMaterials.length} lines
               </div>
             </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { priceSummary, lineAmount, editPrice, validPrices } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
   import { Box, Cuboid, Cylinder, Layers, Pencil, RotateCcw, SlidersHorizontal } from "@lucide/svelte";
   import ConcreteView from "./ConcreteView.svelte";
@@ -55,7 +56,7 @@
   let viewKey = $state(0);
   let editingRate = $state(false);
   let saving = $state(false);
-  let previousRate = 0;
+  let previousRate: number | undefined;
   const shapes = [
     { id: "slab", label: "Slab", icon: Cuboid },
     { id: "footing", label: "Footing", icon: Layers },
@@ -114,24 +115,18 @@
   const result = $derived(computeConcrete(effectiveInput));
 
   const main = $derived(result.materials[0]!);
-  const price = $derived(customPrices[main.id] ?? main.defaultUnitPrice);
+  const price = $derived(customPrices[main.id]);
   const orderText = $derived(input.supplyMode === "ready-mix" && unitSystem !== "metric" && market === "us"
     ? main.purchaseCount.toFixed(2) + " yd³" : result.activeScenario.orderDisplay);
   function money(value: number) {
     return currencySymbol + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
   }
   function setPrice(id: string, field: HTMLInputElement) {
-    if (!Number.isFinite(field.valueAsNumber) || field.valueAsNumber < 0 || field.valueAsNumber > 1_000_000) {
-      field.setCustomValidity("Enter a price between 0 and 1,000,000.");
-      field.reportValidity();
-      return;
-    }
-    field.setCustomValidity("");
-    customPrices[id] = Math.round(field.valueAsNumber * 100) / 100;
+    customPrices = editPrice(customPrices, id, field);
   }
-  function restorePrice(field: HTMLInputElement, value: number) {
+  function restorePrice(field: HTMLInputElement, value: number | undefined) {
     field.setCustomValidity("");
-    field.value = String(value);
+    field.value = value == null ? "" : String(value);
     editingRate = false;
   }
   function focusRate(field: HTMLInputElement) {
@@ -139,12 +134,7 @@
     field.focus();
     field.select();
   }
-  const estimatedTotalCost = $derived(
-    result.materials.reduce((sum, item) => {
-      const price = customPrices[item.id] ?? item.defaultUnitPrice;
-      return sum + item.purchaseCount * price;
-    }, 0),
-  );
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
 
   function applyPreset(presetId: string) {
     const p = presets.find((item) => item.id === presetId);
@@ -185,7 +175,8 @@
         ...result,
         materials: result.materials.map((item) => ({
           ...item,
-          defaultUnitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+          defaultUnitPrice: customPrices[item.id] ?? 0,
+          priceEntered: customPrices[item.id] != null,
         })),
       },
       paperFormat: regionStore.config.paperFormat,
@@ -207,7 +198,8 @@
           purchaseUnitLabel: item.purchaseUnitLabel,
           packSizeLabel: item.packSizeLabel,
           exactLabel: item.exactQtyLabel,
-          unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+          unitPrice: customPrices[item.id] ?? 0,
+        priceEntered: customPrices[item.id] != null,
         })),
       );
       regionStore.setBomCount(totalCount);
@@ -237,7 +229,7 @@
         regionStore.applyRegionPreset(decoded.input.marketStandard, false);
         regionStore.setUnitSystem(decoded.input.unitSystem, false);
         input = decoded.input;
-        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
+        if (decoded.customPrices) customPrices = validPrices(decoded.customPrices);
         lastMarketSynced = decoded.input.marketStandard;
       }
     }
@@ -562,13 +554,13 @@
         <div>
           <h3>{input.supplyMode === "bags" ? "Price per bag" : input.supplyMode === "self-mix" ? "Cement bag rate" : "Ready-mix rate"}</h3>
           {#if editingRate}
-            <input use:focusRate type="number" min="0" step="0.01" aria-label="Concrete unit price" value={price}
+            <input use:focusRate type="number" min="0" step="0.01" aria-label="Concrete unit price" placeholder="Price" value={price ?? ""}
               oninput={(e) => setPrice(main.id, e.currentTarget)}
-              onkeydown={(e) => { if (e.key === "Escape") { customPrices[main.id] = previousRate; editingRate = false; } else if (e.key === "Enter") e.currentTarget.blur(); }}
+              onkeydown={(e) => { if (e.key === "Escape") { if (previousRate == null) delete customPrices[main.id]; else customPrices[main.id] = previousRate; editingRate = false; } else if (e.key === "Enter") e.currentTarget.blur(); }}
               onblur={(e) => restorePrice(e.currentTarget, price)} />
           {:else}
             <button class="pour-rate" aria-label="Edit concrete unit price" onclick={() => editingRate = true}>
-              {money(price)} / {input.supplyMode === "ready-mix" ? std.readyMixUnitLabel : "bag"}<Pencil />
+              {price == null ? "Add price" : money(price)} / {input.supplyMode === "ready-mix" ? std.readyMixUnitLabel : "bag"}<Pencil />
             </button>
           {/if}
         </div>
@@ -578,7 +570,7 @@
           <span>{input.supplyMode === "bags" ? "Order quantity" : input.supplyMode === "self-mix" ? "Batch volume" : "Order volume"}</span>
           <strong class:small={orderText.length > 9}>{orderText}</strong>
         </div>
-        <div><span>Est. cost</span><strong class:small={money(estimatedTotalCost).length > 7}>{money(estimatedTotalCost)}</strong></div>
+        <div><span>{pricing.missing ? (pricing.priced ? "Subtotal" : "Cost") : "Total"}</span><strong class:small={pricing.amount.length > 7}>{pricing.amount}</strong></div>
         <p>{input.supplyMode === "bags" ? result.bagOption.label : input.supplyMode === "self-mix" ? `${result.selfMixBreakdown.cementBags} cement bags + ${result.selfMixBreakdown.sandUnits} sand + ${result.selfMixBreakdown.gravelUnits} stone` : "Rounded up to " + std.readyMixStepLabel + " increments"}{input.quantity > 1 ? " · " + input.quantity + " pours" : ""}{result.materials.length > 1 ? " · Includes assembly layers" : ""}</p>
       </div>
       <button class="pour-save" type="button" disabled={invalidFields.size > 0 || saving} onclick={handleAddToProject}>
@@ -803,7 +795,7 @@
             {:else}
               Or {result.activeScenario.bagsCount} × {result.bagOption.label.split(" ")[0]} bags ·
             {/if}
-            Est. {money(estimatedTotalCost)}
+            {pricing.label}
           </div>
         </div>
 
@@ -888,13 +880,13 @@
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">Store &amp; Supplier Shopping List</h3>
         <span class="font-mono-num text-sm font-bold text-[var(--text-primary)]">
-          Est. {money(estimatedTotalCost)}
+          {pricing.label}
         </span>
       </div>
 
       <div class="divide-y divide-[var(--border-structural)]">
         {#each result.materials as item (item.id)}
-          {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
+          {@const unitPrice = customPrices[item.id]}
           {@const links = getRetailerLinks(market, item.affiliateQuery)}
           <div class="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center">
             <div class="min-w-0 flex-1">
@@ -930,14 +922,14 @@
                   min={0}
                   step="0.01"
                   aria-label={`Unit price for ${item.name}`}
-                  value={unitPrice}
+                  placeholder="Price" value={unitPrice ?? ""}
                   oninput={(e) => setPrice(item.id, e.currentTarget)}
                   onblur={(e) => restorePrice(e.currentTarget, unitPrice)}
                   class="field-input font-mono-num w-24 px-2 py-1 text-right text-xs"
                 />
               </label>
               <span class="font-mono-num w-16 text-right text-xs font-semibold text-[var(--text-primary)]">
-                {money(item.purchaseCount * unitPrice)}
+                {lineAmount(currencySymbol, item.purchaseCount, unitPrice)}
               </span>
             </div>
           </div>

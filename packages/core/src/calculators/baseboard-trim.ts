@@ -65,19 +65,19 @@ export const BASEBOARD_STOCK_LENGTHS: Record<
   Array<{ id: string; label: string; lengthMm: number; price: number }>
 > = {
   us: [
-    { id: "us-8ft", label: '8 ft Stick (96")', lengthMm: 8 * MM_PER_FOOT, price: 14 },
-    { id: "us-12ft", label: '12 ft Stick (144")', lengthMm: 12 * MM_PER_FOOT, price: 21 },
-    { id: "us-16ft", label: '16 ft Pro Length (192")', lengthMm: 16 * MM_PER_FOOT, price: 29 },
+    { id: "us-8ft", label: '8 ft Stick (96")', lengthMm: 8 * MM_PER_FOOT, price: 0 },
+    { id: "us-12ft", label: '12 ft Stick (144")', lengthMm: 12 * MM_PER_FOOT, price: 0 },
+    { id: "us-16ft", label: '16 ft Pro Length (192")', lengthMm: 16 * MM_PER_FOOT, price: 0 },
   ],
   uk: [
-    { id: "uk-2400", label: "2.4 m Skirting Length", lengthMm: 2400, price: 15 },
-    { id: "uk-3000", label: "3.0 m Skirting Length", lengthMm: 3000, price: 19 },
-    { id: "uk-4200", label: "4.2 m Pro Length", lengthMm: 4200, price: 26 },
+    { id: "uk-2400", label: "2.4 m Skirting Length", lengthMm: 2400, price: 0 },
+    { id: "uk-3000", label: "3.0 m Skirting Length", lengthMm: 3000, price: 0 },
+    { id: "uk-4200", label: "4.2 m Pro Length", lengthMm: 4200, price: 0 },
   ],
   eu: [
-    { id: "eu-2400", label: "2.40 m Sockelleiste", lengthMm: 2400, price: 14 },
-    { id: "eu-2500", label: "2.50 m Standardleiste", lengthMm: 2500, price: 15 },
-    { id: "eu-3000", label: "3.00 m Pro-Leiste", lengthMm: 3000, price: 20 },
+    { id: "eu-2400", label: "2.40 m Sockelleiste", lengthMm: 2400, price: 0 },
+    { id: "eu-2500", label: "2.50 m Standardleiste", lengthMm: 2500, price: 0 },
+    { id: "eu-3000", label: "3.00 m Pro-Leiste", lengthMm: 3000, price: 0 },
   ],
 };
 
@@ -340,7 +340,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       purchaseCount: trimSticks,
       purchaseUnitLabel: trimSticks === 1 ? "stick" : "sticks",
       packSizeLabel: formatMm(stockLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: stockPrice,
+      defaultUnitPrice: 0,
       affiliateQuery:
         raw.profileType === "crown"
           ? "crown molding"
@@ -368,7 +368,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       purchaseCount: casingSticks,
       purchaseUnitLabel: casingSticks === 1 ? "stick" : "sticks",
       packSizeLabel: isUs ? "7 ft casing leg" : "2.2 m architrave",
-      defaultUnitPrice: 12,
+      defaultUnitPrice: 0,
       affiliateQuery: isUs ? "door casing trim" : "door architrave set",
     });
   }
@@ -387,7 +387,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       purchaseCount: shoeSticks,
       purchaseUnitLabel: shoeSticks === 1 ? "stick" : "sticks",
       packSizeLabel: formatMm(stockLengthMm, raw.unitSystem, { metricUnit: "m" }),
-      defaultUnitPrice: 9,
+      defaultUnitPrice: 0,
       affiliateQuery: "quarter round shoe molding trim",
     });
   }
@@ -404,7 +404,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       purchaseCount: adhesiveTubes,
       purchaseUnitLabel: adhesiveTubes === 1 ? "tube" : "tubes",
       packSizeLabel: isUs ? "10 oz cartridge" : "290 ml cartridge",
-      defaultUnitPrice: 7.5,
+      defaultUnitPrice: 0,
       affiliateQuery: "trim panel construction adhesive",
     });
   }
@@ -421,7 +421,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       purchaseCount: caulkTubes,
       purchaseUnitLabel: caulkTubes === 1 ? "tube" : "tubes",
       packSizeLabel: isUs ? "10.1 oz cartridge" : "300 ml cartridge",
-      defaultUnitPrice: 6,
+      defaultUnitPrice: 0,
       affiliateQuery: "paintable acrylic latex caulk",
     });
   }
@@ -438,7 +438,7 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
     purchaseCount: nailBoxes,
     purchaseUnitLabel: nailBoxes === 1 ? "box" : "boxes",
     packSizeLabel: "500 brads / box",
-    defaultUnitPrice: 11,
+    defaultUnitPrice: 0,
     affiliateQuery: "18 gauge 2 inch brad nails",
   });
 

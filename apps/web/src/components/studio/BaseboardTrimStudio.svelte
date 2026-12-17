@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { editPrice, priceSummary, validPrices } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
@@ -60,12 +61,7 @@
 
   const result = $derived(computeBaseboardTrim(effectiveInput));
 
-  const estimatedTotalCost = $derived(
-    result.materials.reduce((sum, item) => {
-      const price = customPrices[item.id] ?? item.defaultUnitPrice;
-      return sum + item.purchaseCount * price;
-    }, 0),
-  );
+  const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -115,7 +111,8 @@
         purchaseUnitLabel: item.purchaseUnitLabel,
         packSizeLabel: item.packSizeLabel,
         exactLabel: item.exactQtyLabel,
-        unitPrice: customPrices[item.id] ?? item.defaultUnitPrice,
+        unitPrice: customPrices[item.id] ?? 0,
+        priceEntered: customPrices[item.id] != null,
       })),
     );
     regionStore.setBomCount(totalCount);
@@ -138,7 +135,7 @@
         regionStore.applyRegionPreset(decoded.input.marketStandard, false);
         regionStore.setUnitSystem(decoded.input.unitSystem, false);
         input = decoded.input;
-        if (decoded.customPrices) customPrices = { ...decoded.customPrices };
+        if (decoded.customPrices) customPrices = validPrices(decoded.customPrices);
         lastMarketSynced = decoded.input.marketStandard;
       }
     }
@@ -479,7 +476,7 @@
             {result.materials[0]?.purchaseCount} {result.materials[0]?.purchaseUnitLabel}
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
-            Net {formatLinear(result.netLinearM, unitSystem)} · Est. {currencySymbol}{estimatedTotalCost.toFixed(0)}
+            Net {formatLinear(result.netLinearM, unitSystem)} · {pricing.label}
           </div>
         </div>
 
@@ -533,7 +530,7 @@
 
       <div class="divide-y divide-[var(--border-structural)] rounded-lg border border-[var(--border-structural)]">
         {#each result.materials as item (item.id)}
-          {@const unitPrice = customPrices[item.id] ?? item.defaultUnitPrice}
+          {@const unitPrice = customPrices[item.id]}
           <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
             <div class="min-w-0 flex-1">
               <div class="font-semibold text-[var(--text-primary)]">{item.name}</div>
@@ -559,15 +556,10 @@
               </span>
               <label class="flex items-center gap-1 text-[var(--text-secondary)]">
                 <span>{currencySymbol}</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={unitPrice}
-                  oninput={(e) => {
-                    const v = Number((e.currentTarget as HTMLInputElement).value);
-                    customPrices = { ...customPrices, [item.id]: Number.isFinite(v) ? v : 0 };
-                  }}
-                  class="field-input font-mono-num w-14 px-1.5 py-1 text-right text-xs"
+                <input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" placeholder="Price"
+                  aria-label={`Unit price for ${item.name}`} value={unitPrice ?? ""}
+                  oninput={(e) => customPrices = editPrice(customPrices, item.id, e.currentTarget)}
+                  class="field-input font-mono-num w-20 px-1.5 py-1 text-right text-xs"
                 />
               </label>
             </div>
@@ -599,7 +591,7 @@
   </section>
   <StickyEstimateBar
     headline={`${result.materials[0]?.purchaseCount ?? 0} ${result.materials[0]?.purchaseUnitLabel ?? "sticks"}`}
-    sublabel={`Est. ${currencySymbol}${estimatedTotalCost.toFixed(0)} · ${result.insideCorners} in / ${result.outsideCorners} out`}
+    sublabel={`${pricing.label} · ${result.insideCorners} in / ${result.outsideCorners} out`}
     onAdd={handleAddToProject}
     {addedMessage}
     {embed}
