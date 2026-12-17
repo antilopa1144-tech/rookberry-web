@@ -43,7 +43,7 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
   us: {
     market: "us",
     rules: {
-      codeName: "US IRC R311.7",
+      codeName: "2021 IRC R311.7 + planning checks",
       maxRiserMm: 7.75 * MM_PER_INCH, // 196.85 mm
       minRiserMm: 4 * MM_PER_INCH,
       minTreadRunMm: 10 * MM_PER_INCH, // 254 mm
@@ -73,7 +73,7 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
   uk: {
     market: "uk",
     rules: {
-      codeName: "UK Building Regs Part K",
+      codeName: "England Part K private stairs",
       maxRiserMm: 220,
       minRiserMm: 150,
       minTreadRunMm: 220,
@@ -103,7 +103,7 @@ export const STAIR_STANDARDS: Record<MarketStandard, StairMarketStandard> = {
   eu: {
     market: "eu",
     rules: {
-      codeName: "DIN 18065 Residential",
+      codeName: "Metric planning preset",
       maxRiserMm: 200,
       minRiserMm: 140,
       minTreadRunMm: 260,
@@ -339,34 +339,39 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     {
       id: "riser",
       label: "Riser Height",
-      passed: actualRiserMm <= r.maxRiserMm + 0.5 && actualRiserMm >= r.minRiserMm - 0.5,
+      passed: actualRiserMm <= r.maxRiserMm + 1e-9 && actualRiserMm >= r.minRiserMm - 1e-9,
       actualLabel: formatMm(actualRiserMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" }),
       ruleLabel: `${formatMm(r.minRiserMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} – ${formatMm(r.maxRiserMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
     },
     {
       id: "tread",
       label: "Tread Run",
-      passed: treadRunMm >= r.minTreadRunMm - 0.5,
+      passed: treadRunMm >= r.minTreadRunMm && (raw.marketStandard !== "uk" || treadRunMm <= 300),
       actualLabel: formatMm(treadRunMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" }),
-      ruleLabel: `≥ ${formatMm(r.minTreadRunMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
+      ruleLabel: raw.marketStandard === "uk" ? "220–300 mm" : `≥ ${formatMm(r.minTreadRunMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
     },
     {
       id: "throat",
       label: "Stringer Throat",
-      passed: throatDepthMm >= r.minThroatMm - 0.5,
+      passed: throatDepthMm >= r.minThroatMm,
       actualLabel: formatMm(throatDepthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" }),
       ruleLabel: `≥ ${formatMm(r.minThroatMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
     },
     {
       id: "comfort",
       label: "2R + T Ergonomics",
-      passed: comfortValueMm >= r.minComfortMm - 5 && comfortValueMm <= r.maxComfortMm + 5,
+      passed: comfortValueMm >= r.minComfortMm && comfortValueMm <= r.maxComfortMm,
       actualLabel: formatMm(comfortValueMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" }),
       ruleLabel: `${formatMm(r.minComfortMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} – ${formatMm(r.maxComfortMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}`,
     },
   ];
 
-  const allCodesPassed = codeChecks.every((c) => c.passed);
+  if (raw.marketStandard === "uk") codeChecks.push({
+    id: "pitch", label: "Private stair pitch", passed: slopeAngleDeg <= 42,
+    actualLabel: `${round(slopeAngleDeg, 2)}°`, ruleLabel: "≤ 42°",
+  });
+  const stockFits = stringerLengthMm <= recommendedStockLengthMm && stairWidthMm <= std.treadBoardLengthMm;
+  const allCodesPassed = stockFits && codeChecks.every((c) => c.passed);
   const stringerCount = Math.max(3, Math.ceil(stairWidthMm / stringerSpacingMm) + 1);
   const extraStringer = raw.scenario === "safe" ? 1 : 0;
   const boardsPerStringer = Math.max(1, Math.ceil(stringerLengthMm / recommendedStockLengthMm));
@@ -380,7 +385,8 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
 
   // 2 deck boards per tread step
   const treadTotalMm = treadCount * stairWidthMm * 2 * (1 + SCENARIOS[raw.scenario].wastePercent / 100);
-  const treadBoards = Math.max(1, Math.ceil(treadTotalMm / std.treadBoardLengthMm));
+  const piecesPerBoard = Math.max(1, Math.floor((std.treadBoardLengthMm + 3) / (stairWidthMm + 3)));
+  const treadBoards = Math.max(Math.ceil(treadCount * 2 / piecesPerBoard), Math.ceil(treadTotalMm / std.treadBoardLengthMm));
 
   const materials: MaterialLineItem[] = [
     {
@@ -422,7 +428,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   ];
 
   if (raw.closedRisers) {
-    const riserBoards = Math.max(1, Math.ceil((riserCount * stairWidthMm * 1.1) / std.treadBoardLengthMm));
+    const riserBoards = Math.max(Math.ceil(riserCount / piecesPerBoard), Math.ceil((riserCount * stairWidthMm * 1.1) / std.treadBoardLengthMm));
     materials.push({
       id: "stair-risers",
       category: "finishing",
@@ -514,6 +520,11 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   ];
 
   const warnings: string[] = [];
+  warnings.push("Geometry only. Check headroom, clear width, nosings, framing and local rules separately. Tread stock assumes a 3 mm cut.");
+  if (!stockFits) {
+    materials.length = 0;
+    warnings.push("A continuous stringer or tread exceeds stock length. No shopping list available.");
+  }
   if (!allCodesPassed) {
     warnings.push(
       `One or more measurements fall outside ${r.codeName} guidelines. Adjust step count, tread run, or stringer stock width.`,
@@ -521,7 +532,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   }
   if (stringerLengthMm > recommendedStockLengthMm) {
     warnings.push(
-      `Calculated stringer length (${formatMm(stringerLengthMm, raw.unitSystem)}) exceeds standard single-board stock; splice or add intermediate support landing.`,
+      `Calculated stringer length (${formatMm(stringerLengthMm, raw.unitSystem)}) exceeds standard single-board stock; arrange a structural review before ordering.`,
     );
   }
 

@@ -271,13 +271,14 @@
         Electricity Rate ({currencySymbol}/kWh)
         <input
           type="number"
-          min={0.05}
-          max={1.5}
-          step="0.01"
-          value={input.electricityRatePerKwh ?? (market === "us" ? 0.16 : 0.28)}
+          min={0}
+          step="any"
+          inputmode="decimal"
+          placeholder="Your rate"
+          value={input.electricityRatePerKwh ?? ""}
           oninput={(e) => {
-            const v = Number((e.currentTarget as HTMLInputElement).value);
-            if (Number.isFinite(v)) input.electricityRatePerKwh = v;
+            const v = e.currentTarget.valueAsNumber;
+            input.electricityRatePerKwh = Number.isFinite(v) && v >= 0 ? v : undefined;
           }}
           class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
         />
@@ -323,7 +324,7 @@
             {result.activeScenario.equipmentLabel}
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
-            Peak Load: {result.adjustedBtuPerHr.toLocaleString("en-US")} BTU/h ({result.adjustedKw} kW · {result.adjustedTons} Tons){result.exceedsTable ? " · Out of single-unit range" : ` · Est. ${result.recommendedBreakerAmps}A Breaker`}
+            Peak Load: {result.adjustedBtuPerHr.toLocaleString("en-US")} BTU/h ({result.adjustedKw} kW · {result.adjustedTons} Tons){result.exceedsTable ? " · Out of single-unit range" : " · Check equipment nameplate for circuit ratings"}
           </div>
         </div>
 
@@ -408,11 +409,11 @@
           </div>
           <div class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
             <span class="text-[var(--text-secondary)]">Est. Operating Cost:</span>
-            <strong class="font-mono-num ml-1 text-[var(--text-primary)]">{currencySymbol}{result.estimatedAnnualCost}/yr</strong>
+            <strong class="font-mono-num ml-1 text-[var(--text-primary)]">{result.estimatedAnnualCost == null ? "Enter rate" : currencySymbol + result.estimatedAnnualCost + "/yr"}</strong>
           </div>
           <div class="rounded border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5">
             <span class="text-[var(--text-secondary)]">Savings vs 14 SEER:</span>
-            <strong class="font-mono-num ml-1 text-[var(--status-reusable)]">+{currencySymbol}{result.annualSavingsVs14Seer}/yr</strong>
+            <strong class="font-mono-num ml-1 text-[var(--status-reusable)]">{result.annualSavingsVs14Seer == null ? "Enter rate" : currencySymbol + result.annualSavingsVs14Seer + "/yr"}</strong>
           </div>
         </div>
       </div>

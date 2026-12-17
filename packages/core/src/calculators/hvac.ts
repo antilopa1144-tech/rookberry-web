@@ -72,8 +72,8 @@ export interface HvacCalculatorResult {
   recommendedBreakerAmps: number;
   oversizingRatio: number;
   estimatedAnnualKwh: number;
-  estimatedAnnualCost: number;
-  annualSavingsVs14Seer: number;
+  estimatedAnnualCost: number | null;
+  annualSavingsVs14Seer: number | null;
   loadBreakdown: HvacLoadBreakdownItem[];
   scenarios: HvacScenarioSummary[];
   activeScenario: HvacScenarioSummary;
@@ -208,7 +208,7 @@ function pickEquipmentSize(wattsNeeded: number, isUs: boolean): {
 } {
   if (isUs) {
     const btuNeeded = wattsNeeded * BTU_PER_WATT;
-    const pickedBtu = US_STD_BTU.find((b) => b >= btuNeeded * 0.94);
+    const pickedBtu = US_STD_BTU.find((b) => b >= btuNeeded);
     if (pickedBtu === undefined) {
       return {
         exceedsTable: true,
@@ -226,7 +226,7 @@ function pickEquipmentSize(wattsNeeded: number, isUs: boolean): {
     };
   }
   const kwNeeded = wattsNeeded / 1000;
-  const pickedKw = EU_STD_KW.find((k) => k >= kwNeeded * 0.94);
+  const pickedKw = EU_STD_KW.find((k) => k >= kwNeeded);
   if (pickedKw === undefined) {
     return {
       exceedsTable: true,
@@ -264,7 +264,6 @@ export function createDefaultHvacInput(
     includeInstallKit: true,
     scenario: "recommended",
     seerRating: 18,
-    electricityRatePerKwh: marketStandard === "us" ? 0.16 : 0.28,
   };
 }
 
@@ -276,9 +275,9 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const windowCount = Math.round(clamp(raw.windowCount, 0, 20));
   const occupants = Math.round(clamp(raw.occupants, 1, 20));
   const seerRating = clamp(raw.seerRating ?? 18, 12, 30);
-  const electricityRatePerKwh = clamp(raw.electricityRatePerKwh ?? (isUs ? 0.16 : 0.28), 0.05, 1.5);
-
-  const areaM2 = round((roomLengthMm * roomWidthMm) / 1_000_000, 2);
+  const rate = raw.electricityRatePerKwh;
+  const electricityRatePerKwh = rate != null && Number.isFinite(rate) && rate >= 0 ? rate : undefined;
+  const areaM2 = (roomLengthMm * roomWidthMm) / 1_000_000;
 
   // Baseline ~70 W/m2 (~22.2 BTU/sq ft) adjusted by ceiling volume, climate, envelope, solar & internal gains
   const baseWatts = areaM2 * 70;
@@ -294,7 +293,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const occupantGainWatts = Math.max(0, occupants - 2) * 120;
   const kitchenGainWatts = raw.isKitchen ? 1170 : 0;
 
-  const adjustedLoadWatts = Math.round(
+  const adjustedLoadWatts = Math.ceil(
     conditionedEnvelopeWatts + windowGainWatts + occupantGainWatts + kitchenGainWatts,
   );
   const adjustedBtuPerHr = Math.round(adjustedLoadWatts * BTU_PER_WATT);
@@ -320,7 +319,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
 
   const scenarios: HvacScenarioSummary[] = SCENARIO_LIST.map((meta) => {
     const bufferPercent = SCENARIO_BUFFER_PCT[meta.id];
-    const requiredWatts = Math.round(adjustedLoadWatts * (1 + bufferPercent / 100));
+    const requiredWatts = Math.ceil(adjustedLoadWatts * (100 + bufferPercent) / 100);
     const picked = pickEquipmentSize(requiredWatts, isUs);
     return {
       id: meta.id,
@@ -358,9 +357,9 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const estBtu = exceedsTable ? adjustedBtuPerHr : activeScenario.equipmentBtuPerHr;
   const equivHours = raw.climateZone === "hot_humid" || raw.climateZone === "warm" ? 1100 : 750;
   const estimatedAnnualKwh = Math.round((estBtu * equivHours) / (seerRating * 1000));
-  const estimatedAnnualCost = round(estimatedAnnualKwh * electricityRatePerKwh, 0);
+  const estimatedAnnualCost = electricityRatePerKwh == null ? null : round(estimatedAnnualKwh * electricityRatePerKwh, 0);
   const base14Kwh = Math.round((estBtu * equivHours) / (14 * 1000));
-  const annualSavingsVs14Seer = Math.max(0, round((base14Kwh - estimatedAnnualKwh) * electricityRatePerKwh, 0));
+  const annualSavingsVs14Seer = electricityRatePerKwh == null ? null : Math.max(0, round((base14Kwh - estimatedAnnualKwh) * electricityRatePerKwh, 0));
 
   const materials: MaterialLineItem[] = exceedsTable
     ? []
@@ -374,7 +373,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
               : raw.systemType === "heat_pump"
                 ? `Air-to-Air Heat Pump (${activeScenario.equipmentLabel})`
                 : `Central Split Condenser & Coil (${activeScenario.equipmentLabel})`,
-          subtitle: `${activeScenario.label} · ${supplyVolts}V / ${recommendedBreakerAmps}A circuit`,
+          subtitle: `${activeScenario.label} · verify electrical ratings on the unit nameplate`,
           exactQtyLabel: isUs ? `${adjustedBtuPerHr.toLocaleString("en-US")} BTU/h` : `${adjustedKw} kW`,
           purchaseCount: 1,
           purchaseUnitLabel: "system",
@@ -402,7 +401,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
       id: "hvac-pad-bracket",
       category: "fasteners",
       name: isUs ? "Condenser Wall Bracket / Equipment Pad + Disconnect Box" : "Outdoor Unit Wall Bracket & Rotary Isolator",
-      subtitle: `${recommendedBreakerAmps}A outdoor service shutoff + vibration pads`,
+      subtitle: `Verify rated outdoor service shutoff + vibration pads`,
       exactQtyLabel: "1 set",
       purchaseCount: 1,
       purchaseUnitLabel: "set",

@@ -40,11 +40,11 @@ const jsonLd = [
 
 <WorkspaceLayout
   title={`HVAC BTU, Tonnage & Mini-Split Sizing Calculator (BTU/h & kW) — ${SITE_CONFIG.name}`}
-  description='Calculate room cooling load in BTU/h, US Tons, and kW with climate zone, ceiling height, solar window gain, kitchen offset, and electrical breaker sizing.'
+  description='Calculate room cooling load in BTU/h, US Tons, and kW with climate zone, ceiling height, solar window gain, kitchen offset, and optional energy cost.'
   canonicalPath="/calculators/hvac-btu-calculator"
   discipline="Mechanical & HVAC"
   heading="HVAC BTU & Mini-Split Sizing Studio"
-  subtitle="Size mini-splits, heat pumps, and AC condensers using floor volume, climate zone, envelope insulation, solar window gain, and estimated breaker load."
+  subtitle="Size mini-splits, heat pumps, and AC condensers using floor volume, climate zone, envelope insulation, solar window gain, and planning assumptions. Verify with a detailed cooling load calculation."
   jsonLd={jsonLd}
 >
   <HvacStudio client:load />

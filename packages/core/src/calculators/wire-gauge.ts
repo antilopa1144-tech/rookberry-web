@@ -113,17 +113,17 @@ const US_WIRE_TABLE: WireSizeOption[] = [
 ];
 
 const IEC_WIRE_TABLE: WireSizeOption[] = [
-  { id: "1.5mm2", label: "1.5 mm²", shortLabel: "1.5 mm²", areaMm2: 1.5, ampacityCu: 16, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "1.5mm2", label: "1.5 mm²", shortLabel: "1.5 mm²", areaMm2: 1.5, ampacityCu: 17.5, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
   { id: "2.5mm2", label: "2.5 mm²", shortLabel: "2.5 mm²", areaMm2: 2.5, ampacityCu: 24, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
   { id: "4mm2", label: "4 mm²", shortLabel: "4 mm²", areaMm2: 4, ampacityCu: 32, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
   { id: "6mm2", label: "6 mm²", shortLabel: "6 mm²", areaMm2: 6, ampacityCu: 41, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
   { id: "10mm2", label: "10 mm²", shortLabel: "10 mm²", areaMm2: 10, ampacityCu: 57, ampacityAl: 0, pricePerMeterCu: 0, pricePerMeterAl: 0 },
   { id: "16mm2", label: "16 mm²", shortLabel: "16 mm²", areaMm2: 16, ampacityCu: 76, ampacityAl: 59, pricePerMeterCu: 0, pricePerMeterAl: 0 },
-  { id: "25mm2", label: "25 mm²", shortLabel: "25 mm²", areaMm2: 25, ampacityCu: 101, ampacityAl: 78, pricePerMeterCu: 0, pricePerMeterAl: 0 },
-  { id: "35mm2", label: "35 mm²", shortLabel: "35 mm²", areaMm2: 35, ampacityCu: 125, ampacityAl: 96, pricePerMeterCu: 0, pricePerMeterAl: 0 },
-  { id: "50mm2", label: "50 mm²", shortLabel: "50 mm²", areaMm2: 50, ampacityCu: 151, ampacityAl: 117, pricePerMeterCu: 0, pricePerMeterAl: 0 },
-  { id: "70mm2", label: "70 mm²", shortLabel: "70 mm²", areaMm2: 70, ampacityCu: 192, ampacityAl: 149, pricePerMeterCu: 0, pricePerMeterAl: 0 },
-  { id: "95mm2", label: "95 mm²", shortLabel: "95 mm²", areaMm2: 95, ampacityCu: 232, ampacityAl: 180, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "25mm2", label: "25 mm²", shortLabel: "25 mm²", areaMm2: 25, ampacityCu: 96, ampacityAl: 73, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "35mm2", label: "35 mm²", shortLabel: "35 mm²", areaMm2: 35, ampacityCu: 119, ampacityAl: 90, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "50mm2", label: "50 mm²", shortLabel: "50 mm²", areaMm2: 50, ampacityCu: 144, ampacityAl: 110, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "70mm2", label: "70 mm²", shortLabel: "70 mm²", areaMm2: 70, ampacityCu: 184, ampacityAl: 140, pricePerMeterCu: 0, pricePerMeterAl: 0 },
+  { id: "95mm2", label: "95 mm²", shortLabel: "95 mm²", areaMm2: 95, ampacityCu: 223, ampacityAl: 170, pricePerMeterCu: 0, pricePerMeterAl: 0 },
 ];
 
 const US_BREAKERS = [15, 20, 25, 30, 40, 50, 60, 70, 80, 100, 125, 150, 175, 200, 225];
@@ -299,17 +299,18 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   const conductorCount = raw.conductorCount === 2 || raw.conductorCount === 4 ? raw.conductorCount : 3;
   const ambientTempC = clamp(raw.ambientTempC ?? 30, 10, 60);
   const includeConduitAndBoxes = raw.includeConduitAndBoxes ?? false;
-  // NEC Table 310.15(B)(1) / IEC thermal ambient correction (1.0 at <=30°C, ~0.88 at 40°C, ~0.75 at 50°C)
-  const tempDeratingFactor =
-    ambientTempC <= 30 ? 1.0 : ambientTempC <= 35 ? 0.94 : ambientTempC <= 40 ? 0.88 : ambientTempC <= 45 ? 0.82 : 0.75;
+  // 30 C in air. Conservative step up to the next band. No cold-weather uplift.
+  const factors = isUs ? [1, .94, .88, .82, .75, .67, .58] : [1, .94, .87, .79, .71, .61, .50];
+  const tempDeratingFactor = factors[Math.max(0, Math.ceil((ambientTempC - 30) / 5))]!;
+  const outOfRange = voltage !== raw.voltage || loadAmps !== raw.loadAmps ||
+    oneWayLengthMm !== raw.oneWayLengthMm || maxDropPercent !== raw.maxDropPercent ||
+    ambientTempC !== (raw.ambientTempC ?? 30) || (raw.phase === "three" && conductorCount < 3);
 
   const lengthM = oneWayLengthMm / 1000;
-  const designAmps = raw.continuousLoad ? round(loadAmps * 1.25, 2) : loadAmps;
+  const designAmps = raw.continuousLoad ? loadAmps * 1.25 : loadAmps;
   const breakerTable = isUs ? US_BREAKERS : IEC_BREAKERS;
-  const breakerRatingAmps =
-    breakerTable.find((rating) => rating >= Math.ceil(designAmps)) ??
-    breakerTable[breakerTable.length - 1]!;
-
+  const protectiveRating = breakerTable.find(rating => rating >= designAmps);
+  const requiredRating = !outOfRange && protectiveRating != null ? protectiveRating : Infinity;
   let minAmpIdx = -1;
   let minDropIdx = -1;
   let recIdx = -1;
@@ -318,9 +319,9 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     const row = table[i]!;
     const rawAmpacity = raw.material === "copper" ? row.ampacityCu : row.ampacityAl;
     if (rawAmpacity <= 0) continue;
-    const ampacity = round(rawAmpacity * tempDeratingFactor, 1);
+    const ampacity = rawAmpacity * tempDeratingFactor;
 
-    const meetsAmp = ampacity >= designAmps;
+    const meetsAmp = ampacity >= requiredRating;
     const dropV = computeDropVolts(loadAmps, lengthM, row.areaMm2, raw.material, raw.phase);
     const dropPct = (dropV / voltage) * 100;
     const meetsDrop = dropPct <= maxDropPercent;
@@ -342,6 +343,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   }
 
   const exceedsTable = recIdx === -1;
+  const breakerRatingAmps = exceedsTable ? 0 : requiredRating;
   const effectiveRow = recIdx !== -1 ? table[recIdx]! : table[table.length - 1]!;
   const recommendedSize = recIdx !== -1 ? table[recIdx]! : null;
   const recommendedAmpacity = exceedsTable
@@ -355,12 +357,10 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     return { lengthM: sampleM, dropPercent: round((dv / voltage) * 100, 2) };
   });
 
-  const voltageDropVolts = round(
-    computeDropVolts(loadAmps, lengthM, effectiveRow.areaMm2, raw.material, raw.phase),
-    2,
-  );
-  const voltageDropPercent = round((voltageDropVolts / voltage) * 100, 2);
-  const deliveredVoltage = round(Math.max(0, voltage - voltageDropVolts), 2);
+  const drop = computeDropVolts(loadAmps, lengthM, effectiveRow.areaMm2, raw.material, raw.phase);
+  const voltageDropVolts = round(drop);
+  const voltageDropPercent = round(drop / voltage * 100);
+  const deliveredVoltage = round(Math.max(0, voltage - drop));
 
   const phaseFactor = raw.phase === "three" ? Math.sqrt(3) : 2;
   const rho = RESISTIVITY_75C[raw.material];
@@ -368,14 +368,14 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   const maxRunM = exceedsTable
     ? 0
     : (allowedDropV * effectiveRow.areaMm2) / (phaseFactor * loadAmps * rho);
-  const maxRecommendedLengthMm = exceedsTable ? 0 : Math.round(maxRunM * 1000);
+  const maxRecommendedLengthMm = exceedsTable ? 0 : Math.floor(maxRunM * 1000);
 
   const comparisonRows: WireComparisonRow[] = [];
   for (let i = 0; i < table.length; i++) {
     const row = table[i]!;
     const rawAmpacity = raw.material === "copper" ? row.ampacityCu : row.ampacityAl;
     if (rawAmpacity <= 0) continue;
-    const ampacity = round(rawAmpacity * tempDeratingFactor, 1);
+    const ampacity = rawAmpacity * tempDeratingFactor;
 
     const dropV = computeDropVolts(loadAmps, lengthM, row.areaMm2, raw.material, raw.phase);
     const dropPct = (dropV / voltage) * 100;
@@ -383,11 +383,11 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
       sizeId: row.id,
       label: row.shortLabel,
       areaMm2: row.areaMm2,
-      ampacity,
+      ampacity: round(ampacity, 3),
       voltageDropVolts: round(dropV, 2),
       voltageDropPercent: round(dropPct, 2),
       deliveredVoltage: round(Math.max(0, voltage - dropV), 2),
-      meetsAmpacity: ampacity >= designAmps,
+      meetsAmpacity: ampacity >= requiredRating,
       meetsDrop: dropPct <= maxDropPercent,
       isRecommended: recIdx === i,
     });
@@ -395,14 +395,14 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
 
   const rollOptions = getCableRollOptions(raw.marketStandard);
   const scenarios: WireScenarioSummary[] = SCENARIO_LIST.map((meta) => {
-    const exactRunM = round(lengthM * (1 + meta.wastePercent / 100), 2);
+    const exactRunM = lengthM * (1 + meta.wastePercent / 100);
     const packPlan = pickOptimalContainers(exactRunM, rollOptions);
     return {
       id: meta.id,
       label: meta.label,
       wastePercent: meta.wastePercent,
       exactRunM,
-      purchaseRunM: round(packPlan.totalVolume, 2),
+      purchaseRunM: packPlan.totalVolume,
       packPlanDisplay: packPlan.displayName,
       totalSpools: packPlan.totalContainers,
     };
@@ -411,19 +411,13 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   const activeScenario =
     scenarios.find((s) => s.id === raw.scenario) ?? scenarios[1]!;
 
-  const unitPricePerM =
-    raw.material === "copper" ? effectiveRow.pricePerMeterCu : effectiveRow.pricePerMeterAl;
-  const packPriceFactor = isUs
-    ? Math.max(18, round((activeScenario.purchaseRunM / Math.max(1, activeScenario.totalSpools)) * unitPricePerM, 0))
-    : Math.max(18, round((activeScenario.purchaseRunM / Math.max(1, activeScenario.totalSpools)) * unitPricePerM, 0));
-
   const materials: MaterialLineItem[] = exceedsTable
     ? []
     : [
         {
           id: "wire-cable",
           category: "sheets",
-          name: `${effectiveRow.shortLabel} ${raw.material === "copper" ? "Copper" : "Aluminum"} ${isUs ? "THHN / NM-B Cable" : "NYM-J / Twin & Earth"} (${conductorCount}-cond.)`,
+          name: `${effectiveRow.shortLabel} ${raw.material === "copper" ? "Copper" : "Aluminum"} ${isUs ? "75°C conductor set" : "PVC conductor set (method C)"} (${conductorCount}-cond.)`,
           subtitle: `Smart coil mix: ${activeScenario.packPlanDisplay} (${activeScenario.label})`,
           exactQtyLabel: formatLinear(activeScenario.exactRunM, raw.unitSystem),
           purchaseCount: activeScenario.totalSpools,
@@ -480,33 +474,39 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
       affiliateQuery: "lever wire connectors electrical",
     });
 
-    if (includeConduitAndBoxes) {
+  }
+  if (includeConduitAndBoxes && !exceedsTable) {
       const stickLenM = isUs ? 10 * (MM_PER_FOOT / 1000) : 3.0;
       const conduitSticks = Math.max(1, Math.ceil((lengthM * 1.1) / stickLenM));
       materials.push({
         id: "wire-conduit",
         category: "framing",
-        name: isUs ? '3/4" Schedule 40 PVC / EMT Conduit (10 ft)' : "20 mm Heavy-Duty PVC Conduit Lengths (3 m)",
-        subtitle: "Protective conduit sleeve + 2 weatherproof junction boxes",
+        name: "Conduit lengths (verify size and fill)",
+        subtitle: "Length allowance only",
         exactQtyLabel: formatLinear(lengthM, raw.unitSystem),
         purchaseCount: conduitSticks,
         purchaseUnitLabel: conduitSticks === 1 ? "stick" : "sticks",
         packSizeLabel: isUs ? "10 ft length" : "3.0 m length",
         defaultUnitPrice: 0,
-        affiliateQuery: "3/4 pvc electrical conduit 10ft",
+        affiliateQuery: "electrical conduit",
       });
-    }
+      materials.push({
+        id: "wire-boxes", category: "fasteners", name: "Junction boxes (verify fill)",
+        subtitle: "One at each end", exactQtyLabel: "2", purchaseCount: 2, purchaseUnitLabel: "boxes",
+        packSizeLabel: "each", defaultUnitPrice: 0, affiliateQuery: "junction box",
+      });
   }
 
   const warnings: string[] = [
     isUs
-      ? "Verify installation method, ambient temperature correction, and box fill against NEC Articles 210, 215, and 310."
-      : "Verify grouping factors, thermal insulation derating, and RCD protection against BS 7671 / IEC 60364.",
+      ? "Planning only. Assumes 75°C conductors and rated terminals, up to three loaded conductors. Not for NM-B. Check actual cable, protection, installation and local code with an electrician."
+      : "Planning only. IEC method C, PVC 70°C, three loaded conductors in air. Conduit, thermal insulation and grouping require a separate check. Verify with an electrician.",
+    "Resistive drop at unity power factor. The continuous-load option applies a 25% allowance. Coil totals do not establish a continuous run.",
   ];
-
+  if (outOfRange) warnings.push("Invalid input or insufficient phase conductors. Review the limits before estimating.");
   if (governingFactor === "exceeds_table") {
     warnings.push(
-      `Load or distance exceeds single-run table maximum (${table[table.length - 1]!.shortLabel}). Split load, increase voltage, or parallel-run conductors.`,
+      `Circuit exceeds single-run table maximum (${table[table.length - 1]!.shortLabel}). No selection. Verify protection and circuit design professionally.`,
     );
   }
   if (raw.material === "aluminum" && ((isUs && loadAmps <= 20) || (!isUs && loadAmps <= 40))) {
@@ -524,7 +524,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     {
       step: "Design Current",
       formula: raw.continuousLoad ? `${loadAmps}A × 1.25 (continuous factor)` : `${loadAmps}A (non-continuous)`,
-      result: `${designAmps} A -> ${breakerRatingAmps}A breaker`,
+      result: exceedsTable ? "No suitable combination" : `${designAmps} A -> ${breakerRatingAmps}A reference`,
     },
     {
       step: "Voltage Drop Equation",

@@ -8,7 +8,7 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/wire-gauge-calculator`;
 const faqs = [
   {
     q: "How do I size wire for voltage drop vs. ampacity?",
-    a: "A conductor must satisfy BOTH the thermal ampacity limit for your breaker rating (including 125% for continuous loads lasting 3+ hours) AND keep voltage drop within target limits (3% for branch circuits, 5% total under NEC).",
+    a: "The reference checks corrected ampacity against the next listed protective rating and checks resistive drop at load current. The 3% and 5% settings are planning targets. Verify the installation, terminations and protective device locally.",
   },
   {
     q: "Does this calculator support both US AWG and European IEC mm²?",
@@ -40,11 +40,11 @@ const jsonLd = [
 
 <WorkspaceLayout
   title={`Wire Gauge & Voltage Drop Calculator (NEC AWG & IEC mm²) — ${SITE_CONFIG.name}`}
-  description='Calculate exact wire size (14 AWG–4/0 AWG or 1.5–95 mm²), voltage drop percentage, breaker rating, and optimal cable coil lengths for 120V/240V/230V/400V circuits.'
+  description='Compare US AWG and IEC metric conductor sizes for a one-way run. Review load, ambient correction, resistive voltage drop and coil allowances.'
   canonicalPath="/calculators/wire-gauge-calculator"
   discipline="Electrical Sizing"
   heading="Wire Gauge & Voltage Drop Studio"
-  subtitle="Verify copper or aluminum conductor sizing against 75°C ampacity and 3% NEC / IEC voltage-drop limits with breaker and cable coil takeoffs."
+  subtitle="Planning comparison for US 75°C conductors or IEC method C with PVC insulation. Have a qualified electrician verify the circuit."
   jsonLd={jsonLd}
 >
   <WireGaugeStudio client:load />

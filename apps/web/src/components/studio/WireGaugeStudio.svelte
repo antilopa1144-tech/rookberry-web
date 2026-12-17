@@ -179,7 +179,7 @@
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Circuit Load &amp; Distance</h2>
       <p class="text-xs text-[var(--text-secondary)]">
-        Auto-switches between US NEC AWG (75°C) and UK/EU IEC 60228 metric cable sizes.
+        US 75°C conductors and terminals or IEC method C, PVC 70°C in air. Check installation conditions separately.
       </p>
     </div>
 
@@ -260,7 +260,7 @@
         Max Allowed Drop (%)
         <select bind:value={input.maxDropPercent} class="field-input font-mono-num px-2.5 py-2 text-sm text-[var(--text-primary)]">
           <option value={2}>2% (Sensitive electronics)</option>
-          <option value={3}>3% (NEC / IEC Branch Target)</option>
+          <option value={3}>3% (planning target)</option>
           <option value={5}>5% (Total Feeder + Branch)</option>
         </select>
       </label>
@@ -334,7 +334,7 @@
         <div>
           <div class="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
             <Zap class="h-3.5 w-3.5 text-[var(--accent-brass)]" />
-            Minimum Conductor Size ({result.governingFactor === "exceeds_table" ? "Exceeds Single-Run Table" : result.governingFactor === "voltage_drop" ? "Voltage-Drop Governed" : "Ampacity Rated"})
+            Reference Conductor Size ({result.governingFactor === "exceeds_table" ? "Exceeds Single-Run Table" : result.governingFactor === "voltage_drop" ? "Voltage-Drop Governed" : "Ampacity Rated"})
           </div>
           <div class="font-mono-num mt-0.5 text-3xl font-bold text-[var(--accent-brass)]">
             {result.recommendedSize ? result.recommendedSize.shortLabel : "Exceeds Table"}
@@ -343,7 +343,7 @@
             </span>
           </div>
           <div class="font-mono-num mt-1 text-xs text-[var(--text-secondary)]">
-            Drop: {result.voltageDropVolts}V ({result.voltageDropPercent}%) · Load gets {result.deliveredVoltage}V · Breaker: {result.breakerRatingAmps}A
+            Drop: {result.voltageDropVolts}V ({result.voltageDropPercent}%) · Load gets {result.deliveredVoltage}V · Breaker: {result.recommendedSize ? result.breakerRatingAmps + "A" : "—"}
           </div>
         </div>
 
@@ -403,7 +403,7 @@
           <rect x="16" y="16" width="110" height="54" rx="6" fill="var(--bg-surface)" stroke="var(--accent-blueprint)" stroke-width="2" />
           <text x="71" y="38" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="700">PANEL</text>
           <text x="71" y="56" text-anchor="middle" fill="var(--text-secondary)" font-size="11" class="font-mono-num">
-            {input.voltage}V · {result.breakerRatingAmps}A
+            {input.voltage}V · {result.recommendedSize ? result.breakerRatingAmps + "A" : "—"}
           </text>
 
           <!-- Run line -->

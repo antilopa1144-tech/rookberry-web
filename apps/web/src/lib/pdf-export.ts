@@ -1881,7 +1881,7 @@ export async function downloadWireGaugePdf(options: {
   const { result, customPrices } = options;
   await downloadSimpleChecklistPdf({
     title: "Wire Gauge & Voltage Drop Sheet",
-    subtitle: `Circuit: ${result.input.loadAmps}A @ ${result.input.voltage}V (${result.input.phase}) | Wire: ${result.recommendedSize?.shortLabel ?? "Exceeds table"} | Drop: ${result.voltageDropPercent}% (${result.deliveredVoltage}V) | Breaker: ${result.breakerRatingAmps}A`,
+    subtitle: `Circuit: ${result.input.loadAmps}A @ ${result.input.voltage}V (${result.input.phase}) | Wire: ${result.recommendedSize?.shortLabel ?? "Exceeds table"} | Drop: ${result.voltageDropPercent}% (${result.deliveredVoltage}V) | Breaker: ${result.recommendedSize ? result.breakerRatingAmps + "A" : "—"}`,
     filename: "rookberry-wire-gauge.pdf",
     materials: applyCustomPrices(result.materials, customPrices),
     paperFormat: options.paperFormat,
