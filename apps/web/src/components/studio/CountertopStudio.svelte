@@ -412,6 +412,11 @@
 
   <!-- Left Bottom Column: Scenarios & Material Schedule -->
   <section id="estimate" class="studio-output space-y-5">
+    {#if !result.slabsToOrder}
+      <p role="alert">The main run must be wider than the combined wing depths. Adjust the layout before ordering.</p>
+    {:else if result.input.depthMm > result.preset.slabWidthMm || (result.input.includeIsland && result.input.islandWidthMm > result.preset.slabWidthMm)}
+      <p>Width exceeds stock. The estimate assumes joined strips. Confirm the seams and cut plan with your fabricator.</p>
+    {/if}
 
       <!-- 3-Scenario Cards -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">

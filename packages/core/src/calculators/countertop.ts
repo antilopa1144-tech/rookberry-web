@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
 import { formatArea, formatLinear, formatMm } from "../units/dimension";
@@ -246,6 +247,8 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
 
   const depthMm = clamp(raw.depthMm, 400, 1200);
   const mainRunMm = clamp(raw.mainRunMm, 600, 10000);
+  const wingsFit = raw.layout === "straight" ||
+    mainRunMm > depthMm * (raw.layout === "u_shape" ? 2 : 1);
   const leftWingMm =
     raw.layout === "l_shape" || raw.layout === "u_shape"
       ? clamp(raw.leftWingMm, depthMm + 300, 8000)
@@ -294,10 +297,11 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
 
   // Linear run for strip worktops (butcher block / laminate) — island wider than top width counts 2× strips
   const islandLinearFactor = input.includeIsland
-    ? Math.max(1, Math.ceil(islandWidthMm / preset.slabWidthMm))
+    ? Math.max(1, purchaseCeil(islandWidthMm / preset.slabWidthMm))
     : 0;
+  const strips = purchaseCeil(depthMm / preset.slabWidthMm);
   const linearRunMm =
-    mainRunMm + leftNetLenMm + rightNetLenMm + islandLengthMm * islandLinearFactor;
+    (mainRunMm + leftNetLenMm + rightNetLenMm) * strips + islandLengthMm * islandLinearFactor;
   const linearRunM = linearRunMm / 1000;
 
   // Exposed polished front edges
@@ -338,21 +342,21 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     wastePercent: number,
     assumption: string,
   ): CountertopScenario => {
-    const exactAreaM2 = Number((totalSurfaceAreaM2 * (1 + wastePercent / 100)).toFixed(2));
+    const exactAreaM2 = totalSurfaceAreaM2 * (1 + wastePercent / 100);
     let slabsNeeded: number;
     if (preset.isLinearWorktop) {
       const reqLenMm = linearRunMm * (1 + wastePercent / 100);
-      slabsNeeded = Math.max(1, Math.ceil(reqLenMm / preset.slabLengthMm));
+      slabsNeeded = Math.max(1, purchaseCeil(reqLenMm / preset.slabLengthMm));
     } else {
       // Stone slabs realistically yield ~85% usable nested rectangles after vein-matching & saw kerfs
-      slabsNeeded = Math.max(1, Math.ceil(exactAreaM2 / (slabAreaM2 * 0.85)));
+      slabsNeeded = Math.max(1, purchaseCeil(exactAreaM2 / (slabAreaM2 * 0.85)));
     }
     return {
       mode,
       label,
       wastePercent,
       exactAreaM2,
-      slabsNeeded,
+      slabsNeeded: wingsFit ? slabsNeeded : 0,
       unitLabel,
       assumption,
     };
@@ -384,21 +388,22 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
 
   // Backsplash tile boxes (with +12% cut waste around outlets & cabinets)
   const backsplashBoxes = input.includeBacksplash
-    ? Math.max(1, Math.ceil((backsplashAreaM2 * 1.12) / backsplashBoxCoverageM2))
+    ? Math.max(1, purchaseCeil((backsplashAreaM2 * 1.12) / backsplashBoxCoverageM2))
     : 0;
 
-  const siliconeTubes = Math.max(1, Math.ceil((backsplashWallRunM + sinkCutouts * 2.5) / 8));
+  const siliconeTubes = Math.max(1, purchaseCeil((backsplashWallRunM + sinkCutouts * 2.5) / 8));
   const baseLayoutSeams = input.layout === "u_shape" ? 2 : input.layout === "l_shape" ? 1 : 0;
-  const extraSpanSeams =
-    (mainRunMm > preset.slabLengthMm ? 1 : 0) +
-    (leftWingMm > preset.slabLengthMm ? 1 : 0) +
-    (rightWingMm > preset.slabLengthMm ? 1 : 0);
-  const seamCount = baseLayoutSeams + extraSpanSeams;
+  // Each extra strip requires a longitudinal join, each extra length a cross join per strip.
+  const joins = (length: number, count: number) =>
+    length > 0 ? count * purchaseCeil(length / preset.slabLengthMm) - 1 : 0;
+  const seamCount = baseLayoutSeams + joins(mainRunMm, strips) +
+    joins(leftNetLenMm, strips) + joins(rightNetLenMm, strips) +
+    joins(islandLengthMm, islandLinearFactor);
   const substrateSheetM2 = raw.marketStandard === "us" ? 2.97 : 2.88;
   const substrateSheets = includeSubstrate
-    ? Math.max(1, Math.ceil((totalSurfaceAreaM2 * 1.1) / substrateSheetM2))
+    ? Math.max(1, purchaseCeil((totalSurfaceAreaM2 * 1.1) / substrateSheetM2))
     : 0;
-  const sealerBottles = includeSealer ? Math.max(1, Math.ceil(totalSurfaceAreaM2 / 10)) : 0;
+  const sealerBottles = includeSealer ? Math.max(1, purchaseCeil(totalSurfaceAreaM2 / 10)) : 0;
   const isUs = raw.marketStandard === "us";
 
   const materials: CountertopMaterialItem[] = [
@@ -416,7 +421,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
 
   if (includeFabricationFees && !preset.isLinearWorktop) {
     const edgeRatePerM = edgeProfile === "mitered_waterfall" ? 95 : edgeProfile === "bullnose" ? 68 : 48;
-    const edgeUnits = Math.max(1, Math.ceil(polishedEdgeM));
+    const edgeUnits = Math.max(1, purchaseCeil(polishedEdgeM));
     const profileTitle =
       edgeProfile === "mitered_waterfall"
         ? "CNC Mitered Waterfall & Polished Edge Fabrication"
@@ -515,7 +520,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
         : "Ready-Mixed Wall Tile Adhesive + Fine Grout",
       category: "Backsplash",
       exactQtyLabel: formatArea(backsplashAreaM2, input.unitSystem),
-      purchaseCount: Math.max(1, Math.ceil(backsplashAreaM2 / 4.5)),
+      purchaseCount: Math.max(1, purchaseCeil(backsplashAreaM2 / 4.5)),
       purchaseUnitLabel: "kits",
       packSizeLabel: isUs ? "Covers ~50 sq ft" : "Covers ~4.5 m²",
       defaultUnitPrice: 0,
@@ -535,6 +540,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     defaultUnitPrice: 0,
   });
 
+  if (!wingsFit) materials.length = 0;
   const estimatedCost = materials.reduce(
     (sum, m) => sum + m.purchaseCount * m.defaultUnitPrice,
     0,
@@ -549,7 +555,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
       input.includeIsland ? " + 4-sided island perimeter" : ""
     }).`,
     preset.isLinearWorktop
-      ? `Linear Worktop Count: ceil(${formatLinear(linearRunM * (1 + activeScenario.wastePercent / 100), input.unitSystem)} ÷ ${formatMm(preset.slabLengthMm, input.unitSystem)}) = ${slabsToOrder} ${unitLabel}.`
+      ? `Linear Worktop Count (${strips} strip(s) across depth, ${islandLinearFactor} across island): ceil(${formatLinear(linearRunM * (1 + activeScenario.wastePercent / 100), input.unitSystem)} ÷ ${formatMm(preset.slabLengthMm, input.unitSystem)}) = ${slabsToOrder} ${unitLabel}.`
       : `Slab Count (85% nesting yield, ${activeScenario.label} +${activeScenario.wastePercent}%): ceil(${formatArea(activeScenario.exactAreaM2, input.unitSystem)} ÷ ${formatArea(slabAreaM2 * 0.85, input.unitSystem)} usable/slab) = ${slabsToOrder} ${unitLabel}.`,
     ...(input.includeBacksplash
       ? [

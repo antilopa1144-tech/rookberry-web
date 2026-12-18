@@ -268,8 +268,8 @@ export function computeSiding(raw: SidingInput): SidingResult {
     (windowCount * windowWidthMm * windowHeightMm +
       doorCount * doorWidthMm * doorHeightMm) /
     1_000_000;
-  const openingsAreaM2 = Math.min(rawOpeningsM2, Math.max(0, grossAreaM2 - 1));
-  const netAreaM2 = Math.max(1, grossAreaM2 - openingsAreaM2);
+  const openingsAreaM2 = Math.min(rawOpeningsM2, grossAreaM2);
+  const netAreaM2 = Math.max(0, grossAreaM2 - openingsAreaM2);
   const squaresUs = netAreaM2 / 9.290304;
 
   const perimeterRunM = (wallLengthMm * wallCount) / 1000;
@@ -552,11 +552,11 @@ export function computeSiding(raw: SidingInput): SidingResult {
     squaresUs: round(squaresUs, 2),
     perimeterRunM: round(perimeterRunM, 2),
     trimRunM: round(trimRunM, 2),
-    furringStripsCount,
-    rigidFoamSheets,
-    flashingTapeRolls,
-    caulkTubes,
-    materials,
+    furringStripsCount: netAreaM2 > 0 ? furringStripsCount : 0,
+    rigidFoamSheets: netAreaM2 > 0 ? rigidFoamSheets : 0,
+    flashingTapeRolls: netAreaM2 > 0 ? flashingTapeRolls : 0,
+    caulkTubes: netAreaM2 > 0 ? caulkTubes : 0,
+    materials: netAreaM2 > 0 ? materials : [],
     mathProof,
   };
 }

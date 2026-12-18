@@ -674,7 +674,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateSpec[] = [
     evaluate: () => {
       const inp = { ...createDefaultRoofingInput("us", "imperial_frac"), roofType: "shed" as const, materialType: "metal" as const, buildingLengthMm: 32 * MM_PER_FOOT, buildingWidthMm: 16 * MM_PER_FOOT, pitchRisePer12: 4 };
       const res = computeRoofing(inp);
-      return evalStandardMaterials("/calculators/roofing-calculator", "us", inp, `${res.activeScenario.bundlesOrUnits} metal panels`, `${res.roofSquares} squares · Slope ${res.slopeFactor.toFixed(2)}×`, res.materials, res.mathProof);
+      return evalStandardMaterials("/calculators/roofing-calculator", "us", inp, `${res.activeScenario.bundlesOrUnits} m² of metal roofing`, `${res.roofSquares} squares · Slope ${res.slopeFactor.toFixed(2)}×`, res.materials, res.mathProof);
     },
   },
   {

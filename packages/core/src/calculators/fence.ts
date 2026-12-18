@@ -1,6 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
-import { pickOptimalSinglePack } from "../engine/packaging";
+import { pickOptimalSinglePack, purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
@@ -36,6 +36,7 @@ export interface FenceCalculatorResult {
   input: FenceCalculatorInput;
   totalRunMm: number;
   netFencedMm: number;
+  gatesFit: boolean;
   postCount: number;
   bayCount: number;
   railCount: number;
@@ -142,7 +143,8 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     lengthMm: clamp(r.lengthMm, 1000, 200_000),
   }));
   const fenceHeightMm = clamp(raw.fenceHeightMm, 600, 3_000);
-  const postSpacingMm = clamp(raw.postSpacingMm, 1000, 3_600);
+  const railStockMm = isUs ? 8 * MM_PER_FOOT : 3600;
+  const postSpacingMm = clamp(raw.postSpacingMm, 1000, railStockMm);
   const picketWidthMm = clamp(raw.picketWidthMm, 50, 300);
   const picketGapMm = clamp(raw.picketGapMm, 0, 150);
   const gateCount = Math.round(clamp(raw.gateCount, 0, 6));
@@ -153,31 +155,38 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
   const includeStain = raw.includeStain ?? false;
 
   const totalRunMm = runs.reduce((sum, r) => sum + r.lengthMm, 0);
-  const netFencedMm = Math.max(0, totalRunMm - gateCount * gateWidthMm);
-
-  // Sum bays across runs; shared corners reduce duplicate end posts
-  let bayCount = 0;
-  for (const r of runs) {
-    bayCount += Math.max(1, Math.ceil(r.lengthMm / postSpacingMm));
+  // One connected open fence. Reserve whole gates at run ends before splitting into bays.
+  const remaining = runs.map((r) => r.lengthMm);
+  let gatesFit = remaining.length > 0;
+  for (let i = 0; i < gateCount; i++) {
+    const longest = Math.max(...remaining);
+    if (longest < gateWidthMm - 1e-8) {
+      gatesFit = false;
+      break;
+    }
+    remaining[remaining.indexOf(longest)] = Math.max(0, longest - gateWidthMm);
   }
-  const postCount = bayCount + 1 + gateCount; // +1 extra hinge/latch gate post per gate
+  const spans = gatesFit ? remaining.filter((mm) => mm > 1e-8) : [];
+  const netFencedMm = spans.reduce((sum, mm) => sum + mm, 0);
+  const bayCount = spans.reduce((sum, mm) => sum + purchaseCeil(mm / postSpacingMm), 0);
+  const postCount = gatesFit ? bayCount + 1 + gateCount : 0;
   const railCount = bayCount * raw.railsPerBay;
 
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   let basePickets = 0;
   if (raw.style === "privacy" || raw.style === "spaced") {
-    const effGap = raw.style === "spaced" ? Math.max(picketGapMm, 25) : picketGapMm;
-    basePickets = Math.ceil(netFencedMm / (picketWidthMm + effGap));
+    const effGap = picketGapMm;
+    basePickets = spans.reduce((sum, mm) => sum + purchaseCeil((mm + effGap) / (picketWidthMm + effGap)), 0);
   } else if (raw.style === "shadowbox") {
     // Alternating both sides with ~1/3 overlap (~1.65x single-sided)
-    basePickets = Math.ceil((netFencedMm / picketWidthMm) * 1.65);
+    basePickets = spans.reduce((sum, mm) => sum + purchaseCeil((mm / picketWidthMm) * 1.65), 0);
   }
-  const picketCount = raw.style === "post-and-rail" ? 0 : Math.ceil(basePickets * wasteMult);
+  const picketCount = raw.style === "post-and-rail" ? 0 : purchaseCeil(basePickets * wasteMult);
   const concreteBags = postCount * raw.bagsPerPost;
-  const gravelBags = includeGravelBase ? Math.ceil(postCount * 0.5) : 0;
+  const gravelBags = includeGravelBase ? purchaseCeil(postCount * 0.5) : 0;
   const postCapsCount = includePostCaps ? postCount : 0;
   const kickboardStockMm = isUs ? 8 * MM_PER_FOOT : 2400;
-  const kickboardPieces = includeKickboard ? Math.max(1, Math.ceil((netFencedMm * 1.05) / kickboardStockMm)) : 0;
+  const kickboardPieces = includeKickboard && netFencedMm > 0 ? Math.max(1, purchaseCeil((netFencedMm * 1.05) / kickboardStockMm)) : 0;
   const styleSurfaceMult =
     raw.style === "shadowbox"
       ? 1.35
@@ -188,13 +197,13 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
           : 1.0;
   const doubleFaceAreaM2 = ((netFencedMm * fenceHeightMm) / 1_000_000) * 2 * styleSurfaceMult;
   const stainCoverageM2 = isUs ? 23 : 30;
-  const stainTins = includeStain ? Math.max(1, Math.ceil(doubleFaceAreaM2 / stainCoverageM2)) : 0;
+  const stainTins = includeStain && netFencedMm > 0 ? Math.max(1, purchaseCeil(doubleFaceAreaM2 / stainCoverageM2)) : 0;
 
   const materials: MaterialLineItem[] = [
     {
       id: "fence-posts",
       category: "framing",
-      name: isUs ? "4×4 Pressure-Treated Fence Posts (8' / 10')" : "100×100 mm Treated Fence Posts (2.4 m)",
+      name: isUs ? "4×4 Pressure-Treated Fence Posts" : "100×100 mm Treated Fence Posts",
       subtitle: `Includes ${runs.length} run${runs.length > 1 ? "s" : ""} + ${gateCount} gate post${gateCount === 1 ? "" : "s"}`,
       exactQtyLabel: `${postCount} posts`,
       purchaseCount: postCount,
@@ -221,9 +230,9 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       name: isUs ? "2×4 Pressure-Treated Rails (8')" : "47×100 mm Fence Rails (3.6 m)",
       subtitle: `${bayCount} bays × ${raw.railsPerBay} rails high`,
       exactQtyLabel: `${railCount} rails`,
-      purchaseCount: Math.ceil(railCount * 1.05),
+      purchaseCount: purchaseCeil(railCount * 1.05),
       purchaseUnitLabel: "rails",
-      packSizeLabel: formatMm(postSpacingMm, raw.unitSystem, { metricUnit: "m" }),
+      packSizeLabel: formatMm(railStockMm, raw.unitSystem, { metricUnit: "m" }),
       defaultUnitPrice: 0,
       affiliateQuery: "2x4 treated fence rail",
     },
@@ -255,7 +264,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       exactQtyLabel: `${(postCount * 0.5).toFixed(1)} bags`,
       purchaseCount: gravelBags,
       purchaseUnitLabel: gravelBags === 1 ? "bag" : "bags",
-      packSizeLabel: isUs ? "50 lb drainage bag" : "20 kg bag",
+      packSizeLabel: isUs ? "0.5 cu ft drainage bag" : "20 kg bag",
       defaultUnitPrice: 0,
       affiliateQuery: "crushed drainage gravel bag",
     });
@@ -341,7 +350,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     name: "Exterior Coated Fence Nails / Screws",
     subtitle: `${raw.railsPerBay * 2} fasteners per picket + rail attachments`,
     exactQtyLabel: `${fastenersNeeded.toLocaleString("en-US")} pcs`,
-    purchaseCount: Math.max(1, fastPack.count),
+    purchaseCount: fastenersNeeded > 0 ? fastPack.count : 0,
     purchaseUnitLabel: fastPack.count === 1 ? "box" : "boxes",
     packSizeLabel: fastPack.option.label,
     defaultUnitPrice: 0,
@@ -351,7 +360,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
   const mathProof: MathProofStep[] = [
     {
       step: "1. Perimeter & bays",
-      formula: `${formatLinear(totalRunMm / 1000, raw.unitSystem)} ÷ ${formatMm(postSpacingMm, raw.unitSystem, { metricUnit: "m" })} spacing`,
+      formula: `Round up each run after gate deductions (${formatLinear(netFencedMm / 1000, raw.unitSystem)} total) at ${formatMm(postSpacingMm, raw.unitSystem, { metricUnit: "m" })} max spacing. Add ${gateCount} gate spans and one end post.`,
       result: `${bayCount} bays · ${postCount} posts`,
     },
     {
@@ -381,6 +390,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
       includeKickboard,
       includeStain,
     },
+    gatesFit,
     totalRunMm,
     netFencedMm,
     postCount,
@@ -392,7 +402,7 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     postCapsCount,
     kickboardPieces,
     stainTins,
-    materials,
+    materials: gatesFit ? materials.filter((item) => item.purchaseCount > 0) : [],
     mathProof,
   };
 }

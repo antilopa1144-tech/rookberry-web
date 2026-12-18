@@ -68,6 +68,7 @@
     input = {
       ...input,
       style: p.style,
+      picketGapMm: p.style === "spaced" ? 25 : (input.marketStandard === "us" ? 3.175 : 5),
       runs: p.runs.map((r) => ({ ...r })),
       fenceHeightMm: p.fenceHeightMm,
       gateCount: p.gateCount,
@@ -274,7 +275,13 @@
       ] as opt (opt.id)}
         <button
           type="button"
-          onclick={() => (input.style = opt.id as FenceStyle)}
+          onclick={() => {
+            if (input.style !== opt.id) {
+              if (opt.id === "spaced") input.picketGapMm = Math.max(25, input.picketGapMm);
+              if (opt.id === "privacy") input.picketGapMm = input.marketStandard === "us" ? 3.175 : 5;
+              input.style = opt.id as FenceStyle;
+            }
+          }}
           class="rounded-lg border px-2 py-2 text-xs font-medium {input.style === opt.id
             ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] font-semibold text-[var(--accent-blueprint)]'
             : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'}"
@@ -309,16 +316,29 @@
       <SmartDimensionInput label="Fence Height" bind:valueMm={input.fenceHeightMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={600} maxMm={3000} />
       <SmartDimensionInput label="Post Spacing" bind:valueMm={input.postSpacingMm} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={1000} maxMm={3600} />
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-        Gates Count
+        Gate count
         <input type="number" min={0} max={6} bind:value={input.gateCount} class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]" />
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-        Concrete Bags / Post
+        Concrete bags per post (allowance)
         <select bind:value={input.bagsPerPost} class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]">
-          <option value={2}>2 bags (Standard 24"–30")</option>
-          <option value={3}>3 bags (Frost / High Wind)</option>
+          <option value={2}>2 bags per post</option>
+          <option value={3}>3 bags per post</option>
         </select>
       </label>
+      {#if input.gateCount > 0}
+        <SmartDimensionInput label="Gate width" bind:valueMm={input.gateWidthMm} {unitSystem}
+          defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={600} maxMm={4000} />
+      {/if}
+      {#if input.style !== "post-and-rail"}
+        <SmartDimensionInput label="Picket width" bind:valueMm={input.picketWidthMm} {unitSystem}
+          defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} metricUnit="mm" style="inches-only" minMm={50} maxMm={300} />
+        {#if input.style !== "shadowbox"}
+          <SmartDimensionInput label="Picket gap" bind:valueMm={input.picketGapMm} {unitSystem}
+            defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} metricUnit="mm" style="inches-only" minMm={0} maxMm={150} />
+        {/if}
+      {/if}
+      <p class="col-span-2 text-xs text-[var(--text-secondary)]">Post lengths include a 600 mm burial allowance. Check hole dimensions, frost depth and bag yield locally.</p>
     </div>
 
     <div class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/40 p-3">
@@ -365,6 +385,14 @@
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Fence estimate">
+    {#if !result.gatesFit}
+      <p role="alert">A gate must fit entirely within one run. Check gate width, count and run lengths.</p>
+    {:else if result.input.gateCount}
+      <p>Assumes connected runs with shared corners. Each gate goes at the end of the longest remaining run. Gate leaves are separate from pickets and rails.</p>
+    {/if}
+    {#if effectiveInput.postSpacingMm > result.input.postSpacingMm}
+      <p>Bay spacing is limited to the available rail length.</p>
+    {/if}
 
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-structural)] pb-4">

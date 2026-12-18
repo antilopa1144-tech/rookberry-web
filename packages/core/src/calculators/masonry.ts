@@ -149,8 +149,8 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
 
   const grossAreaM2 = (wallLengthMm * wallHeightMm) / 1_000_000;
   const rawOpenM2 = (openingCount * openingWidthMm * openingHeightMm) / 1_000_000;
-  const openingsAreaM2 = Math.min(rawOpenM2, Math.max(0, grossAreaM2 - 0.5));
-  const netAreaM2 = Math.max(0.5, grossAreaM2 - openingsAreaM2);
+  const openingsAreaM2 = Math.min(rawOpenM2, grossAreaM2);
+  const netAreaM2 = Math.max(0, grossAreaM2 - openingsAreaM2);
 
   const pitchXMm = unit.lengthMm + unit.jointMm;
   const pitchYMm = unit.heightMm + unit.jointMm;
@@ -161,20 +161,20 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
   const bondMult = raw.bondPattern === "english" ? 1.08 : raw.bondPattern === "flemish" ? 1.05 : 1.0;
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const unitsExact = purchaseCeil((netAreaM2 / unitFaceM2) * wythes);
-  const unitsPurchase = Math.max(1, purchaseCeil((netAreaM2 / unitFaceM2) * wythes * bondMult * wasteMult));
+  const unitsPurchase = Math.max(0, purchaseCeil((netAreaM2 / unitFaceM2) * wythes * bondMult * wasteMult));
 
   // Mortar volume & premixed bags (1 x 80 lb / 25 kg bag yields ~0.015 m³)
   const mortarVolM3 = unitsExact * unit.mortarFactorM3PerUnit * 1.15;
   const mortarBagYieldM3 = isUs ? 0.0155 : 0.014;
-  const mortarBags = Math.max(1, purchaseCeil(mortarVolM3 / mortarBagYieldM3));
+  const mortarBags = Math.max(0, purchaseCeil(mortarVolM3 / mortarBagYieldM3));
   const sandVolumeM3 = Number((mortarVolM3 * 0.72).toFixed(2));
 
   // Concrete strip footing under wall (width = wall thickness + 200 mm, depth = 250 mm)
   const footingW = unit.widthMm * wythes + 200;
   const footingDepth = 250;
-  const footingM3 = raw.includeFooting ? (wallLengthMm * footingW * footingDepth) / 1_000_000_000 : 0;
+  const footingM3 = raw.includeFooting && netAreaM2 > 0 ? (wallLengthMm * footingW * footingDepth) / 1_000_000_000 : 0;
   const bagYieldConc = isUs ? 0.60 * 0.3048 ** 3 : 0.0125; // 80 lb vs 25 kg
-  const footingConcreteBags = raw.includeFooting ? Math.max(2, purchaseCeil((footingM3 * 1.05) / bagYieldConc)) : 0;
+  const footingConcreteBags = footingM3 > 0 ? Math.max(2, purchaseCeil((footingM3 * 1.05) / bagYieldConc)) : 0;
 
   const materials: MaterialLineItem[] = [
     {
@@ -292,7 +292,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
     mortarBags,
     sandVolumeM3,
     footingConcreteBags,
-    materials,
+    materials: netAreaM2 > 0 ? materials : [],
     mathProof,
   };
 }

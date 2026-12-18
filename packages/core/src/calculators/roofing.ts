@@ -36,7 +36,7 @@ export interface RoofingMarketStandard {
 export const ROOFING_STANDARDS: Record<MarketStandard, RoofingMarketStandard> = {
   us: {
     market: "us",
-    shingleBundleCoverageM2: 3.0968, // 33.33 sq ft (3 bundles = 1 square)
+    shingleBundleCoverageM2: 9.290304 / 3, // 33.33 sq ft (3 bundles = 1 square)
     shingleBundleLabel: "Architectural Shingle Bundle (33.3 sq ft)",
     metalPanelCoverWidthMm: 914.4, // 36" rib metal coverage
     tilesPerM2: 10.76,

@@ -467,9 +467,9 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
     );
   }
 
-  const openingsAreaM2 = Math.min(unionAreaMm2 / 1_000_000, Math.max(0, grossWallAreaM2 - 1));
-  const netWallAreaM2 = Math.max(1, grossWallAreaM2 - openingsAreaM2);
-  const baseboardRunM = Math.max(0.5, (perimeterMm - doorWidthsMm) / 1000);
+  const openingsAreaM2 = Math.min(unionAreaMm2 / 1_000_000, grossWallAreaM2);
+  const netWallAreaM2 = Math.max(0, grossWallAreaM2 - openingsAreaM2);
+  const baseboardRunM = Math.max(0, (perimeterMm - doorWidthsMm) / 1000);
 
   const wasteFactor = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const materials: MaterialLineItem[] = [];
@@ -523,7 +523,9 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   }
 
   // 2. Wall Finish
-  if (raw.wallFinish === "bathroom-tile") {
+  if (netWallAreaM2 === 0) {
+    warnings.push("No wall finish remains after deducting openings. Check the opening dimensions.");
+  } else if (raw.wallFinish === "bathroom-tile") {
     const wallBoxM2 = tileStd.tiles[0]!.boxCoverageM2;
     const boxes = Math.max(1, purchaseCeil((netWallAreaM2 * wasteFactor) / wallBoxM2));
     materials.push({
@@ -541,13 +543,13 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   } else if (raw.wallFinish === "wood-slats") {
     // Standard 2400x600mm (1.44 m²) or 8'x2' (1.486 m²) acoustic wood slat panel
     const panelM2 = isUs ? 1.486 : 1.44;
-    const featureWallAreaM2 = ((roomLengthMm * ceilingHeightMm) / 1_000_000);
-    const panels = Math.max(1, purchaseCeil((featureWallAreaM2 * 1.05) / panelM2));
-    materials.push({
+    const featureWallAreaM2 = Math.max(0, roomLengthMm * ceilingHeightMm - computeRectUnionAreaMm2(wallRects.north)) / 1_000_000;
+    const panels = purchaseCeil((featureWallAreaM2 * 1.05) / panelM2);
+    if (panels > 0) materials.push({
       id: "room-wall-slats",
       category: "sheets",
       name: isUs ? "Acoustic Wood Slat Panels (8' × 2')" : "Acoustic Wood Slat Panels (2400 × 600 mm)",
-      subtitle: "Covers main feature wall (+5%)",
+      subtitle: "North feature wall excluding openings (+5%)",
       exactQtyLabel: formatArea(featureWallAreaM2, raw.unitSystem),
       purchaseCount: panels,
       purchaseUnitLabel: panels === 1 ? "panel" : "panels",
@@ -574,7 +576,7 @@ export function computeRoom3d(raw: Room3DInput): Room3DResult {
   }
 
   // 3. Baseboard / Skirting (exclude tiled bathroom walls)
-  if (raw.wallFinish !== "bathroom-tile") {
+  if (raw.wallFinish !== "bathroom-tile" && baseboardRunM > 0) {
     const stickM = isUs ? 12 * 0.3048 : 2.4;
     const sticks = Math.max(1, purchaseCeil((baseboardRunM * 1.1) / stickM));
     materials.push({

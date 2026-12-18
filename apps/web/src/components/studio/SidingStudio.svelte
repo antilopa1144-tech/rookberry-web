@@ -461,6 +461,9 @@
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Siding facade elevation and takeoff">
+    {#if !result.materials.length}
+      <p role="alert">Openings cover the entire wall or exceed its area. Check dimensions and counts before ordering.</p>
+    {/if}
 
     <!-- Scenarios & Material BOM -->
     <div class="surface-card space-y-4 p-4 sm:p-5">

@@ -61,6 +61,7 @@ export interface RoomProjectGeometry {
   grossWallAreaM2: number;
   openingsAreaM2: number;
   netWallAreaM2: number;
+  noWallArea: boolean;
 }
 
 export interface RoomTradeTakeoff {
@@ -321,8 +322,8 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
   const rawOpeningsM2 =
     (doorCount * doorWidthMm * doorHeightMm + windowCount * windowWidthMm * windowHeightMm) /
     1_000_000;
-  const openingsAreaM2 = Math.min(rawOpeningsM2, Math.max(0, grossWallAreaM2 - 1));
-  const netWallAreaM2 = Math.max(1, grossWallAreaM2 - openingsAreaM2);
+  const openingsAreaM2 = Math.min(rawOpeningsM2, grossWallAreaM2);
+  const netWallAreaM2 = Math.max(0, grossWallAreaM2 - openingsAreaM2);
 
   const geometry: RoomProjectGeometry = {
     floorAreaM2: round2(floorAreaM2),
@@ -331,6 +332,7 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     grossWallAreaM2: round2(grossWallAreaM2),
     openingsAreaM2: round2(openingsAreaM2),
     netWallAreaM2: round2(netWallAreaM2),
+    noWallArea: netWallAreaM2 === 0,
   };
 
   const trades: RoomTradeTakeoff[] = [];
@@ -620,6 +622,16 @@ export function computeRoomProject(raw: RoomProjectInput): RoomProjectResult {
     estimatedCost: round2(lightMaterials.reduce((s, m) => s + m.purchaseCount * m.defaultUnitPrice, 0)),
   });
 
+  if (!netWallAreaM2) {
+    for (const trade of trades) {
+      if (["framing", "drywall", "paint", "insulation", "baseboard"].includes(trade.id)) {
+        trade.materials = [];
+        trade.estimatedCost = 0;
+        trade.headlineMetric = "Check openings";
+        trade.summary = "No net wall area. Wall-related trades are excluded until dimensions are corrected.";
+      }
+    }
+  }
   const combinedMaterials = trades.filter((t) => t.enabled).flatMap((t) => t.materials);
   const estimatedTotalCost = round2(
     trades.filter((t) => t.enabled).reduce((s, t) => s + t.estimatedCost, 0),

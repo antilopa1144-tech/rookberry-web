@@ -1,6 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
-import { pickOptimalSinglePack } from "../engine/packaging";
+import { pickOptimalSinglePack, purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "../calculators/drywall";
 import { formatArea, formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
@@ -400,7 +400,7 @@ function packDeckPieces(
     bins.forEach((bin, index) => {
       const needed = piece.lengthMm + (bin.pieces.length > 0 ? kerf : 0);
       const remain = stockLength - bin.cursor - needed;
-      if (remain >= -0.05 && remain < bestRemain) {
+      if (remain >= -1e-8 && remain < bestRemain) {
         bestIndex = index;
         bestRemain = remain;
       }
@@ -411,7 +411,7 @@ function packDeckPieces(
     }
     const bin = bins[bestIndex]!;
     const start = bin.cursor + (bin.pieces.length > 0 ? kerf : 0);
-    bin.pieces.push({ pieceId: piece.id, xMm: round(start, 1), lengthMm: piece.lengthMm });
+    bin.pieces.push({ pieceId: piece.id, xMm: start, lengthMm: piece.lengthMm });
     bin.cursor = start + piece.lengthMm;
     source.set(piece.id, bestIndex + 1);
   }
@@ -422,7 +422,7 @@ function packDeckPieces(
       return {
         index: index + 1,
         pieces: bin.pieces,
-        offcutMm: round(Math.max(0, rawOffcut - (rawOffcut > kerf ? kerf : 0)), 1),
+        offcutMm: Math.max(0, rawOffcut - kerf),
       };
     }),
     source,
@@ -488,7 +488,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   const runLengthMm = raw.orientation === "along-length" ? deckLengthMm : deckWidthMm;
   const crossWidthMm = raw.orientation === "along-length" ? deckWidthMm : deckLengthMm;
 
-  const rows = Math.max(1, Math.ceil((crossWidthMm + gapMm) / (boardWidthMm + gapMm)));
+  const rows = Math.max(1, purchaseCeil((crossWidthMm + gapMm) / (boardWidthMm + gapMm)));
   const lastRowWidthMm = Math.min(
     boardWidthMm,
     Math.max(1, crossWidthMm - (rows - 1) * (boardWidthMm + gapMm)),
@@ -499,17 +499,17 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
     let x = 0;
     const firstTarget = raw.stagger === "half" && row % 2 === 1 ? boardLengthMm / 2 : boardLengthMm;
     let pieceIndex = 0;
-    while (x < runLengthMm - 0.05) {
+    while (x < runLengthMm - 1e-8) {
       const target = pieceIndex === 0 ? firstTarget : boardLengthMm;
       const lengthMm = Math.min(target, runLengthMm - x);
       rawPieces.push({
         id: `deck-${row + 1}-${pieceIndex + 1}`,
         row: row + 1,
-        xMm: round(x, 1),
+        xMm: x,
         yMm: round(row * (boardWidthMm + gapMm), 1),
-        lengthMm: round(lengthMm, 1),
+        lengthMm,
         widthMm: row === rows - 1 ? lastRowWidthMm : boardWidthMm,
-        cut: lengthMm < boardLengthMm - 0.5,
+        cut: lengthMm < boardLengthMm - 1e-8,
       });
       x += lengthMm;
       pieceIndex += 1;
@@ -531,7 +531,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   const scenarios = (["tight", "recommended", "safe"] as const).reduce(
     (acc, id) => {
       const meta = SCENARIOS[id];
-      const reserveBoards = baseBoards > 0 ? Math.ceil((baseBoards * meta.wastePercent) / 100) : 0;
+      const reserveBoards = baseBoards > 0 ? purchaseCeil((baseBoards * meta.wastePercent) / 100) : 0;
       acc[id] = {
         id,
         label: meta.label,
@@ -555,10 +555,10 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
 
   // Joists run perpendicular to decking boards (spanning crossWidthMm along runLengthMm)
   const joistPositionsMm: number[] = [];
-  for (let pos = 0; pos < runLengthMm - 1; pos += joistSpacingMm) {
-    joistPositionsMm.push(round(pos, 1));
+  for (let pos = 0; pos < runLengthMm - 1e-8; pos += joistSpacingMm) {
+    joistPositionsMm.push(pos);
   }
-  joistPositionsMm.push(round(runLengthMm, 1));
+  joistPositionsMm.push(runLengthMm);
   const joistCount = joistPositionsMm.length;
 
   // Support beams run parallel to decking (along runLengthMm) beneath joists
@@ -566,14 +566,14 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   if (attachedToHouse) {
     // Ledger holds y=0; first beam sits near outer edge (with ~300mm cantilever) and intermediate beams every <=2400mm
     const maxSpan = 2400;
-    const beamRows = Math.max(1, Math.ceil((crossWidthMm - 300) / maxSpan));
+    const beamRows = Math.max(1, purchaseCeil((crossWidthMm - 300) / maxSpan));
     const outerBeamY = Math.max(300, crossWidthMm - Math.min(350, crossWidthMm * 0.12));
     for (let i = 1; i <= beamRows; i += 1) {
       beamPositionsCrossMm.push(round((outerBeamY * i) / beamRows, 1));
     }
   } else {
     const maxSpan = 2400;
-    const beamRows = Math.max(2, Math.ceil(crossWidthMm / maxSpan) + 1);
+    const beamRows = Math.max(2, purchaseCeil(crossWidthMm / maxSpan) + 1);
     const inset = Math.min(300, crossWidthMm * 0.12);
     const usable = Math.max(200, crossWidthMm - inset * 2);
     for (let i = 0; i < beamRows; i += 1) {
@@ -585,7 +585,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   // Posts under each support beam spaced <= 2400 mm (8') along runLengthMm
   const postInset = Math.min(250, runLengthMm * 0.1);
   const postSpan = Math.max(200, runLengthMm - postInset * 2);
-  const postsPerBeam = Math.max(2, Math.ceil(postSpan / 2400) + 1);
+  const postsPerBeam = Math.max(2, purchaseCeil(postSpan / 2400) + 1);
   const postPositionsRunMm: number[] = [];
   for (let i = 0; i < postsPerBeam; i += 1) {
     postPositionsRunMm.push(round(postInset + (postSpan * i) / (postsPerBeam - 1), 1));
@@ -593,35 +593,24 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
 
   const postCount = beamRows * postsPerBeam;
   const pierCount = postCount;
-  // Clear post height below dropped beam (decking ~28mm + joist ~184mm + beam ~235mm ≈ 447mm; clamp to min 150mm)
-  const postHeightMm = Math.max(150, Math.round(deckElevationMm - 280));
-  const concreteBagsForPiers = Math.max(pierCount * 2, Math.ceil(pierCount * 3.5));
+  // Approximate dropped-beam stack, excluding footings and connection hardware.
+  const stackMm = 28 + ({ us: 184 + 235, uk: 150 + 200, eu: 120 + 160 })[raw.marketStandard];
+  const postHeightMm = Math.max(0, deckElevationMm - stackMm);
+  const customPosts = postHeightMm + 150 > std.postStockLengthMm;
+  const concreteBagsForPiers = Math.max(pierCount * 2, purchaseCeil(pierCount * 3.5));
 
-  const joistTapeLinearM = round(
-    (joistCount * crossWidthMm + (2 + beamRows) * runLengthMm) / 1000,
-    2,
-  );
-  const fasciaLinearM = round(
-    (attachedToHouse
-      ? runLengthMm + 2 * crossWidthMm
-      : 2 * (runLengthMm + crossWidthMm)) / 1000,
-    2,
-  );
-
-  // Railing linear length based on open sides
-  let railingLinearMm = 0;
-  if (includeRailing) {
-    if (railingSides === 1) railingLinearMm = runLengthMm;
-    else if (railingSides === 2) railingLinearMm = runLengthMm + crossWidthMm;
-    else if (railingSides === 3) railingLinearMm = runLengthMm + 2 * crossWidthMm;
-    else railingLinearMm = 2 * (runLengthMm + crossWidthMm);
-  }
-  const railingLinearM = round(railingLinearMm / 1000, 2);
+  const joistTapeLinearM = (joistCount * crossWidthMm + (2 + beamRows) * runLengthMm) / 1000;
+  const fasciaLinearM = ((attachedToHouse ? 1 : 2) * runLengthMm + 2 * crossWidthMm) / 1000;
+  const sides = includeRailing
+    ? [runLengthMm, crossWidthMm, crossWidthMm, runLengthMm].slice(0, railingSides)
+    : [];
+  const railingLinearMm = sides.reduce((sum, length) => sum + length, 0);
+  const railingLinearM = railingLinearMm / 1000;
   const railingPostCount = includeRailing
-    ? Math.max(2, Math.ceil(railingLinearMm / 1800) + 1)
+    ? sides.reduce((n, mm) => n + purchaseCeil(mm / 1800), railingSides === 4 ? 0 : 1)
     : 0;
   // IRC 4" (100 mm) max clear gap with 38 mm balusters => ~1 baluster per 135 mm
-  const balusterCount = includeRailing ? Math.ceil(railingLinearMm / 135) : 0;
+  const balusterCount = sides.reduce((n, mm) => n + purchaseCeil(mm / 135), 0);
 
   const framingSummary: DeckFramingSummary = {
     deckElevationMm,
@@ -659,16 +648,20 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   if (raw.includeFraming) {
     // Interior joists + 2 rim/ledger boards around runLengthMm
     const totalJoistMm = joistCount * crossWidthMm + 2 * runLengthMm;
-    const joistBoards = Math.max(1, Math.ceil((totalJoistMm * 1.05) / std.joistStockLengthMm));
+    const joistsPerBoard = Math.floor((std.joistStockLengthMm + sawKerfMm) / (crossWidthMm + sawKerfMm));
+    const joistBoards = Math.max(
+      joistsPerBoard ? purchaseCeil(joistCount / joistsPerBoard) : 0,
+      purchaseCeil((totalJoistMm * 1.05) / std.joistStockLengthMm),
+    );
     const hangers = attachedToHouse ? joistCount : joistCount * 2;
 
     // Doubled support beams (2 plies per beam row)
     const totalBeamMm = beamRows * 2 * runLengthMm;
-    const beamBoards = Math.max(1, Math.ceil((totalBeamMm * 1.05) / std.beamStockLengthMm));
+    const beamBoards = Math.max(1, purchaseCeil((totalBeamMm * 1.05) / std.beamStockLengthMm));
 
     // Support posts (sized from postHeightMm + 150mm trim margin)
-    const postsPerStock = Math.max(1, Math.floor(std.postStockLengthMm / (postHeightMm + 150)));
-    const postSticks = Math.max(1, Math.ceil(postCount / postsPerStock));
+    const postsPerStock = Math.max(1, Math.floor((std.postStockLengthMm + sawKerfMm) / (postHeightMm + 150 + sawKerfMm)));
+    const postSticks = Math.max(1, purchaseCeil(postCount / postsPerStock));
 
     materials.push(
       {
@@ -698,12 +691,12 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
       {
         id: "deck-posts",
         category: "framing",
-        name: std.postLabel,
+        name: customPosts ? "Long support post (verify section and length)" : std.postLabel,
         subtitle: `${postCount} posts @ ${formatMm(postHeightMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} clear height`,
         exactQtyLabel: `${postCount} posts`,
         purchaseCount: postSticks,
         purchaseUnitLabel: postSticks === 1 ? "post" : "posts",
-        packSizeLabel: formatMm(std.postStockLengthMm, raw.unitSystem, { metricUnit: "m" }),
+        packSizeLabel: formatMm(customPosts ? postHeightMm + 150 : std.postStockLengthMm, raw.unitSystem, { metricUnit: "m" }),
         defaultUnitPrice: 0,
         affiliateQuery: "4x4 pressure treated post",
       },
@@ -734,8 +727,8 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
     );
 
     if (attachedToHouse) {
-      const ledgerFasteners = Math.max(12, Math.ceil((runLengthMm / 400) * 2));
-      const ledgerPacks = Math.max(1, Math.ceil(ledgerFasteners / 25));
+      const ledgerFasteners = Math.max(12, purchaseCeil((runLengthMm / 400) * 2));
+      const ledgerPacks = Math.max(1, purchaseCeil(ledgerFasteners / 25));
       materials.push({
         id: "deck-ledger-kit",
         category: "fasteners",
@@ -752,7 +745,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   }
 
   if (includeJoistTape) {
-    const tapeRolls = Math.max(1, Math.ceil((joistTapeLinearM * 1000 * 1.05) / std.joistTapeRollMm));
+    const tapeRolls = Math.max(1, purchaseCeil((joistTapeLinearM * 1000 * 1.05) / std.joistTapeRollMm));
     materials.push({
       id: "deck-joist-tape",
       category: "finishing",
@@ -768,7 +761,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   }
 
   if (includeFascia) {
-    const fasciaBoards = Math.max(1, Math.ceil((fasciaLinearM * 1000 * 1.08) / std.fasciaStockLengthMm));
+    const fasciaBoards = Math.max(1, purchaseCeil((fasciaLinearM * 1000 * 1.08) / std.fasciaStockLengthMm));
     materials.push({
       id: "deck-fascia",
       category: "finishing",
@@ -785,9 +778,9 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
 
   if (includeRailing) {
     const railStockMm = std.joistStockLengthMm;
-    const railBoards = Math.max(2, Math.ceil((railingLinearMm * 2 * 1.08) / railStockMm));
-    const railPostSticks = Math.max(1, Math.ceil(railingPostCount / 2)); // 2 rail posts per 8'/2.4m 4x4
-    const balusterPacks = Math.max(1, Math.ceil(balusterCount / 10));
+    const railBoards = Math.max(2, purchaseCeil((railingLinearMm * 2 * 1.08) / railStockMm));
+    const railPostSticks = Math.max(1, purchaseCeil(railingPostCount / 2)); // 2 rail posts per 8'/2.4m 4x4
+    const balusterPacks = Math.max(1, purchaseCeil(balusterCount / 10));
     materials.push(
       {
         id: "deck-railing-rails",
@@ -819,7 +812,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   if (raw.includeFasteners) {
     if (boardPreset.materialKind === "composite") {
       // Grooved composite uses 1 hidden clip per joist crossing between rows + perimeter starter clips
-      const clipsNeeded = Math.ceil((rows * joistCount + joistCount * 2) * 1.05);
+      const clipsNeeded = purchaseCeil((rows * joistCount + joistCount * 2) * 1.05);
       const clipPlan = pickOptimalSinglePack(
         clipsNeeded,
         std.hiddenClipBoxes.map((f) => ({ size: f.count, label: f.label, unitPrice: f.unitPrice })),
@@ -838,7 +831,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
       });
     } else {
       // 2 exterior screws at every joist crossing per row
-      const fastenersNeeded = Math.ceil(rows * joistCount * 2 * 1.05);
+      const fastenersNeeded = purchaseCeil(rows * joistCount * 2 * 1.05);
       const fastPlan = pickOptimalSinglePack(
         fastenersNeeded,
         std.fastenerBoxes.map((f) => ({ size: f.count, label: f.label, unitPrice: f.unitPrice })),
@@ -861,7 +854,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
   const mathProof: MathProofStep[] = [
     {
       step: "1. Deck footprint & board rows",
-      formula: `${formatMm(crossWidthMm, raw.unitSystem)} ÷ (${formatMm(boardWidthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} + ${formatMm(gapMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} gap)`,
+      formula: `(${formatMm(crossWidthMm, raw.unitSystem)} + one gap) ÷ (${formatMm(boardWidthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} + ${formatMm(gapMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} gap)`,
       result: `${rows} rows (${formatArea(deckAreaM2, raw.unitSystem)})`,
     },
     {
@@ -901,7 +894,19 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
       `Composite decking usually requires tighter ${raw.marketStandard === "us" ? '12" OC' : "300 mm"} joist spacing to prevent sagging.`,
     );
   }
-  if (deckElevationMm > 762 && !includeRailing) {
+  if (raw.includeFraming && postHeightMm === 0) {
+    warnings.push("No clearance for posts below the assumed dropped beam. Revise the framing before ordering.");
+  }
+  if (raw.includeFraming && customPosts) {
+    warnings.push("Support posts exceed standard stock. Confirm longer stock and structural sizing.");
+  }
+  if (raw.includeFraming && crossWidthMm > std.joistStockLengthMm) {
+    warnings.push("Joists exceed stock length. Linear allowance only. Confirm longer stock or a supported joint layout.");
+  }
+  if (raw.marketStandard !== "us" && !includeRailing) {
+    warnings.push("Check local guard requirements against actual drops at all exposed edges.");
+  }
+  if (raw.marketStandard === "us" && deckElevationMm > 762 && !includeRailing) {
     warnings.push(
       `Deck height (${formatMm(deckElevationMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })}) exceeds 30" (762 mm): building codes (IRC R312.1) typically require a perimeter guardrail.`,
     );
@@ -944,7 +949,7 @@ export function computeDeck(raw: DeckCalculatorInput): DeckCalculatorResult {
     framingSummary,
     scenarios,
     activeScenario,
-    materials,
+    materials: postHeightMm > 0 ? materials : materials.filter((item) => item.id !== "deck-posts"),
     mathProof,
     warnings,
   };

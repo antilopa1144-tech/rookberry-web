@@ -422,7 +422,7 @@ export function computeInsulation(raw: InsulationCalculatorInput): InsulationCal
 
   const areaLengthMm = clamp(raw.areaLengthMm, 600, 120_000);
   const areaWidthMm = clamp(raw.areaWidthMm, 600, 60_000);
-  const openingsAreaM2 = raw.application === "wall" ? clamp(raw.openingsAreaM2, 0, 120) : 0;
+  const openingsAreaM2 = raw.application === "wall" ? clamp(raw.openingsAreaM2, 0, (areaLengthMm * areaWidthMm) / 1_000_000) : 0;
   const cavitySpacingMm = clamp(raw.cavitySpacingMm, 300, 1200);
   const cavityDepthMm = clamp(raw.cavityDepthMm, 45, 450);
   const includeAirSealing = raw.includeAirSealing ?? true;

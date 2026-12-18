@@ -837,7 +837,7 @@
 
       <!-- Active trace settings bar -->
       {#if mode !== "calibrate"}
-        <div class="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 p-2.5 sm:grid-cols-4">
+        <div class="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/60 p-2.5 [&_input]:min-w-0 [&_select]:min-w-0">
           <label class="flex flex-col gap-0.5 text-[11px] text-[var(--text-secondary)]">
             Trade
             <select bind:value={activeTrade} class="field-input px-2 py-1 text-xs text-[var(--text-primary)]">
@@ -854,7 +854,7 @@
             Room / Zone
             <input type="text" bind:value={activeRoom} class="field-input px-2 py-1 text-xs text-[var(--text-primary)]" />
           </label>
-          <div class="flex items-end justify-between gap-2">
+          <div class="flex flex-wrap items-end justify-between gap-2">
             {#if mode === "area"}
               <label class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap pb-1 text-[11px] text-[var(--text-primary)]">
                 <input type="checkbox" bind:checked={activeIsDeduction} class="accent-red-600" />

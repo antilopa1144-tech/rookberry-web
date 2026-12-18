@@ -344,6 +344,9 @@
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Masonry estimate">
+    {#if !result.materials.length}
+      <p role="alert">Openings cover the entire wall or exceed its area. Check dimensions and counts before ordering.</p>
+    {/if}
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="studio-modes" role="group" aria-label="Estimate safety buffer">
         {#each SCENARIO_LIST as sc (sc.id)}

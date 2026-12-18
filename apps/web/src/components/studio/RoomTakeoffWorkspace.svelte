@@ -1012,6 +1012,9 @@
 
   <!-- LEFT OUTPUT: Unified Room Takeoff & Quote Launcher -->
   <section id="estimate" class="studio-output space-y-5" aria-label="Unified multi-trade room estimate">
+    {#if allRoomsResults.some((r) => r.geometry.noWallArea)}
+      <p role="alert">Openings cover all walls in at least one room. Wall-related trades in affected rooms are excluded. Check the dimensions before using the total.</p>
+    {/if}
     <div class="surface-card space-y-4 p-4 sm:p-5">
       <div class="studio-modes" role="group" aria-label="Waste allowance scenario">
         {#each SCENARIO_LIST as sc (sc.id)}

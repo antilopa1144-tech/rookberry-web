@@ -234,7 +234,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
+        <div class="inline-flex max-w-full flex-wrap gap-y-1 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
           <button
             type="button"
             onclick={() => (diagramTab = "elevation")}

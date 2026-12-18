@@ -287,7 +287,7 @@
         <input
           type="number"
           min={0}
-          max={120}
+          max={7200}
           step="0.5"
           bind:value={input.openingsAreaM2}
           class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
