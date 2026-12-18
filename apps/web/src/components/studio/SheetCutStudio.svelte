@@ -258,6 +258,8 @@
     }),
   );
 
+  const incomplete = $derived(result.unplacedParts.length > 0 || !result.totalPieces);
+
   const workshopQuote = $derived(
     computeWorkshopSheetQuote({
       sheetsCount: result.totalSheets,
@@ -476,6 +478,7 @@
   }
 
   async function handleExportPdf() {
+    if (incomplete) return;
     trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "shop-pdf" });
     await downloadPanelCutPdf({
       result,
@@ -488,6 +491,7 @@
   }
 
   async function handleExportClientQuotePdf() {
+    if (incomplete || customUnitPrice == null) return;
     trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "client-quote-pdf" });
     await downloadWorkshopClientQuotePdf({
       stockLabel: activeStockPreset.label,
@@ -507,6 +511,7 @@
   }
 
   async function handleExportLabelsPdf() {
+    if (incomplete) return;
     trackFunnelEvent("quote_exported", { tool: "sheet-cut", market, format: "part-labels-pdf" });
     const edgeByPart: Record<string, "none" | "two_long" | "all_four"> = {};
     for (const p of parts) {
@@ -522,6 +527,7 @@
   }
 
   function handleExportDxf() {
+    if (incomplete) return;
     const units = unitSystem === "metric" ? "mm" : "in";
     const dxfContent = generatePanelCutDxf(result, {
       units,
@@ -539,6 +545,7 @@
   }
 
   async function handleAddToProject() {
+    if (incomplete) return;
     const items = [
       {
         name: activeStockPreset.label,
@@ -1162,6 +1169,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleAddToProject}
           class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
         >
@@ -1176,6 +1184,7 @@
 
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleExportPdf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -1185,7 +1194,7 @@
 
         <button
           type="button"
-          disabled={customUnitPrice == null}
+          disabled={incomplete || customUnitPrice == null}
           onclick={handleExportClientQuotePdf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -1195,6 +1204,7 @@
 
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleExportLabelsPdf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           title="Printable 3x8 shop part labels with edge-banding diagrams"
@@ -1205,6 +1215,7 @@
 
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleExportDxf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
           title="AutoCAD R12 DXF for Fusion 360, VCarve, Easel, Carbide Create & CNC"
@@ -1268,7 +1279,7 @@
             {/if}
           </div>
           <div class="font-mono-num text-sm font-bold text-[var(--accent-brass)]">
-            {customUnitPrice == null ? "Draft · add sheet price" : "Client total " + currencySymbol + workshopQuote.grandTotal.toFixed(2)}
+            {incomplete ? "Incomplete layout" : customUnitPrice == null ? "Draft · add sheet price" : "Client total " + currencySymbol + workshopQuote.grandTotal.toFixed(2)}
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1594,8 +1605,8 @@
   </section>
   <StickyEstimateBar
     headline={`${result.totalSheets} ${result.totalSheets === 1 ? "sheet" : "sheets"}`}
-    sublabel={`${customUnitPrice == null ? "Unpriced" : currencySymbol + workshopQuote.grandTotal.toFixed(2)} · ${result.wastePercent}% waste`}
-    onAdd={handleAddToProject}
+    sublabel={`${incomplete ? "Incomplete layout" : customUnitPrice == null ? "Unpriced" : currencySymbol + workshopQuote.grandTotal.toFixed(2)} · ${result.wastePercent}% waste`}
+    onAdd={incomplete ? undefined : handleAddToProject}
     {addedMessage}
     {embed}
   />

@@ -337,7 +337,7 @@ export async function downloadLinearCutPdf(options: {
   y -= 18;
   page.drawText(
     pdfText(
-      `Stock: ${stockLabel} | Kerf: ${formatMm(result.input.sawKerfMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} | Boards needed: ${result.stockCount} | Waste: ${result.wastePercent}%`,
+      `Stock: ${stockLabel} | Kerf: ${formatMm(result.input.sawKerfMm + (result.input.miterKerfExtraMm ?? 0), unitSystem, { style: "inches-only", metricUnit: "mm" })} | Boards needed: ${result.stockCount} | Waste: ${result.wastePercent}%`,
       unicode,
     ),
     { x: margin, y, size: 10, font, color: rgb(0.39, 0.365, 0.333) },

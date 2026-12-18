@@ -80,7 +80,7 @@ export interface SheetLayoutResult {
   notes: string[];
 }
 
-const EPSILON = 0.05;
+const EPSILON = 1e-9;
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
@@ -141,10 +141,10 @@ function buildLayers(
           id: `L${layer}-R${rowIndex + 1}-P${columnIndex + 1}`,
           layer,
           row: rowIndex + 1,
-          xMm: round(column.start, 2),
-          yMm: round(row.start, 2),
-          widthMm: round(column.size, 2),
-          heightMm: round(row.size, 2),
+          xMm: column.start,
+          yMm: row.start,
+          widthMm: column.size,
+          heightMm: row.size,
           whole,
         });
       });
@@ -349,10 +349,10 @@ function calculateOrientation(
 
 export function calculateSheetLayout(raw: SheetLayoutInput): SheetLayoutResult {
   const input: SheetLayoutInput = {
-    surfaceWidthMm: round(clamp(raw.surfaceWidthMm, 300, 30_000), 2),
-    surfaceHeightMm: round(clamp(raw.surfaceHeightMm, 300, 30_000), 2),
-    sheetWidthMm: round(clamp(raw.sheetWidthMm, 300, 3_000), 2),
-    sheetLengthMm: round(clamp(raw.sheetLengthMm, 600, 6_000), 2),
+    surfaceWidthMm: clamp(raw.surfaceWidthMm, 300, 30_000),
+    surfaceHeightMm: clamp(raw.surfaceHeightMm, 300, 30_000),
+    sheetWidthMm: clamp(raw.sheetWidthMm, 300, 3_000),
+    sheetLengthMm: clamp(raw.sheetLengthMm, 600, 6_000),
     orientation:
       raw.orientation === "horizontal" || raw.orientation === "vertical"
         ? raw.orientation
@@ -360,7 +360,7 @@ export function calculateSheetLayout(raw: SheetLayoutInput): SheetLayoutResult {
     preferredAutoOrientation: raw.preferredAutoOrientation ?? "horizontal",
     stagger: raw.stagger === "aligned" ? "aligned" : "half",
     layers: raw.layers === 2 ? 2 : 1,
-    jointGapMm: round(clamp(raw.jointGapMm, 0, 20), 2),
+    jointGapMm: clamp(raw.jointGapMm, 0, 20),
     reservePercent: round(clamp(raw.reservePercent, 0, 30), 1),
   };
 

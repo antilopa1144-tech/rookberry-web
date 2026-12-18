@@ -106,6 +106,8 @@
       });
   });
 
+  const incomplete = $derived(result.errors.length > 0 || !result.partCount);
+
   function loadStarter(starterId: string) {
     const starter = startersForMarket.find((s) => s.id === starterId) ?? startersForMarket[0];
     if (!starter) return;
@@ -183,6 +185,7 @@
   }
 
   async function handleExportPdf() {
+    if (incomplete) return;
     await downloadLinearCutPdf({
       result,
       unitSystem,
@@ -192,6 +195,7 @@
   }
 
   async function handleAddToProject() {
+    if (incomplete) return;
     const { totalCount } = await addItemsToActiveProject(market, "linear-cut", [
       {
         name: activeStockPreset.label,
@@ -499,6 +503,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleAddToProject}
           class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-semibold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
         >
@@ -513,6 +518,7 @@
 
         <button
           type="button"
+          disabled={incomplete}
           onclick={handleExportPdf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -697,7 +703,7 @@
   <StickyEstimateBar
     headline={`${result.stockCount} ${result.stockCount === 1 ? "board" : "boards"}`}
     sublabel={`${result.partCount} cuts · ${result.wastePercent}% waste`}
-    onAdd={handleAddToProject}
+    onAdd={incomplete ? undefined : handleAddToProject}
     {addedMessage}
     {embed}
   />

@@ -116,7 +116,7 @@ export function computeWorkshopSheetQuote(
 
   const edgeBandingMeters = round2(totalEdgeMm / 1000);
   const sheetsCost = roundMoney(sheetsCount * sheetUnitPrice);
-  const edgeBandingCost = roundMoney(edgeBandingMeters * edgeBandingRatePerM);
+  const edgeBandingCost = roundMoney((totalEdgeMm / 1000) * edgeBandingRatePerM);
   const rawSubtotal = roundMoney(sheetsCost + edgeBandingCost + setupFee);
   const markupAmount = roundMoney(rawSubtotal * (markupPercent / 100));
   const markedUpSubtotal = roundMoney(rawSubtotal + markupAmount);

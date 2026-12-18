@@ -1,3 +1,4 @@
+import { purchaseCeil } from "../engine/packaging";
 import { formatArea, formatLinear, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
@@ -117,10 +118,11 @@ export function computeScaleMmPerPx(
   p2: PlanPointPx,
   realLengthMm: number,
 ): { mmPerPx: number; pxDistance: number } {
-  const pxDistance = Math.max(1, computePixelDistance(p1, p2));
-  const safeRealMm = Math.max(10, Number(realLengthMm) || 1000);
+  const span = computePixelDistance(p1, p2);
+  const pxDistance = Number.isFinite(span) ? span : 0;
+  const valid = pxDistance > 0 && Number.isFinite(realLengthMm) && realLengthMm > 0;
   return {
-    mmPerPx: safeRealMm / pxDistance,
+    mmPerPx: valid ? realLengthMm / pxDistance : 0,
     pxDistance,
   };
 }
@@ -154,7 +156,7 @@ export function computePolylineLengthMm(
 }
 
 function roundUp(value: number): number {
-  return Math.max(0, Math.ceil(value - 1e-9));
+  return Math.max(0, purchaseCeil(value));
 }
 
 export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
@@ -181,7 +183,9 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
     areaM2: number;
     lengthM: number;
     count: number;
-    wasteFactor: number;
+    grossArea: number;
+    bufferedArea: number;
+    bufferedLength: number;
   }
   const buckets = new Map<string, Bucket>();
 
@@ -226,17 +230,24 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       displayValue,
     });
 
-    const bKey = `${trace.room || "Main Plan"}::${trace.trade}`;
+    const bKey = JSON.stringify([trace.room || "Main Plan", trace.trade]);
     const existing = buckets.get(bKey) ?? {
       room: trace.room || "Main Plan",
       trade: trace.trade,
       areaM2: 0,
       lengthM: 0,
       count: 0,
-      wasteFactor: 1 + wastePct / 100,
+      grossArea: 0, bufferedArea: 0, bufferedLength: 0,
     };
     const sign = isDed ? -1 : 1;
+    // A deduction shares the weighted allowance of positive surfaces in this room/trade.
+    // The order of drawing or deleting traces must not change the estimate.
     existing.areaM2 += sign * areaM2;
+    if (!isDed) {
+      existing.grossArea += areaM2;
+      existing.bufferedArea += areaM2 * (1 + wastePct / 100);
+    }
+    existing.bufferedLength += lengthM * (1 + wastePct / 100);
     existing.lengthM += lengthM;
     existing.count += count;
     buckets.set(bKey, existing);
@@ -246,14 +257,14 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
   let idx = 0;
   for (const b of buckets.values()) {
     idx += 1;
-    const netArea = Math.max(0, b.areaM2) * b.wasteFactor;
-    const netLen = Math.max(0, b.lengthM) * b.wasteFactor;
+    const netArea = b.grossArea ? Math.max(0, b.areaM2) * b.bufferedArea / b.grossArea : 0;
+    const netLen = b.bufferedLength;
     const wallH_M = wallHeightMm / 1000;
 
     switch (b.trade) {
       case "flooring": {
         if (netArea <= 0) break;
-        const boxCovM2 = isUs ? 2.23 : 2.13; // ~24 sq ft vs 2.13 m²
+        const boxCovM2 = isUs ? 24 * 0.3048 ** 2 : 2.13; // ~24 sq ft vs 2.13 m²
         const boxes = roundUp(netArea / boxCovM2);
         materials.push({
           id: `pt-floor-${idx}`,
@@ -307,7 +318,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       }
       case "paint_ceiling": {
         if (netArea <= 0) break;
-        const covPerUnitM2 = isUs ? 32.5 : 30; // ~350 sq ft/gal vs 2.5L–3L tin
+        const covPerUnitM2 = isUs ? 350 * 0.3048 ** 2 : 30; // ~350 sq ft/gal vs 2.5L–3L tin
         const twoCoatsM2 = netArea * 2;
         const tins = Math.max(1, roundUp(twoCoatsM2 / covPerUnitM2));
         materials.push({
@@ -327,7 +338,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       }
       case "drywall_ceiling": {
         if (netArea <= 0) break;
-        const sheetM2 = isUs ? 2.97 : 2.88; // 4x8 vs 1200x2400
+        const sheetM2 = isUs ? 32 * 0.3048 ** 2 : 2.88; // 4x8 vs 1200x2400
         const sheets = Math.max(1, roundUp(netArea / sheetM2));
         materials.push({
           id: `pt-cdry-${idx}`,
@@ -347,7 +358,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       case "concrete_slab": {
         if (netArea <= 0) break;
         const volM3 = netArea * (slabThicknessMm / 1000);
-        const bagYieldM3 = isUs ? 0.017 : 0.0125; // 80 lb vs 25 kg
+        const bagYieldM3 = isUs ? 0.6 * 0.3048 ** 3 : 0.0125; // 80 lb vs 25 kg
         const bags = roundUp(volM3 / bagYieldM3);
         materials.push({
           id: `pt-conc-${idx}`,
@@ -366,7 +377,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       }
       case "roofing": {
         if (netArea <= 0) break;
-        const bundleM2 = isUs ? 3.1 : 3.0;
+        const bundleM2 = isUs ? 33.3 * 0.3048 ** 2 : 3.0;
         const bundles = Math.max(1, roundUp(netArea / bundleM2));
         materials.push({
           id: `pt-roof-${idx}`,
@@ -386,7 +397,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       case "wall_drywall": {
         if (netLen <= 0) break;
         const wallAreaM2 = netLen * wallH_M;
-        const sheetM2 = isUs ? 2.97 : 2.88;
+        const sheetM2 = isUs ? 32 * 0.3048 ** 2 : 2.88;
         const sheets = Math.max(1, roundUp(wallAreaM2 / sheetM2));
         const studSpacingM = isUs ? 0.4064 : 0.6;
         const studs = Math.max(2, roundUp(netLen / studSpacingM) + 2);
@@ -423,7 +434,7 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
       case "wall_paint": {
         if (netLen <= 0) break;
         const wallArea2CoatsM2 = netLen * wallH_M * 2;
-        const covM2 = isUs ? 32.5 : 30;
+        const covM2 = isUs ? 350 * 0.3048 ** 2 : 30;
         const tins = Math.max(1, roundUp(wallArea2CoatsM2 / covM2));
         materials.push({
           id: `pt-wpaint-${idx}`,
@@ -584,9 +595,14 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
     }
   }
 
-  const netAreaM2 = Math.max(0, grossAreaM2 - deductionAreaM2);
+  const netAreaM2 = [...buckets.values()].reduce((s,b)=>s+Math.max(0,b.areaM2),0);
+  const excessDeduction = [...buckets.values()].some(b => b.areaM2 < -1e-9);
   const warnings: string[] = [];
-  if (pxDistance < 20) {
+  if (excessDeduction) warnings.push("Excess deductions ignored within each room and trade. Check the boundaries and the selected trade.");
+  if (!mmPerPx) {
+    materials.length = 0;
+    warnings.push("Select two distinct points and a positive dimension to calibrate the plan before ordering.");
+  } else if (pxDistance < 20) {
     warnings.push("Calibration segment is very short (< 20 px) — re-calibrate across the longest known dimension for tighter accuracy.");
   }
   if (input.traces.length === 0) {
@@ -596,13 +612,13 @@ export function computePlanTakeoff(input: PlanTakeoffInput): PlanTakeoffResult {
   const mathProof: MathProofStep[] = [
     {
       step: "1. Scale Ratio",
-      formula: `${Math.round(input.calibration.realLengthMm)} mm ÷ ${pxDistance.toFixed(1)} px`,
+      formula: !mmPerPx ? "Calibration required" : `${Math.round(input.calibration.realLengthMm)} mm ÷ ${pxDistance.toFixed(1)} px`,
       result: `${mmPerPx.toFixed(2)} mm/px`,
     },
     {
       step: "2. Area Sum (Shoelace)",
       formula: `${formatArea(grossAreaM2, unitSys)} gross − ${formatArea(deductionAreaM2, unitSys)} deductions`,
-      result: formatArea(netAreaM2, unitSys),
+      result: formatArea(netAreaM2, unitSys) + (excessDeduction ? " (each room and trade floored at zero)" : ""),
     },
     {
       step: "3. Perimeter & Pins",

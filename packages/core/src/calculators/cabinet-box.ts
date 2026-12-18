@@ -525,11 +525,8 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
 
   const allParts = [...carcassParts, ...backParts];
   const totalCarcassPieces = carcassParts.reduce((sum, p) => sum + p.quantity, 0);
-  const totalEdgeBandingMeters = round1(
-    carcassParts.reduce(
-      (sum, p) => sum + edgeLengthM(p.widthMm, p.heightMm, p.quantity, p.edgeBanding),
-      0,
-    ),
+  const totalEdgeBandingMeters = carcassParts.reduce(
+    (sum, p) => sum + edgeLengthM(p.widthMm, p.heightMm, p.quantity, p.edgeBanding), 0,
   );
 
   // Live 2D sheet nesting preview on the market's default full sheet
@@ -570,7 +567,6 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       canRotate: p.canRotate,
       edgeBanding: p.edgeBanding,
     })),
-    sheetUnitPrice: stockPreset.unitPrice,
   };
   const sheetOptimizerHref = `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
 

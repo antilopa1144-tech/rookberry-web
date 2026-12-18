@@ -327,7 +327,7 @@ type SortOrder = "area" | "maxSide" | "perimeter" | "width" | "height";
 type SplitRule = "shorterAxis" | "longerAxis";
 type FitRule = "bssf" | "baf";
 
-const EPSILON = 0.05;
+const EPSILON = 1e-9;
 const MAX_INSTANCES = 400;
 
 function clamp(value: number, min: number, max: number): number {
@@ -433,7 +433,7 @@ function splitFreeRect(
   }
 
   // Approximate saw travel required to free this rectangle from the parent free rect
-  const needsVerticalCut = placedW < free.w - EPSILON ? placedH : 0;
+  const needsVerticalCut = placedW < free.w - EPSILON ? (splitHorizontal ? placedH : free.h) : 0;
   const needsHorizontalCut = placedH < free.h - EPSILON ? (splitHorizontal ? free.w : placedW) : 0;
   return { children, cutLen: needsVerticalCut + needsHorizontalCut };
 }
@@ -575,10 +575,10 @@ function runHeuristicPack(
       partId: part.partId,
       label: part.label,
       sheetIndex: bestChoice.sheetIdx + 1,
-      xMm: round(targetRect.x, 2),
-      yMm: round(targetRect.y, 2),
-      widthMm: round(bestChoice.w, 2),
-      heightMm: round(bestChoice.h, 2),
+      xMm: targetRect.x,
+      yMm: targetRect.y,
+      widthMm: bestChoice.w,
+      heightMm: bestChoice.h,
       rotated: bestChoice.rotated,
     });
 
@@ -599,8 +599,8 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
   const minReusableOffcutMm = clamp(rawInput.minReusableOffcutMm, 25, 2000);
   const allowRotation = Boolean(rawInput.allowRotation);
 
-  const usableWidthMm = round(Math.max(10, stockWidthMm - 2 * edgeTrimMm), 2);
-  const usableHeightMm = round(Math.max(10, stockHeightMm - 2 * edgeTrimMm), 2);
+  const usableWidthMm = stockWidthMm - 2 * edgeTrimMm;
+  const usableHeightMm = stockHeightMm - 2 * edgeTrimMm;
 
   const input: PanelCutInput = {
     stockWidthMm,
@@ -613,7 +613,7 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
       ...p,
       widthMm: clamp(p.widthMm, 1, 20_000),
       heightMm: clamp(p.heightMm, 1, 20_000),
-      quantity: Math.max(0, Math.round(p.quantity)),
+      quantity: Number.isSafeInteger(p.quantity) && p.quantity >= 0 ? p.quantity : 0,
       canRotate: p.canRotate !== false,
     })),
   };
@@ -623,7 +623,14 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
   const warnings: string[] = [];
   let truncatedInstances = false;
 
-  for (const part of input.parts) {
+  for (const [index,part] of input.parts.entries()) {
+    const raw = rawInput.parts[index]!;
+    if (raw.quantity !== part.quantity || raw.widthMm !== part.widthMm || raw.heightMm !== part.heightMm ||
+        stockWidthMm !== rawInput.stockWidthMm || stockHeightMm !== rawInput.stockHeightMm ||
+        edgeTrimMm !== rawInput.edgeTrimMm || kerfMm !== rawInput.kerfMm) {
+      unplacedParts.push({ ...part, partId: part.id, reason: "Check stock, trim, kerf, panel dimensions and whole quantities." });
+      continue;
+    }
     if (part.quantity === 0) continue;
     const fitsNormal = part.widthMm <= usableWidthMm + EPSILON && part.heightMm <= usableHeightMm + EPSILON;
     const canRotateHere = allowRotation && part.canRotate !== false;
@@ -647,6 +654,8 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     for (let q = 1; q <= part.quantity; q += 1) {
       if (instances.length >= MAX_INSTANCES) {
         truncatedInstances = true;
+        unplacedParts.push({ ...part, partId: part.id, quantity: part.quantity - q + 1,
+          reason: `Order exceeds the ${MAX_INSTANCES}-panel limit. Split this batch.` });
         break;
       }
       instances.push({
@@ -731,10 +740,10 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
       const reusable = Math.min(rect.w, rect.h) >= minReusableOffcutMm;
       return {
         id: `S${idx + 1}-OFF-${oIdx + 1}`,
-        xMm: round(rect.x, 1),
-        yMm: round(rect.y, 1),
-        widthMm: round(rect.w, 1),
-        heightMm: round(rect.h, 1),
+        xMm: rect.x,
+        yMm: rect.y,
+        widthMm: rect.w,
+        heightMm: rect.h,
         areaM2,
         reusable,
       };
@@ -763,12 +772,13 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     (sum, s) => sum + s.placements.filter((p) => p.rotated).length,
     0,
   );
-  const usedAreaM2 = round(sheets.reduce((sum, s) => sum + s.usedAreaM2, 0), 3);
-  const totalStockAreaM2 = round(totalSheets * singleSheetAreaM2, 3);
+  const usedAreaM2 = sheets.reduce((sum, sheet) => sum + sheet.placements.reduce(
+    (partSum,p) => partSum + p.widthMm * p.heightMm, 0), 0) / 1e6;
+  const totalStockAreaM2 = totalSheets * singleSheetAreaM2;
   const wasteAreaM2 = round(Math.max(0, totalStockAreaM2 - usedAreaM2), 3);
   const wastePercent = totalStockAreaM2 > 0 ? round((wasteAreaM2 / totalStockAreaM2) * 100, 1) : 0;
   const totalCutLengthMm = round(
-    bestPack.reduce((sum, s) => sum + s.cutLengthMm + edgeTrimMm * 4, 0),
+    bestPack.reduce((sum, s) => sum + s.cutLengthMm + (edgeTrimMm > 0 ? 2 * (stockWidthMm + usableHeightMm) : 0), 0),
     0,
   );
 
@@ -800,7 +810,7 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
   const mathProof = [
     `Usable sheet area after ${edgeTrimMm} mm edge trim: ${usableWidthMm} × ${usableHeightMm} mm (${round(singleSheetAreaM2, 2)} m² gross).`,
     `Nested ${totalPieces} panel(s) across ${totalSheets} stock sheet(s) using ${strategyUsed} guillotine packing (${kerfMm} mm kerf).`,
-    `Net part area = ${usedAreaM2} m² of ${totalStockAreaM2} m² purchased (${wastePercent}% kerf + offcut drop).`,
+    `Net part area = ${round(usedAreaM2, 4)} m² of ${round(totalStockAreaM2, 4)} m² purchased (${wastePercent}% kerf + offcut drop).`,
   ];
 
   return {

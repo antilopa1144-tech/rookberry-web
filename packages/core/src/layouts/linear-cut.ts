@@ -63,9 +63,9 @@ function round(value: number, digits = 2): number {
  * with blade kerf accounting and reusable offcut tracking. All internals in mm.
  */
 export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLayoutResult {
-  const stockLengthMm = round(clamp(raw.stockLengthMm, 100, 20_000), 2);
+  const stockLengthMm = clamp(raw.stockLengthMm, 100, 20_000);
   const miterExtra = round(clamp(raw.miterKerfExtraMm ?? 0, 0, 20), 2);
-  const sawKerfMm = round(clamp(raw.sawKerfMm + miterExtra, 0, 35), 3);
+  const sawKerfMm = clamp(raw.sawKerfMm, 0, 35) + miterExtra;
   const reusableOffcutMm = round(clamp(raw.reusableOffcutMm, 0, stockLengthMm), 2);
 
   const parts = raw.parts
@@ -73,12 +73,21 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     .map((part, index) => ({
       id: part.id || `part-${index + 1}`,
       label: part.label.trim().slice(0, 48) || `Part ${index + 1}`,
-      lengthMm: round(clamp(part.lengthMm, 1, 50_000), 2),
+      lengthMm: clamp(part.lengthMm, 1, 50_000),
       quantity: Math.round(clamp(part.quantity, 0, 500)),
     }))
     .filter((part) => part.quantity > 0);
 
   const errors: string[] = [];
+  if (raw.parts.length > 60 || parts.reduce((sum,p)=>sum+p.quantity,0) > 1000 ||
+      raw.parts.some(p => p.quantity > 500)) {
+    errors.push("Order exceeds the limit of 60 rows, 500 pieces per row or 1,000 pieces total. Split the order.");
+  }
+  if (stockLengthMm !== raw.stockLengthMm || !Number.isFinite(raw.sawKerfMm) || raw.sawKerfMm < 0 ||
+      raw.sawKerfMm > 35 || raw.parts.some(p => !Number.isInteger(p.quantity) || p.quantity < 0 ||
+      (p.quantity && (!Number.isFinite(p.lengthMm) || p.lengthMm < 1)))) {
+    errors.push("Check stock, blade width, piece dimensions and whole quantities.");
+  }
   const oversized = parts.filter((part) => part.lengthMm > stockLengthMm);
   if (oversized.length > 0) {
     errors.push(
@@ -86,7 +95,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     );
   }
 
-  const expanded = parts
+  const expanded = (errors.length ? [] : parts)
     .filter((part) => part.lengthMm <= stockLengthMm)
     .flatMap((part) =>
       Array.from({ length: part.quantity }, (_, index) => ({
@@ -106,7 +115,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     bfdBins.forEach((bin, index) => {
       const kerfBefore = bin.placements.length > 0 ? sawKerfMm : 0;
       const remain = stockLengthMm - bin.cursor - kerfBefore - part.lengthMm;
-      if (remain >= -0.05 && remain < bestRemain) {
+      if (remain >= -1e-9 && remain < bestRemain) {
         bestIndex = index;
         bestRemain = remain;
       }
@@ -124,7 +133,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
       id: part.instanceId,
       partId: part.id,
       label: part.label,
-      xMm: round(xMm, 2),
+      xMm: xMm,
       lengthMm: part.lengthMm,
       kerfBeforeMm,
     });
@@ -185,12 +194,12 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
         if (triedCursors.has(prevCursor)) continue;
         const kerf = sawKerfMm;
         const nextCursor = prevCursor + kerf + item.lengthMm;
-        if (nextCursor <= stockLengthMm + 0.05) {
+        if (nextCursor <= stockLengthMm + 1e-9) {
           triedCursors.add(prevCursor);
           const prevRemain = Math.max(0, stockLengthMm - prevCursor);
           const nextRemain = Math.max(0, stockLengthMm - nextCursor);
-          const wasDead = prevRemain < sawKerfMm + minItemLen - 0.05;
-          const isDead = nextRemain < sawKerfMm + minItemLen - 0.05;
+          const wasDead = prevRemain < sawKerfMm + minItemLen - 1e-9;
+          const isDead = nextRemain < sawKerfMm + minItemLen - 1e-9;
           let addedDead = 0;
           if (!wasDead && isDead) {
             addedDead = nextRemain;
@@ -209,7 +218,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
 
       if (curGroups.length + 1 < bestCount) {
         const nextRemain = Math.max(0, stockLengthMm - item.lengthMm);
-        const addedDead = nextRemain < sawKerfMm + minItemLen - 0.05 ? nextRemain : 0;
+        const addedDead = nextRemain < sawKerfMm + minItemLen - 1e-9 ? nextRemain : 0;
         curCursors.push(item.lengthMm);
         curGroups.push([item]);
         dfs(idx + 1, deadWasteWeighted + addedDead, placedWeighted + item.lengthMm + sawKerfMm);
@@ -231,7 +240,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
             id: part.instanceId,
             partId: part.id,
             label: part.label,
-            xMm: round(xMm, 2),
+            xMm: xMm,
             lengthMm: part.lengthMm,
             kerfBeforeMm,
           };
@@ -243,11 +252,11 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
 
   const stock: LinearStockPlan[] = bins.map((bin, index) => {
     const rawOffcut = Math.max(0, stockLengthMm - bin.cursor);
-    const offcutMm = round(Math.max(0, rawOffcut - (rawOffcut > sawKerfMm ? sawKerfMm : 0)), 2);
+    const offcutMm = Math.max(0, rawOffcut - sawKerfMm);
     return {
       index: index + 1,
       placements: bin.placements,
-      usedMm: round(bin.cursor, 2),
+      usedMm: bin.cursor,
       offcutMm,
       reusable: reusableOffcutMm > 0 && offcutMm >= reusableOffcutMm,
     };
@@ -263,7 +272,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     .sort((a, b) => b.lengthMm - a.lengthMm);
 
   return {
-    input: { stockLengthMm, sawKerfMm, miterKerfExtraMm: miterExtra, reusableOffcutMm, parts },
+    input: { stockLengthMm, sawKerfMm: clamp(raw.sawKerfMm, 0, 35), miterKerfExtraMm: miterExtra, reusableOffcutMm, parts },
     stock,
     stockCount: stock.length,
     partCount: expanded.length,
@@ -275,7 +284,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
     wastePercent: purchasedMm > 0 ? round(((purchasedMm - exactMm) / purchasedMm) * 100, 1) : 0,
     errors,
     notes: [
-      "Parts are sorted longest-first using Best-Fit Decreasing, with exact Branch-and-Bound minimization on orders up to 28 cuts.",
+      "Parts are sorted longest-first using Best-Fit Decreasing, with a bounded search for improvements on orders up to 28 cuts.",
       "Saw kerf is deducted between adjacent cuts on every board.",
       "Allow extra length if factory ends need squaring or if defects/knots must be trimmed out.",
     ],
