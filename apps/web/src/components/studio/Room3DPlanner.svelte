@@ -490,7 +490,7 @@
       if (!canvasContainer) return;
 
       const w = Math.max(300, canvasContainer.clientWidth);
-      const h = 480;
+      const h = Math.max(240, canvasContainer.clientHeight || 480);
 
       scene = new THREE.Scene();
       scene.background = null;
@@ -514,6 +514,8 @@
       controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
+      // Preserve vertical page scrolling on touch screens instead of trapping scroll inside the canvas.
+      renderer.domElement.style.touchAction = "pan-y";
       controls.addEventListener("start", () => {
         isInteracting = true;
         scheduleRender(12);
@@ -535,9 +537,10 @@
       resizeObserver = new ResizeObserver(() => {
         if (!canvasContainer || !renderer || !camera) return;
         const nw = Math.max(260, canvasContainer.clientWidth);
-        camera.aspect = nw / h;
+        const nh = Math.max(240, canvasContainer.clientHeight || 480);
+        camera.aspect = nw / nh;
         camera.updateProjectionMatrix();
-        renderer.setSize(nw, h);
+        renderer.setSize(nw, nh);
         scheduleRender(2);
       });
       resizeObserver.observe(canvasContainer);
@@ -855,7 +858,7 @@
 
     <div
       bind:this={canvasContainer}
-      class="h-[480px] w-full cursor-grab active:cursor-grabbing {viewTab === '3d' ? 'block' : 'hidden'}"
+      class="h-[480px] w-full overflow-hidden rounded-2xl cursor-grab active:cursor-grabbing sm:rounded-none {viewTab === '3d' ? 'block' : 'hidden'}"
     >
       <div class="flex h-full items-center justify-center text-xs text-[var(--text-secondary)]">
         Loading 3D studio engine...
@@ -944,9 +947,9 @@
       </div>
     {/if}
 
-    <!-- Bottom Floating Camera Pill (Reference Image 3) -->
-    <div class="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3">
-      <div class="floating-dock pointer-events-auto flex flex-wrap items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold">
+    <!-- Bottom Camera Pill: sits below canvas on phones so it never blocks the 3D room -->
+    <div class="mt-3 flex justify-center px-1 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-4 sm:mt-0 sm:px-3">
+      <div class="floating-dock pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-2xl px-2 py-1.5 text-[11px] font-semibold sm:rounded-full sm:py-1">
         {#each [
           { id: "iso", label: "3D Iso" },
           { id: "front", label: "Front" },

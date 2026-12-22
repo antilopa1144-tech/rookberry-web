@@ -72,13 +72,13 @@
   .pour-shapes {background:var(--pour-bg);position:relative;inset:auto; justify-content:space-evenly; gap:0;border-bottom:1px solid var(--hair);font-size:.915em;}
   .pour-shapes button {min-height:46px;gap:.32em; }
   .pour-mode {bottom:0;left:auto;right:12px;font-size:.76em;gap:10px;}
-  .pour-mode button {min-height:36px;padding:0 .1em; }
+  .pour-mode button {min-height:40px;padding:0 .15em; }
   .pour-orbit {left:12px;bottom:3px;}
   .pour-orbit svg { width:1.8em;height:1.8em; }
   .pour-panel {padding:.62em 5vw 1.35em;border:0;border-top:1px solid var(--hair);}
   .pour-head {gap:1em;}
   .pour-head h2 {font-size:1.36em;}
-  .pour-head button,.pour-head a {min-height:30px;}
+  .pour-head button,.pour-head a {min-height:40px;}
   .pour-fields {padding:.62em 0 1em;gap:.57em;}
   .pour-size {grid-template-columns:33% 1fr;}
   .pour-size > .relative {gap:2.45vw;}
@@ -86,8 +86,8 @@
   .pour-pricing {padding:.78em 0;}
   .pour-pricing > div+div,.pour-total > div+div {padding-left:4vw;}
   .pour-choices {padding-right:3vw;}
-  .pour-choices button {min-height:34px;padding:0 .61em;}
-  .pour-rate {min-height:34px;font-size:1.17em;}
+  .pour-choices button {min-height:40px;padding:0 .65em;}
+  .pour-rate {min-height:40px;font-size:1.17em;}
   .pour-total {padding:.85em 0 1.15em;row-gap:.33em;}
   .pour-total strong {font-size:2.32em;}
   .pour-save {min-height:55px;font-size:1.23em;}

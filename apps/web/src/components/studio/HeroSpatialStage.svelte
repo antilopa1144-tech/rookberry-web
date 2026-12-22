@@ -413,6 +413,7 @@
       controls = new OrbitControls(camera, renderer.domElement);
       controls.enableZoom = false; // Allow natural page scrolling over the Hero
       controls.enablePan = false;
+      renderer.domElement.style.touchAction = "pan-y";
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
       controls.autoRotate = !prefersReducedMotion;

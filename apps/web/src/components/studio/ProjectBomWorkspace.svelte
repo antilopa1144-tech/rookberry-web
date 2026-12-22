@@ -1406,14 +1406,14 @@
           bind:value={customRoom}
           placeholder="Room (e.g. Kitchen)"
           aria-label="Room or zone label"
-          class="field-input w-36 px-2.5 py-1.5"
+          class="field-input w-full px-2.5 py-1.5 sm:w-36"
         />
         <input
           type="text"
           bind:value={customName}
           placeholder="Add custom item (e.g. Delivery Fee)"
           aria-label="Custom line item name"
-          class="field-input w-48 px-2.5 py-1.5"
+          class="field-input w-full px-2.5 py-1.5 sm:w-48 sm:flex-1"
         />
         <input
           type="number"

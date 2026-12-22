@@ -5,7 +5,7 @@
 .site-search button svg { width:1.3em; height:1.3em; }
 .site-links { display:flex; gap:2.2vw; margin-left:2vw; font-size:.88em; }
 .site-links a:hover { color:var(--amber); }
-.studio-drawer :is(nav a, input) { min-height:44px; font-size:15px; }
+.studio-drawer :is(nav a, input) { min-height:44px; font-size:16px; }
 .studio-drawer nav a { gap:14px; }
 .studio-drawer nav svg { width:19px; height:19px; }
 .studio-drawer nav .uppercase { font-size:12px; }
@@ -199,7 +199,13 @@ body:has(.studio-drawer) { overflow:hidden; }
   #plan.studio-canvas h3 { font-size:17px; }
   #plan.studio-canvas svg[role="img"] { max-height:32svh; }
   .room-planner #plan > .h-\[480px\] { height:clamp(285px,50svh,420px); }
+  .studio-canvas canvas { touch-action:pan-y !important; }
   .studio-output .studio-total > div { max-width:100%; }
+}
+@media(max-width:768px) {
+  :is(.studio-controls,.studio-output,.room-estimate,.pour-details,.projects-page,.site-main) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea) {
+    font-size:16px;
+  }
 }
 
 .studio-drawer[open] {
@@ -250,17 +256,17 @@ body:has(.studio-drawer) { overflow:hidden; }
   }
   .sticky-estimate-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
   .sticky-estimate-bom {
-    display:inline-flex; align-items:center; gap:5px; min-height:40px; padding:0 12px;
+    display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:0 12px;
     border-radius:10px; border:0; background:var(--amber); color:#231911;
     font-size:13px; font-weight:700; white-space:nowrap;
   }
   .sticky-estimate-jump {
-    display:inline-flex; align-items:center; gap:4px; min-height:40px; padding:0 11px;
+    display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 11px;
     border-radius:10px; border:1px solid #6b6058; background:#3a332e; color:#fffaf7;
     font-size:13px; font-weight:600; white-space:nowrap;
   }
   .studio-workbench:has(.sticky-estimate-bar), .room-planner:has(.sticky-estimate-bar) {
-    padding-bottom:76px;
+    padding-bottom:calc(82px + env(safe-area-inset-bottom));
   }
 }
 @media(max-width:550px) {

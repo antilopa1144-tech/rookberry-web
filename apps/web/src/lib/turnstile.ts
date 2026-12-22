@@ -109,7 +109,7 @@ export async function getTurnstileToken(
 
     const card = document.createElement("div");
     card.style.cssText =
-      "display:flex;flex-direction:column;align-items:center;gap:10px;border-radius:14px;padding:0;background:transparent;box-shadow:none;pointer-events:auto;";
+      "display:flex;flex-direction:column;align-items:center;gap:10px;border-radius:14px;padding:0;max-width:calc(100vw - 20px);box-sizing:border-box;overflow-x:auto;background:transparent;box-shadow:none;pointer-events:auto;";
 
     const title = document.createElement("div");
     title.textContent = "Quick security check";
@@ -122,7 +122,7 @@ export async function getTurnstileToken(
     cancelBtn.type = "button";
     cancelBtn.textContent = "Cancel";
     cancelBtn.style.cssText =
-      "display:none;font-family:system-ui,-apple-system,sans-serif;font-size:12px;padding:5px 12px;border-radius:8px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--text-secondary,#555);cursor:pointer;";
+      "display:none;align-items:center;justify-content:center;min-height:40px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;padding:6px 16px;border-radius:10px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--text-secondary,#555);cursor:pointer;";
 
     card.appendChild(title);
     card.appendChild(widgetHost);
@@ -131,9 +131,11 @@ export async function getTurnstileToken(
     document.body.appendChild(overlay);
 
     const showInteractive = () => {
+      const compact = window.innerWidth < 400;
       overlay.style.pointerEvents = "auto";
       overlay.style.background = "rgba(0,0,0,0.35)";
-      card.style.padding = "18px 20px";
+      overlay.style.padding = compact ? "10px" : "16px";
+      card.style.padding = compact ? "14px 10px" : "18px 20px";
       card.style.background = "var(--bg-surface,#fff)";
       card.style.border = "1px solid var(--border-structural,#d6d3cb)";
       card.style.boxShadow = "0 18px 40px rgba(0,0,0,0.22)";
