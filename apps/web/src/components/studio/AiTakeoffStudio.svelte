@@ -108,7 +108,6 @@
   let agentReady = $state(false);
   let agentLoading = $state(false);
   let agentError = $state<string | null>(null);
-  let agentProvider = $state<string | null>(null);
   let agentPlan = $state<AgentEstimatePlan | null>(null);
   let agentHistory = $state<Array<{ role: "user" | "assistant"; content: string }>>([]);
   let freeQuota = $state<{ remaining: number; limit: number } | null>(null);
@@ -318,7 +317,6 @@
         : null;
       matchedPrices = matched;
       agentPlan = res.plan;
-      agentProvider = res.provider;
       const assistantSummary = JSON.stringify({
         projectName: res.plan.projectName,
         clientName: res.plan.clientName,
@@ -663,7 +661,7 @@
             class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/65 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]"
             transition:slide={{ duration: 180 }}
           >
-            <span>Model: <strong class="font-mono-num text-[var(--text-primary)]">{agentProvider ?? "AI"}</strong></span>
+            <span>Engine: <strong class="text-[var(--text-primary)]">Rookberry AI + SI core</strong></span>
             <span>Units: <strong class="font-mono-num text-[var(--text-primary)]">{unitBadge}</strong></span>
             <span>Price Book matches: <strong class="font-mono-num text-[var(--text-primary)]">{matchedPrices}/{agentExecution?.combinedItems.length ?? 0}</strong></span>
             <span>Quantities computed by deterministic SI calculators (not by the LLM).</span>

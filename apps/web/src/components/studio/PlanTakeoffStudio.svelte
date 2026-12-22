@@ -149,7 +149,7 @@
           })),
         }));
       }
-      aiStatus = `${res.summary} (${res.provider})`;
+      aiStatus = res.summary;
     } catch {
       if (cvRooms.length > 0) {
         traces = cvRooms.map((r, i) => ({
