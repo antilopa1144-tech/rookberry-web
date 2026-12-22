@@ -1128,7 +1128,7 @@
                     aria-label={`Unit price for ${item.name}`}
                     value={unitPrice ?? ""}
                     oninput={(e) => (customPrices = editPrice(customPrices, item.id, e.currentTarget))}
-                    class="field-input font-mono-num w-20 px-2 py-1 text-right text-xs"
+                    class="field-input font-mono-num w-24 px-2.5 py-1.5 text-right text-xs text-[var(--text-primary)]"
                   />
                 </label>
                 <span class="font-mono-num w-16 text-right text-xs font-semibold text-[var(--text-primary)]">

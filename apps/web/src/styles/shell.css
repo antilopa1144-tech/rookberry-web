@@ -21,7 +21,7 @@ body {
   --control: #534b46;
   --field: #272320;
 }
-body :is(button, a, input, select):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+body :is(button, a, input:not(.field-input), select:not(.field-input), textarea:not(.field-input)):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 .pour-header {
   height:var(--top); padding:0 2.75vw; background:#2a2522; color:white;
   display:flex; align-items:center; gap:1.35vw; border-bottom:1px solid #574d45;
