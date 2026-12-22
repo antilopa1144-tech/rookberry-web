@@ -1,4 +1,5 @@
 import type { AgentEstimatePlan, AgentExecutionResult, MarketStandard, PlanScaleCalibration, PlanTrace, RoomProjectInput, UnitSystem } from "@kerfkit/core";
+import { getTurnstileToken, type TurnstileAction } from "./turnstile";
 
 export interface AiRoomParseResponse {
   ok: true;
@@ -54,14 +55,20 @@ export interface AiPriceScanResponse {
   notes: string;
 }
 
-async function postAiJson<T>(url: string, payload: Record<string, unknown>, timeoutMs = 45000): Promise<T> {
+async function postAiJson<T>(
+  url: string,
+  payload: Record<string, unknown>,
+  timeoutMs = 45000,
+  action: TurnstileAction,
+): Promise<T> {
+  const turnstileToken = await getTurnstileToken(action);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, turnstileToken }),
       signal: controller.signal,
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -89,6 +96,7 @@ export function parseRoomNotesWithAi(params: {
     "/api/ai/room-parse",
     params,
     params.imageDataUrl ? 55000 : 35000,
+    "ai_room_parse",
   );
 }
 
@@ -98,6 +106,7 @@ export async function transcribeAudioBlobWithAi(blob: Blob): Promise<{ ok: true;
     "/api/ai/transcribe",
     { audioBase64: base64, mimeType: blob.type || "audio/webm" },
     45000,
+    "ai_transcribe",
   );
 }
 
@@ -107,7 +116,7 @@ export function extractCutListWithAi(params: {
   marketStandard: MarketStandard;
   unitSystem: UnitSystem;
 }): Promise<AiCutListResponse> {
-  return postAiJson<AiCutListResponse>("/api/ai/cut-list", params, 55000);
+  return postAiJson<AiCutListResponse>("/api/ai/cut-list", params, 55000, "ai_cut_list");
 }
 
 export function draftQuoteScopeWithAi(params: {
@@ -120,7 +129,12 @@ export function draftQuoteScopeWithAi(params: {
   grandTotal: number;
   lines: Array<{ name: string; quantity: number; unitLabel: string; total: number }>;
 }): Promise<{ ok: true; scope: string; model: string }> {
-  return postAiJson<{ ok: true; scope: string; model: string }>("/api/ai/quote-scope", params, 35000);
+  return postAiJson<{ ok: true; scope: string; model: string }>(
+    "/api/ai/quote-scope",
+    params,
+    35000,
+    "ai_quote_scope",
+  );
 }
 
 export function runBomSanityCheckWithAi(params: {
@@ -128,7 +142,12 @@ export function runBomSanityCheckWithAi(params: {
   marketStandard: MarketStandard;
   items: Array<{ name: string; quantity: number; unitLabel: string; sourceTool: string }>;
 }): Promise<AiSanityCheckResponse> {
-  return postAiJson<AiSanityCheckResponse>("/api/ai/sanity-check", params, 35000);
+  return postAiJson<AiSanityCheckResponse>(
+    "/api/ai/sanity-check",
+    params,
+    35000,
+    "ai_sanity_check",
+  );
 }
 
 export function scanSupplierPricesWithAi(params: {
@@ -137,7 +156,12 @@ export function scanSupplierPricesWithAi(params: {
   marketStandard: MarketStandard;
   currencySymbol: string;
 }): Promise<AiPriceScanResponse> {
-  return postAiJson<AiPriceScanResponse>("/api/ai/price-scan", params, 55000);
+  return postAiJson<AiPriceScanResponse>(
+    "/api/ai/price-scan",
+    params,
+    55000,
+    "ai_price_scan",
+  );
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -235,10 +259,11 @@ export async function detectPlanWithAi(params: {
   marketStandard: MarketStandard;
   candidateRooms?: Array<{ id: string; bounds: { minX: number; minY: number; maxX: number; maxY: number } }>;
 }): Promise<AiPlanDetectResponse> {
+  const turnstileToken = await getTurnstileToken("ai_plan_detect");
   const res = await fetch("/api/ai/plan-detect", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+    body: JSON.stringify({ ...params, turnstileToken }),
   });
   const data = (await res.json()) as {
     ok?: boolean;
@@ -276,10 +301,11 @@ export async function runEstimatingAgentWithAi(params: {
   unitSystem: UnitSystem;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
 }): Promise<AiAgentEstimateResponse> {
+  const turnstileToken = await getTurnstileToken("ai_agent_estimate");
   const res = await fetch("/api/ai/agent-estimate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+    body: JSON.stringify({ ...params, turnstileToken }),
   });
   if (!res.headers.get("content-type")?.includes("application/json")) {
     throw new Error("The agent requires an online connection to the estimating service.");

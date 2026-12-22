@@ -2,6 +2,7 @@
   import { CheckCircle2, Loader2 } from "@lucide/svelte";
   import { trackFunnelEvent } from "../../lib/analytics";
   import { regionStore } from "../../lib/region.svelte";
+  import { getTurnstileToken } from "../../lib/turnstile";
 
   let email = $state("");
   let plan = $state<"review" | "pro" | "team">("review");
@@ -27,6 +28,7 @@
     errorMsg = null;
 
     try {
+      const turnstileToken = await getTurnstileToken("waitlist");
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -36,6 +38,7 @@
           role,
           note: note.trim() || undefined,
           source: typeof window !== "undefined" ? window.location.pathname : "/pro",
+          turnstileToken,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };

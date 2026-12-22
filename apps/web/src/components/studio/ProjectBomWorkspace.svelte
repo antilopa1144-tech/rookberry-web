@@ -72,6 +72,7 @@
     type AiScannedPriceItem,
   } from "../../lib/ai-client";
   import { downloadClientQuotePdf, downloadProjectBomPdf } from "../../lib/pdf-export";
+  import { getTurnstileToken } from "../../lib/turnstile";
 
   function defaultQuoteSettings(market: MarketStandard): StoredQuoteSettings {
     const tax = DEFAULT_QUOTE_TAX[market];
@@ -898,10 +899,11 @@
     webhookTestBusy = true;
     webhookTestMsg = null;
     try {
+      const turnstileToken = await getTurnstileToken("webhook_test");
       const res = await fetch("/api/quotes/test-webhook", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ webhookUrl: url }),
+        body: JSON.stringify({ webhookUrl: url, turnstileToken }),
       });
       const data = (await res.json()) as { ok?: boolean; status?: number | null; error?: string };
       webhookTestMsg = data.ok ? "Test alert delivered!" : (data.error ?? `Webhook returned status ${data.status ?? "error"}`);

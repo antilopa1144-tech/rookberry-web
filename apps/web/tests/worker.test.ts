@@ -349,6 +349,52 @@ describe("worker endpoints", () => {
     );
     expect(errRes.status).toBe(403);
     expect(kv.store.get(`quota:ai:day:${day}`)).toBeUndefined();
+
+    // Reject action mismatch and hostname mismatch
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, hostname: "rookberry.com", action: "waitlist" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const wrongAction = await worker.fetch(
+      new Request("https://rookberry.com/api/ai/agent-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.23" },
+        body: JSON.stringify({
+          prompt: "4m by 3m slab",
+          marketStandard: "eu",
+          unitSystem: "metric",
+          turnstileToken: "valid-token",
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(wrongAction.status).toBe(403);
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, hostname: "evil.example", action: "ai_agent_estimate" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const wrongHost = await worker.fetch(
+      new Request("https://rookberry.com/api/ai/agent-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.24" },
+        body: JSON.stringify({
+          prompt: "4m by 3m slab",
+          marketStandard: "eu",
+          unitSystem: "metric",
+          turnstileToken: "valid-token",
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(wrongHost.status).toBe(403);
+    expect(kv.store.get(`quota:ai:day:${day}`)).toBeUndefined();
   });
 
   it("adds CSP and HSTS headers to /q/:id and prevents re-approving an approved quote", async () => {

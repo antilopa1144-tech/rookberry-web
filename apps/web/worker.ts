@@ -162,6 +162,7 @@ async function verifyTurnstileIfConfigured(
   request: Request,
   env: AppEnv,
   token: unknown,
+  expectedAction?: string,
 ): Promise<Response | null> {
   if (!env.TURNSTILE_SECRET_KEY) return null;
   const cleanToken = typeof token === "string" ? token.trim() : "";
@@ -176,7 +177,7 @@ async function verifyTurnstileIfConfigured(
   if (remoteIp) form.set("remoteip", remoteIp);
 
   let verifyRes: Response;
-  let verifyData: { success?: boolean; hostname?: string };
+  let verifyData: { success?: boolean; hostname?: string; action?: string };
   try {
     verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
@@ -186,7 +187,7 @@ async function verifyTurnstileIfConfigured(
     if (!verifyRes.ok) {
       throw new Error(`siteverify HTTP ${verifyRes.status}`);
     }
-    verifyData = (await verifyRes.json()) as { success?: boolean; hostname?: string };
+    verifyData = (await verifyRes.json()) as { success?: boolean; hostname?: string; action?: string };
   } catch (err) {
     console.log(
       JSON.stringify({
@@ -201,8 +202,11 @@ async function verifyTurnstileIfConfigured(
   const hostOk =
     isLocal ||
     (typeof verifyData.hostname === "string" && verifyData.hostname.toLowerCase() === reqHost);
-  if (!verifyData.success || !hostOk) {
-    console.log(JSON.stringify({ event: "ai_turnstile_failed", status: verifyRes.status, hostOk }));
+  const actionOk = !expectedAction || verifyData.action === expectedAction;
+  if (!verifyData.success || !hostOk || !actionOk) {
+    console.log(
+      JSON.stringify({ event: "ai_turnstile_failed", status: verifyRes.status, hostOk, actionOk }),
+    );
     return jsonResponse({ ok: false, error: "Turnstile verification failed." }, 403);
   }
   return null;
@@ -547,6 +551,7 @@ export default {
         request,
         env,
         body.data.turnstileToken,
+        "waitlist",
       );
       if (waitlistTurnstileErr) return waitlistTurnstileErr;
 
@@ -655,7 +660,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_room_parse");
       if (turnstileErr) return turnstileErr;
 
       const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
@@ -821,7 +826,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_transcribe");
       if (turnstileErr) return turnstileErr;
 
       const rawAudio = typeof body.data.audioBase64 === "string" ? body.data.audioBase64.trim() : "";
@@ -867,7 +872,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_cut_list");
       if (turnstileErr) return turnstileErr;
 
       const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
@@ -989,7 +994,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_quote_scope");
       if (turnstileErr) return turnstileErr;
 
       const projectName =
@@ -1057,7 +1062,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_sanity_check");
       if (turnstileErr) return turnstileErr;
 
       const projectName =
@@ -1142,7 +1147,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_price_scan");
       if (turnstileErr) return turnstileErr;
 
       const text = typeof body.data.text === "string" ? body.data.text.trim() : "";
@@ -1291,7 +1296,7 @@ export default {
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_takeoff");
       if (turnstileErr) return turnstileErr;
 
       const prompt = typeof body.data.prompt === "string" ? body.data.prompt.trim() : "";
@@ -1396,7 +1401,7 @@ export default {
       }
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_plan_detect");
       if (turnstileErr) return turnstileErr;
       const imageDataUrl = typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
       if (!/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(imageDataUrl)) {
@@ -1533,7 +1538,7 @@ Rules:
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
 
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "ai_agent_estimate");
       if (turnstileErr) return turnstileErr;
 
       const prompt = typeof body.data.prompt === "string" ? body.data.prompt.trim() : "";
@@ -1833,7 +1838,7 @@ Strict Rules:
       }
       const body = await parseJsonRequest(request, 8 * 1024);
       if (!body.ok) return body.response;
-      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken, "webhook_test");
       if (turnstileErr) return turnstileErr;
       const safeUrl = isSafePublicHttpsUrl(body.data.webhookUrl);
       if (!safeUrl) {
