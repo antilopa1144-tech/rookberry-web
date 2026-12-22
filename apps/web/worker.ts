@@ -165,7 +165,7 @@ async function verifyTurnstileIfConfigured(
 ): Promise<Response | null> {
   if (!env.TURNSTILE_SECRET_KEY) return null;
   const cleanToken = typeof token === "string" ? token.trim() : "";
-  if (!cleanToken) {
+  if (!cleanToken || cleanToken.length > 2048) {
     console.log(JSON.stringify({ event: "ai_missing_turnstile" }));
     return jsonResponse({ ok: false, error: "Missing Turnstile verification token." }, 403);
   }
@@ -175,14 +175,34 @@ async function verifyTurnstileIfConfigured(
   const remoteIp = request.headers.get("CF-Connecting-IP");
   if (remoteIp) form.set("remoteip", remoteIp);
 
-  const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-    signal: AbortSignal.timeout(15_000),
-  });
-  const verifyData = (await verifyRes.json()) as { success?: boolean };
-  if (!verifyRes.ok || !verifyData.success) {
-    console.log(JSON.stringify({ event: "ai_turnstile_failed", status: verifyRes.status }));
+  let verifyRes: Response;
+  let verifyData: { success?: boolean; hostname?: string };
+  try {
+    verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!verifyRes.ok) {
+      throw new Error(`siteverify HTTP ${verifyRes.status}`);
+    }
+    verifyData = (await verifyRes.json()) as { success?: boolean; hostname?: string };
+  } catch (err) {
+    console.log(
+      JSON.stringify({
+        event: "ai_turnstile_error",
+        reason: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    return jsonResponse({ ok: false, error: "Turnstile verification unavailable." }, 403);
+  }
+  const reqHost = new URL(request.url).hostname.toLowerCase();
+  const isLocal = reqHost === "localhost" || reqHost === "127.0.0.1";
+  const hostOk =
+    isLocal ||
+    (typeof verifyData.hostname === "string" && verifyData.hostname.toLowerCase() === reqHost);
+  if (!verifyData.success || !hostOk) {
+    console.log(JSON.stringify({ event: "ai_turnstile_failed", status: verifyRes.status, hostOk }));
     return jsonResponse({ ok: false, error: "Turnstile verification failed." }, 403);
   }
   return null;

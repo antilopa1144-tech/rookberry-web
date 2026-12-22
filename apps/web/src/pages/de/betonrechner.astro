@@ -8,11 +8,19 @@ import { buildFaqSchema } from "../../lib/seo-schema";
 const faqs = [
   {
     q: "Wie viele 25-kg-Säcke Beton braucht man für 1 m³?",
-    a: "Ein 25-kg-Sack Trockenbeton ergibt etwa 12,5 Liter Frischbeton. Für 1 m³ benötigen Sie rechnerisch 80 Säcke (inkl. 10 % Reserve 88 Säcke).",
+    a: "Ein 25-kg-Sack Trockenbeton ergibt etwa 12,5 Liter Frischbeton. Für 1 m³ benötigen Sie rechnerisch 80 Säcke (inkl. 10 % Reserve 88 Säcke). Bei 40-kg-Säcken (20 L Ergiebigkeit) sind es 50 Säcke netto bzw. 55 Säcke inkl. 10 % Zuschlag.",
   },
   {
     q: "Ab welcher Menge lohnt sich Transportbeton statt Sackware?",
-    a: "Vergleichen Sie die Kosten für Säcke und Mischermiete mit dem Lieferangebot einschließlich Mindestmenge und Zuschlägen.",
+    a: "Vergleichen Sie die Kosten für Säcke und Mischermiete mit dem Lieferangebot einschließlich Mindestmenge und Mindermengenzuschlag (häufig ab ca. 2,0 m³). Bei größeren Bodenplatten spart ein Fahrmischer meist Zeit und liefert gleichmäßige Betonqualität.",
+  },
+  {
+    q: "Welche Betonfestigkeitsklasse passt für Terrasse, Garage oder Fundament?",
+    a: "Für einfache nicht-frostgefährdete Ausgleichs- oder Sauberkeitsschichten genügt oft C20/25. Für bewitterte Bodenplatten, Streifenfundamente und Frostbereiche im Außenbereich wird im Rechner C25/30 als Standard genutzt; für stark belastete Flächen steht C30/37 zur Auswahl.",
+  },
+  {
+    q: "Wie dick sollte eine Betonplatte für Terrasse oder Gartenhaus sein?",
+    a: "Unbewehrte oder leicht bewehrte Terrassen- und Gartenhausplatten werden üblicherweise 100 bis 120 mm stark über einer verdichteten 100-mm-Frostschutzschicht aus Schotter ausgeführt. Für befahrbare Garagenbodenplatten oder höhere Punktlasten sind in der Regel 150 mm oder mehr erforderlich — maßgeblich bleibt die örtliche Statik.",
   },
 ];
 
@@ -38,17 +46,88 @@ const jsonLd = [
   canonicalPath="/de/betonrechner"
   discipline="Beton & Fundament"
   heading="Betonrechner: Bodenplatte, Fundament & Treppe (DIN / m³)"
-  subtitle="Berechne exaktes Betonvolumen in m³, 25-kg-Säcke, Frostschutzschicht und Bewehrung — mit interaktiver 3D-Schnittansicht und A4-PDF-Export."
+  subtitle="Berechnen Sie exaktes Betonvolumen in m³, 25-kg-Säcke, Frostschutzschicht und Bewehrung — mit interaktiver 3D-Schnittansicht und A4-PDF-Export."
   jsonLd={jsonLd}
 >
   <ConcreteStudio initialMarket="eu" client:load />
 
   <div slot="below-fold" class="space-y-6">
-    <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Richtwerte für Transportbeton &amp; Sackware (Deutschland / Österreich / Schweiz)</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Ein 25-kg-Sack Trockenbeton ergibt angemischt etwa 12,5 Liter Frischbeton (80 Säcke pro Kubikmeter). Ab ca. 1,2–1,5 m³ ist ein Fahrmischer meist wirtschaftlicher als Handmischung. Weitere DIN-Werkzeuge findest du im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
-      </p>
+    <section class="surface-card space-y-5 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Richtwerte für Transportbeton &amp; Sackware (DE / AT / CH)</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          Die Berechnung nutzt exakte SI-Maße (mm, m², m³, kg, L) und rundet ausschließlich bei der Verpackungseinheit nach oben. Ein 25-kg-Sack Trockenbeton liefert angemischt ca. 12,5 L Frischbeton (80 Säcke/m³), ein 40-kg-Sack ca. 20 L (50 Säcke/m³). Transportbeton wird in 0,5-m³-Schritten berücksichtigt.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[540px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Fläche &amp; Stärke</th>
+              <th class="py-2 pr-4 font-semibold">Netto-Volumen</th>
+              <th class="py-2 pr-4 font-semibold">Mit 10 % Reserve</th>
+              <th class="py-2 pr-4 font-semibold">25-kg-Säcke (inkl. 10 %)</th>
+              <th class="py-2 font-semibold">40-kg-Säcke (inkl. 10 %)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">10 m² × 10 cm</td>
+              <td class="py-2 pr-4">1,00 m³</td>
+              <td class="py-2 pr-4">1,10 m³</td>
+              <td class="py-2 pr-4">88 Säcke</td>
+              <td class="py-2">55 Säcke</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">20 m² × 10 cm</td>
+              <td class="py-2 pr-4">2,00 m³</td>
+              <td class="py-2 pr-4">2,20 m³</td>
+              <td class="py-2 pr-4">176 Säcke</td>
+              <td class="py-2">110 Säcke</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">20 m² × 15 cm</td>
+              <td class="py-2 pr-4">3,00 m³</td>
+              <td class="py-2 pr-4">3,30 m³</td>
+              <td class="py-2 pr-4">264 Säcke</td>
+              <td class="py-2">165 Säcke</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">30 m² × 15 cm</td>
+              <td class="py-2 pr-4">4,50 m³</td>
+              <td class="py-2 pr-4">4,95 m³</td>
+              <td class="py-2 pr-4">396 Säcke</td>
+              <td class="py-2">248 Säcke</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-2 text-sm font-bold text-[var(--text-primary)]">Mitberechnete EU-Standardpositionen</h3>
+          <ul class="list-disc space-y-1 pl-4">
+            <li><strong class="text-[var(--text-primary)]">Unterbau:</strong> 100 mm verdichtete Frostschutzschicht / Schottertragschicht.</li>
+            <li><strong class="text-[var(--text-primary)]">Bewehrung:</strong> 10 mm B500B Stabstahl (6-m-Stäbe) im 200-mm-Raster inkl. Abstandhaltern &amp; Bindedraht.</li>
+            <li><strong class="text-[var(--text-primary)]">Schalung:</strong> 50×150 mm Schalungsholz (4,0 m), Holzpflöcke &amp; 10 mm Randdämmstreifen (20-m-Rolle).</li>
+            <li><strong class="text-[var(--text-primary)]">Abdichtung &amp; Dämmung:</strong> 0,2 mm PE-Folie (4×10 m = 40 m²) &amp; XPS 300 Perimeterdämmplatten (1250×600 mm = 0,75 m²).</li>
+          </ul>
+        </div>
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-2 text-sm font-bold text-[var(--text-primary)]">Formel &amp; weiterführende Rechner</h3>
+          <p class="font-mono-num text-[var(--text-primary)]">V (m³) = Länge (m) × Breite (m) × Stärke (m)</p>
+          <p class="mt-2">
+            Für Streifen- und Punktfundamente oder Außentreppen können Sie die Bauteilform oben direkt umschalten. Drei Szenarien (knapp, empfohlen, sicher) zeigen den Einfluss des Zuschlags transparent.
+          </p>
+          <div class="mt-3 flex flex-wrap gap-3">
+            <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutscher Rechner-Hub (/de)</a>
+            <a href="/de/terrassenrechner" class="font-semibold text-[var(--accent-blueprint)] underline">Terrassenrechner</a>
+            <a href="/de/fliesenrechner" class="font-semibold text-[var(--accent-blueprint)] underline">Fliesenrechner</a>
+            <a href="/templates/25x4m-concrete-patio-eu-metric" class="font-semibold text-[var(--accent-blueprint)] underline">Beispiel: 2,5×4 m Bodenplatte</a>
+          </div>
+        </div>
+      </div>
     </section>
     <FaqSection heading="Häufige Fragen zum Betonrechner" faqs={faqs} />
   </div>

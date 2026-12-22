@@ -8,11 +8,19 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/brick-block-calculator`;
 const faqs = [
   {
     q: "How many bricks or CMU blocks do I need per square foot or square meter?",
-    a: "Standard US modular bricks require roughly 6.75 bricks per sq ft with a 3/8 inch mortar joint, UK metric bricks take ~60 bricks per m², and 8-inch concrete masonry blocks take ~1.125 blocks per sq ft.",
+    a: "Using actual unit dimensions plus a 10 mm (3/8\") mortar joint: US modular clay bricks (194×57 mm face) cover ~73.2 bricks/m² (~6.80/sq ft; 6.75 is the nominal rule of thumb), UK metric bricks (215×65 mm) need ~59.3/m² (commonly rounded to 60/m²), 8\" CMU blocks (397×194 mm) need ~12.0/m² (~1.12/sq ft), and DIN Poroton blocks (247×249 mm) need ~15.0/m² before waste.",
   },
   {
     q: "How many bags of premix mortar are included per 100 bricks or blocks?",
-    a: "Expect roughly 7–8 bags of 80 lb Type N/S premix mortar per 100 modular bricks, or 8–10 bags per 100 hollow 8-inch CMU blocks including a 15% trowel and head-joint allowance.",
+    a: "With 10 mm bed and head joints plus a 15% trowel-drop allowance, US 80 lb Type N/S mortar bags yield ~0.0155 m³ and UK/EU 25 kg bags yield ~0.014 m³. Exact bag count is scaled from each preset's mortar factor per unit rather than a flat guess.",
+  },
+  {
+    q: "How do Flemish and English bond patterns change the brick count?",
+    a: "Running (stretcher) bond uses the baseline 1.00× multiplier. Flemish bond adds a 5% cutting/header allowance (1.05×), and English bond adds 8% (1.08×) on top of your selected tight, recommended, or safe waste scenario.",
+  },
+  {
+    q: "Does the calculator include double-wythe walls, wall ties, and strip footings?",
+    a: "Yes. Enabling double wythe doubles the unit count and widens the strip footing automatically (wall thickness + 200 mm wide × 250 mm deep, plus 5% concrete allowance). Wall ties are sized at 5 ties/m² for brick or 2.5 ties/m² for block, rounded up to 50-pack boxes.",
   },
 ];
 
@@ -49,15 +57,94 @@ const jsonLd = [
 >
   <MasonryStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-      {faqs.map((faq) => (
-        <div>
-          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-5 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Standard Masonry Unit Sizes, Mortar Yield &amp; Coverage</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          All wall counts run strictly in SI millimeters using each unit's real face dimensions plus a 10 mm mortar joint (<span class="font-mono-num">pitchX = length + 10 mm</span>, <span class="font-mono-num">pitchY = height + 10 mm</span>). Discrete purchase quantities (bricks, blocks, mortar bags, tie boxes, footing concrete bags) are rounded upward only at packaging boundaries.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[600px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Unit Standard</th>
+              <th class="py-2 pr-4 font-semibold">Dimensions (L × W × H)</th>
+              <th class="py-2 pr-4 font-semibold">Jointed Face</th>
+              <th class="py-2 pr-4 font-semibold">Units / m² (net)</th>
+              <th class="py-2 font-semibold">Mortar / Unit</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">US Modular Clay Brick</td>
+              <td class="py-2 pr-4">194 × 92 × 57 mm (7-5/8" × 3-5/8" × 2-1/4")</td>
+              <td class="py-2 pr-4">204 × 67 mm</td>
+              <td class="py-2 pr-4">~73.2 / m² (~6.80 / sq ft)</td>
+              <td class="py-2">0.48 L</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">8" Hollow CMU Block (US)</td>
+              <td class="py-2 pr-4">397 × 194 × 194 mm (15-5/8" × 7-5/8" × 7-5/8")</td>
+              <td class="py-2 pr-4">407 × 204 mm</td>
+              <td class="py-2 pr-4">~12.0 / m² (~1.12 / sq ft)</td>
+              <td class="py-2">1.40 L</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">UK Standard Facing Brick</td>
+              <td class="py-2 pr-4">215 × 102.5 × 65 mm</td>
+              <td class="py-2 pr-4">225 × 75 mm</td>
+              <td class="py-2 pr-4">~59.3 / m²</td>
+              <td class="py-2">0.52 L</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">DIN Masonry / Mauerstein (EU)</td>
+              <td class="py-2 pr-4">247 × 240 × 249 mm</td>
+              <td class="py-2 pr-4">257 × 259 mm</td>
+              <td class="py-2 pr-4">~15.0 / m²</td>
+              <td class="py-2">1.20 L</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-2 text-sm font-bold text-[var(--text-primary)]">Bond Multipliers &amp; Structural Allowances</h3>
+          <ul class="list-disc space-y-1 pl-4">
+            <li><strong class="text-[var(--text-primary)]">Running bond:</strong> 1.00× baseline unit multiplier.</li>
+            <li><strong class="text-[var(--text-primary)]">Flemish bond:</strong> 1.05× (+5% header &amp; cut allowance).</li>
+            <li><strong class="text-[var(--text-primary)]">English bond:</strong> 1.08× (+8% alternating course cuts).</li>
+            <li><strong class="text-[var(--text-primary)]">Mortar trowel loss:</strong> +15% wet volume before bag rounding (0.0155 m³ per 80 lb bag, 0.014 m³ per 25 kg bag).</li>
+            <li><strong class="text-[var(--text-primary)]">Wall ties:</strong> 5 ties/m² for bricks, 2.5 ties/m² for blocks, packed in boxes of 50.</li>
+          </ul>
         </div>
-      ))}
-    </dl>
-  </section>
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-2 text-sm font-bold text-[var(--text-primary)]">Strip Footing &amp; Related Templates</h3>
+          <p>
+            When strip footing concrete is enabled, footing width equals <span class="font-mono-num text-[var(--text-primary)]">wall thickness + 200 mm</span> at a <span class="font-mono-num text-[var(--text-primary)]">250 mm</span> depth with a 5% concrete allowance. For larger continuous slabs or custom frost walls, jump into the full concrete calculator.
+          </p>
+          <div class="mt-3 flex flex-wrap gap-3">
+            <a href="/calculators/concrete-calculator" class="font-semibold text-[var(--accent-blueprint)] underline">Concrete Slab &amp; Footing Calculator</a>
+            <a href="/templates/24x8-modular-brick-wall-mortar" class="font-semibold text-[var(--accent-blueprint)] underline">24×8 ft Brick Wall Template</a>
+            <a href="/templates/cmu-block-retaining-wall-30x6ft" class="font-semibold text-[var(--accent-blueprint)] underline">30×6 ft CMU Wall Template</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </div>
 </WorkspaceLayout>

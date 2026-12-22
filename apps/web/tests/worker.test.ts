@@ -314,6 +314,41 @@ describe("worker endpoints", () => {
     expect(res.status).toBe(403);
     const day = new Date().toISOString().slice(0, 10);
     expect(kv.store.get(`quota:ai:day:${day}`)).toBeUndefined();
+
+    // Fail closed with 403 on oversized token and on siteverify network errors
+    const bigRes = await worker.fetch(
+      new Request("https://rookberry.com/api/ai/agent-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.21" },
+        body: JSON.stringify({
+          prompt: "4m by 3m slab",
+          marketStandard: "eu",
+          unitSystem: "metric",
+          turnstileToken: "x".repeat(2049),
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(bigRes.status).toBe(403);
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("network down"));
+    const errRes = await worker.fetch(
+      new Request("https://rookberry.com/api/ai/agent-estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.22" },
+        body: JSON.stringify({
+          prompt: "4m by 3m slab",
+          marketStandard: "eu",
+          unitSystem: "metric",
+          turnstileToken: "valid-token",
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(errRes.status).toBe(403);
+    expect(kv.store.get(`quota:ai:day:${day}`)).toBeUndefined();
   });
 
   it("adds CSP and HSTS headers to /q/:id and prevents re-approving an approved quote", async () => {
