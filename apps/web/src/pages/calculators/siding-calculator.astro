@@ -14,6 +14,14 @@ const faqs = [
     q: "How does Rookberry calculate triangular gable peaks?",
     a: "Each gable peak is calculated as 0.5 × gable span × peak height and added to your rectangular wall facade before subtracting windows and doors.",
   },
+  {
+    q: "Why should I add rainscreen furring strips behind exterior cladding?",
+    a: "Vertical furring strips at 16\" (400 mm) OC create a ventilated drainage cavity behind fiber cement or timber cladding, extending paint life and preventing trapped moisture against the WRB housewrap.",
+  },
+  {
+    q: "What trim accessories are included in the siding takeoff?",
+    a: "Depending on material type, the takeoff adds starter strips, outside/inside corner posts, window/door J-channel trim, housewrap rolls, and optional ventilated furring strips or continuous rigid foam sheathing.",
+  },
 ];
 
 const jsonLd = [
@@ -50,9 +58,9 @@ const jsonLd = [
   <SidingStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-6">
+      <div class="surface-card space-y-4 p-6 lg:col-span-6">
         <h2 class="text-lg font-bold text-[var(--text-primary)]">Siding &amp; Cladding Coverage Standards</h2>
-        <table class="mt-3 w-full text-left text-xs">
+        <table class="w-full text-left text-xs">
           <thead class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
             <tr>
               <th class="py-2 pr-3 font-semibold">Material</th>
@@ -61,12 +69,16 @@ const jsonLd = [
             </tr>
           </thead>
           <tbody class="font-mono-num divide-y divide-[var(--border-structural)] text-[var(--text-primary)]">
-            <tr><td class="py-2 pr-3">US Vinyl Lap Siding</td><td class="py-2 pr-3">2-Square Carton</td><td class="py-2">200 sq ft (18.58 m²)</td></tr>
-            <tr><td class="py-2 pr-3">US Fiber Cement (8-1/4" × 12')</td><td class="py-2 pr-3">Single Plank</td><td class="py-2">7.0 sq ft (0.65 m²)</td></tr>
-            <tr><td class="py-2 pr-3">UK/EU Timber Shiplap (3.6 m)</td><td class="py-2 pr-3">Single Board</td><td class="py-2">0.50 m² net exposure</td></tr>
-            <tr><td class="py-2 pr-3">Housewrap / Membrane</td><td class="py-2 pr-3">1 Roll</td><td class="py-2">900 sq ft / 75 m²</td></tr>
+            <tr><td class="py-2 pr-3 font-sans">US Vinyl Lap Siding</td><td class="py-2 pr-3">2-Square Carton</td><td class="py-2">200 sq ft (18.58 m²)</td></tr>
+            <tr><td class="py-2 pr-3 font-sans">US Fiber Cement (8-1/4" × 12')</td><td class="py-2 pr-3">Single Plank</td><td class="py-2">7.0 sq ft (0.65 m²)</td></tr>
+            <tr><td class="py-2 pr-3 font-sans">UK/EU Timber Shiplap (3.6 m)</td><td class="py-2 pr-3">Single Board</td><td class="py-2">0.50 m² net exposure</td></tr>
+            <tr><td class="py-2 pr-3 font-sans">Housewrap / Membrane</td><td class="py-2 pr-3">1 Roll</td><td class="py-2">900 sq ft / 75 m²</td></tr>
           </tbody>
         </table>
+        <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+          <a href="/calculators/wall-framing-calculator">Wall Framing Calculator</a>
+          <a href="/calculators/insulation-calculator">Insulation Calculator</a>
+        </div>
       </div>
 
       <div class="surface-card p-6 lg:col-span-6">

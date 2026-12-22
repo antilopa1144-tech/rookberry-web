@@ -14,6 +14,14 @@ const faqs = [
     q: "Does this calculator support both US AWG and European IEC mm²?",
     a: "Yes. Switch between US (NEC 14 AWG to 4/0 AWG, 120V/240V) and UK/EU (IEC 1.5 mm² to 95 mm², 230V/400V) using the top region selector or ?region=eu URL parameter.",
   },
+  {
+    q: "Why does copper allow smaller cross-sections than aluminum?",
+    a: "Copper has lower electrical resistivity (~0.0172 Ω·mm²/m vs. ~0.0282 Ω·mm²/m for aluminum at 20°C), so an aluminum conductor requires a larger size to carry the same current without exceeding temperature or voltage-drop limits.",
+  },
+  {
+    q: "When should I apply ambient temperature derating?",
+    a: "Whenever conductors run through hot attics, sunlit conduits, boiler rooms, or bundled trays above the 30°C reference ambient, ampacity decreases and you must step up to the next larger wire gauge and verify breaker protection.",
+  },
 ];
 
 const jsonLd = [
@@ -49,7 +57,42 @@ const jsonLd = [
 >
   <WireGaugeStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Voltage Drop Formula &amp; Common US / IEC Pairings</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          For single-phase circuits, resistive voltage drop is <span class="font-mono-num text-[var(--text-primary)]">Vdrop = 2 × L × I × ρ ÷ A</span> (two-way conductor length), and for three-phase circuits <span class="font-mono-num text-[var(--text-primary)]">√3 × L × I × ρ ÷ A</span>. The studio checks both ampacity with ambient derating and resistive voltage drop along the full run.
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">US AWG</th>
+              <th class="py-2 pr-4 font-semibold">Cross-Section (mm²)</th>
+              <th class="py-2 pr-4 font-semibold">Closest IEC Size</th>
+              <th class="py-2 font-semibold">Common Circuit Role</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">14 AWG</td><td class="py-2 pr-4">2.08 mm²</td><td class="py-2 pr-4">1.5 mm² / 2.5 mm²</td><td class="py-2 font-sans">Lighting / light branch circuits</td></tr>
+            <tr><td class="py-2 pr-4">12 AWG</td><td class="py-2 pr-4">3.31 mm²</td><td class="py-2 pr-4">2.5 mm² / 4 mm²</td><td class="py-2 font-sans">General outlets / kitchen branches</td></tr>
+            <tr><td class="py-2 pr-4">10 AWG</td><td class="py-2 pr-4">5.26 mm²</td><td class="py-2 pr-4">6 mm²</td><td class="py-2 font-sans">Dryers, water heaters, small sub-feeds</td></tr>
+            <tr><td class="py-2 pr-4">6 AWG</td><td class="py-2 pr-4">13.3 mm²</td><td class="py-2 pr-4">10 mm² / 16 mm²</td><td class="py-2 font-sans">Ranges, EV chargers, garage sub-panels</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-[var(--text-secondary)]">
+        Planning reference only — always verify insulation rating, bundling factors, breaker curve, and local electrical code (NEC / BS 7671 / VDE) with a licensed electrician.
+      </p>
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/calculators/hvac-btu-calculator">HVAC Load &amp; Breaker Estimator</a>
+        <a href="/tools/lighting-layout-calculator">Recessed Lighting Layout Planner</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
       <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
       <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
         {faqs.map((faq) => (
@@ -60,4 +103,5 @@ const jsonLd = [
         ))}
       </dl>
     </section>
+  </div>
 </WorkspaceLayout>

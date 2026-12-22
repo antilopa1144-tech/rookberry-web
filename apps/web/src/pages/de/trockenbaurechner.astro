@@ -14,6 +14,14 @@ const faqs = [
     q: "Welche Spachtelqualität (Q1–Q4) wird für Streiflicht oder Tapezieren gebraucht?",
     a: "Q2 reicht für Raufaser und dicke Tapeten, Q3 eignet sich für matte Farben und feines Vlies, Q4 für glatte Spachteltechniken oder Streiflicht.",
   },
+  {
+    q: "Wann sind grüne GKBI-Platten statt Standard-GKB nötig?",
+    a: "Im Badezimmer, Hauswirtschaftsraum und anderen häuslichen Feuchträumen kommen imprägnierte GKBI-Platten zum Einsatz, bei erhöhtem Brandschutz GKF (rot).",
+  },
+  {
+    q: "Welcher Ständerabstand (CW/UW) gilt im Trockenbau?",
+    a: "Üblich sind 625 mm (passend zum 1250-mm-Plattenraster) oder 400 mm bei höheren Lasten und Deckenbekleidungen.",
+  },
 ];
 
 const jsonLd = [
@@ -34,21 +42,43 @@ const jsonLd = [
 <WorkspaceLayout
   lang="de"
   title={`Trockenbaurechner (GKB 1250×2000 mm & Spachtel Q1–Q4) — ${SITE_CONFIG.name}`}
-  description="Kostenloser Trockenbaurechner nach DIN 18181: Berechne Gipskartonplatten (1250×2000 mm), Fugenfüller Q1–Q4, Bewehrungsband, Schrauben und Aussparungen."
+  description="Kostenloser Trockenbaurechner nach DIN 18181: Berechnen Sie Gipskartonplatten (1250×2000 mm), Fugenfüller Q1–Q4, Bewehrungsband, Schrauben und Aussparungen."
   canonicalPath="/de/trockenbaurechner"
   discipline="Trockenbau & Innenausbau"
   heading="Trockenbaurechner: Gipskartonplatten, CW/UW & Q1–Q4"
-  subtitle="Berechne Plattenanzahl (1250×2000 mm oder 1250×2600 mm), Schnellbauschrauben, Spachtelmasse nach Qualitätsstufe und Verlegeplan als A4-PDF."
+  subtitle="Berechnen Sie Plattenanzahl (1250×2000 mm oder 1250×2600 mm), Schnellbauschrauben, Spachtelmasse nach Qualitätsstufe und Verlegeplan als A4-PDF."
   jsonLd={jsonLd}
 >
   <DrywallStudio initialMarket="eu" client:load />
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Plattenmaße &amp; Qualitätsstufen Q1–Q4 nach DIN</h2>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Plattenmaße &amp; Qualitätsstufen Q1–Q4 nach DIN 18181</h2>
       <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Die handliche Einmannplatte im Baumarkt misst 1250 × 2000 mm (2,5 m²), raumhohe GKB-Platten messen 1250 × 2600 mm. Im Badezimmer wird imprägniertes GKBI (Grün) eingesetzt. Alle deutschen Tools im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Rechner-Hub (/de)</a>.
+        Die Berechnung arbeitet exakt in Millimetern, zieht Türen und Fenster ab und rundet erst an der Verpackungseinheit (Platten, Schraubenkartons, Spachtelsäcke) nach oben.
       </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Plattenformat</th>
+              <th class="py-2 pr-4 font-semibold">Fläche / Platte</th>
+              <th class="py-2 pr-4 font-semibold">Platten / 20 m² (+10 %)</th>
+              <th class="py-2 font-semibold">Einsatzbereich</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">1250 × 2000 mm</td><td class="py-2 pr-4">2,50 m²</td><td class="py-2 pr-4">9 Platten</td><td class="py-2 font-sans">Einmannplatte, Dachausbau &amp; Renovierung</td></tr>
+            <tr><td class="py-2 pr-4">1250 × 2600 mm</td><td class="py-2 pr-4">3,25 m²</td><td class="py-2 pr-4">7 Platten</td><td class="py-2 font-sans">Raumhohe Wände mit weniger Querfugen</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/de">Deutscher Rechner-Hub (/de)</a>
+        <a href="/de/betonrechner">Betonrechner</a>
+        <a href="/de/fliesenrechner">Fliesenrechner</a>
+        <a href="/templates/de-trockenbau-ausbau-wohnraum-1250x2000">Beispiel: Wohnraum-Ausbau 1250×2000</a>
+      </div>
     </section>
     <FaqSection heading="Häufige Fragen zum Trockenbau" faqs={faqs} />
   </div>

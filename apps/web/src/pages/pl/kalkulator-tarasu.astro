@@ -1,0 +1,115 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DeckStudio from "../../components/studio/DeckStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
+
+const faqs = [
+  {
+    q: "Jaki rozstaw legarów przyjąć pod taras z deski kompozytowej WPC i modrzewia?",
+    a: "Pod deski kompozytowe WPC stosuje się zazwyczaj rozstaw osiowy maksymalnie 400 mm (dla cieńszych profili lub montażu pod kątem nawet 300–350 mm). Przy grubym modrzewiu europejskim, syberyjskim lub drewnie egzotycznym standardem jest 400–500 mm.",
+  },
+  {
+    q: "Jaką szczelinę dylatacyjną zostawić między deskami tarasowymi?",
+    a: "Zostaw 5–7 mm szczeliny między sąsiednimi deskami oraz min. 10–15 mm dylatacji przy ścianach i stałych przeszkodach. Umożliwia to swobodną pracę termiczną lub wilgotnościową materiału oraz szybkie odprowadzanie wody deszczowej.",
+  },
+  {
+    q: "Jaki zapas desek doliczyć na przycinanie i odpady?",
+    a: "Dla prostego tarasu prostokątnego planuje się 8–10% zapasu na docinki końcowe i ewentualne wady pojedynczych sztuk. Przy montażu pod kątem 45°, wycięciach wokół schodów lub słupów lepiej przyjąć 12–15%.",
+  },
+  {
+    q: "Czy legary trzeba układać ze spadkiem od ściany budynku?",
+    a: "Tak — zaleca się spadek 1,5–2% (15–20 mm na każdy metr) od elewacji na zewnątrz, równolegle do ryflowania desek, aby woda opadowa nie zalegała w rowkach ani przy izolacji cokołu.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Kalkulator Tarasu 3D (Deski WPC, Modrzew i Legary w m)",
+    inLanguage: "pl",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/pl/kalkulator-tarasu`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
+---
+
+<WorkspaceLayout
+  lang="pl"
+  title={`Kalkulator Tarasu 3D (Deski WPC, Modrzew, Legary i Klipsy) — ${SITE_CONFIG.name}`}
+  description="Darmowy kalkulator tarasu w jednostkach metrycznych: oblicz liczbę desek WPC lub modrzewiowych, długość legarów, ilość klipsów montażowych, wkrętów ze stali nierdzewnej i zapas na docinki z przekrojem 3D."
+  canonicalPath="/pl/kalkulator-tarasu"
+  discipline="Drewno i Tarasy 3D"
+  heading="Kalkulator Tarasu: Deski WPC, Legary i Klipsy (m)"
+  subtitle="Policz dokładną liczbę desek tarasowych (WPC, modrzew, sosna impregnowana lub egzotyk), rozstaw legarów nośnych, wkręty nierdzewne oraz odpady — z widokiem 3D i eksportem PDF A4."
+  jsonLd={jsonLd}
+>
+  <DeckStudio initialMarket="eu" client:load />
+
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Rozstaw legarów, dylatacje i zużycie materiału (standard UE)</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Wszystkie obliczenia w tle wykonywane są dokładnie w milimetrach, a zaokrąglanie w górę następuje dopiero przy pełnych sztukach handlowych (deski, legary, paczki klipsów i pudełka wkrętów). Przed montażem sprawdź kartę techniczną producenta desek — przekrój profilu i sposób podparcia mogą wymagać gęstszego rusztu.
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Materiał poszycia</th>
+              <th class="py-2 pr-4 font-semibold">Rozstaw legarów</th>
+              <th class="py-2 pr-4 font-semibold">Szczelina między deskami</th>
+              <th class="py-2 font-semibold">Łączniki i uwagi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">Deska kompozytowa WPC</td>
+              <td class="py-2 pr-4">350–400 mm</td>
+              <td class="py-2 pr-4">5–6 mm</td>
+              <td class="py-2 font-sans">Klipsy ukryte + dylatacja czołowa wg producenta</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">Modrzew / Sosna impregnowana</td>
+              <td class="py-2 pr-4">400–500 mm</td>
+              <td class="py-2 pr-4">6–7 mm</td>
+              <td class="py-2 font-sans">Wkręty A2/A4 5×60 mm, przekładki wentylacyjne</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4 font-sans font-semibold">Drewno egzotyczne (np. Bangkirai)</td>
+              <td class="py-2 pr-4">400–450 mm</td>
+              <td class="py-2 pr-4">5–7 mm</td>
+              <td class="py-2 font-sans">Obowiązkowe nawiercanie wstępne, wkręty A4</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="pt-2 text-sm font-bold text-[var(--text-primary)]">Praktyczne wskazówki montażowe na zewnątrz</h3>
+      <ul class="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <li>
+          <strong class="text-[var(--text-primary)]">Wsporniki i podbudowa:</strong> na gruncie rodzimym taras najczęściej opiera się na słupkach betonowych (punktach fundamentowych) lub na zagęszczonym tłuczniu z bloczkami i regulowanymi wspornikami tarasowymi.
+        </li>
+        <li>
+          <strong class="text-[var(--text-primary)]">Łączenie czołowe desek:</strong> na styku końców dwóch desek zawsze układaj podwójny legar, aby każda końcówka miała osobne podparcie i własny klips lub parę wkrętów.
+        </li>
+        <li>
+          <strong class="text-[var(--text-primary)]">Korozja i garbniki:</strong> do modrzewia syberyjskiego, dębu i gatunków egzotycznych używaj wyłącznie wkrętów ze stali nierdzewnej A2 (lub A4 w pobliżu basenów i stref nadmorskich), aby uniknąć czarnych przebarwień wokół łbów.
+        </li>
+      </ul>
+
+      <div class="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/pl">Polskie centrum kalkulatorów (/pl)</a>
+        <a href="/pl/kalkulator-betonu">Kalkulator betonu (słupki i płyta)</a>
+        <a href="/pl/kalkulator-plytek">Kalkulator płytek 3D</a>
+        <a href="/pl/kalkulator-gk">Kalkulator płyt GK</a>
+      </div>
+    </section>
+    <FaqSection heading="Najczęstsze pytania o budowę tarasu" faqs={faqs} />
+  </div>
+</WorkspaceLayout>

@@ -14,6 +14,14 @@ const faqs = [
     q: "Wie viel Fliesenkleber benötigt man pro Quadratmeter?",
     a: "Je nach Zahnung (8–10 mm) und Untergrund liegt der Verbrauch bei rund 4 bis 5 kg Flexkleber C2 pro m².",
   },
+  {
+    q: "Warum sollte man bei Großformat-Feinsteinzeug im Buttering-Floating-Verfahren kleben?",
+    a: "Bei Platten ab etwa 600 mm Kantenlänge sorgt beidseitiger Kleberauftrag (auf Untergrund und Fliesenrückseite) für vollflächige Bettung ohne Hohlstellen und reduziert Bruchgefahr.",
+  },
+  {
+    q: "Wie wird die benötigte Anzahl Fliesenpakete gerundet?",
+    a: "Die Gesamtfläche inklusive Verschnitt wird exakt durch den m²-Inhalt je Karton geteilt und erst am Ende auf ganze Pakete aufgerundet.",
+  },
 ];
 
 const jsonLd = [
@@ -45,10 +53,29 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Welcher Verschnitt beim Fliesenlegen ist sinnvoll?</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Für gerade Verlegung (Kreuzfuge) genügen oft 8–10 % Verschnitt; im Halb- oder Drittelverband sowie bei Großformat-Feinsteinzeug (z. B. 600×300 mm) empfiehlt sich eine Reserve von 10–15 %, bei 45° diagonal bis zu 15–18 %. Alle weiteren deutschen Bau-Studios findest du im <a href="/de" class="font-semibold text-[var(--accent-blueprint)] underline">Deutschen Hub (/de)</a>.
-      </p>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Verschnitt &amp; Kleberverbrauch nach Verlegemuster</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Verlegemuster</th>
+              <th class="py-2 pr-4 font-semibold">Empfohlener Verschnitt</th>
+              <th class="py-2 font-semibold">Zahnung / Kleber</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Kreuzfuge (gerade)</td><td class="py-2 pr-4">8–10 %</td><td class="py-2">8 mm (~4 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Halb- / Drittelverband</td><td class="py-2 pr-4">10–12 %</td><td class="py-2">8–10 mm (~4,5 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Diagonal 45° / Großformat</td><td class="py-2 pr-4">12–18 %</td><td class="py-2">10 mm + Rückseite (~5 kg/m²)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/de">Deutscher Hub (/de)</a>
+        <a href="/de/betonrechner">Betonrechner</a>
+        <a href="/de/trockenbaurechner">Trockenbaurechner</a>
+        <a href="/templates/3x4m-european-bathroom-tile-metric">Beispiel: 3×4 m Bad-Fliesen</a>
+      </div>
     </section>
     <FaqSection heading="Häufige Fragen zum Fliesenrechner" faqs={faqs} />
   </div>

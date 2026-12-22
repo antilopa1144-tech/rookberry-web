@@ -14,6 +14,14 @@ const faqs = [
     q: "How does smart paint container packaging save money?",
     a: "Instead of telling you \"Buy 1.21 gallons\" (which forces buying 2 full gallons), our packaging engine picks the cheapest low-waste combination like 1 × 1 gal + 1 × 1 qt (or 2.5 L + 1 L in UK/EU).",
   },
+  {
+    q: "Should I apply primer before two finish coats?",
+    a: "Bare drywall, heavy repairs, glossy surfaces, and drastic dark-to-light color changes need a dedicated primer (PVA drywall, stain-blocking, or bonding) so the topcoat cures evenly without flashing.",
+  },
+  {
+    q: "Are doors and windows automatically deducted from wall paint area?",
+    a: "Yes. Standard door and window openings are deducted from gross wall area before applying coat count, texture multiplier, and your selected waste scenario.",
+  },
 ];
 
 const jsonLd = [
@@ -49,7 +57,38 @@ const jsonLd = [
 >
   <PaintStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Surface Texture Multipliers &amp; Container Sizes</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          Interior paint volume scales with net painted surface area (<span class="font-mono-num text-[var(--text-primary)]">Walls − Openings + Optional Ceiling</span>), number of coats (1–3), and wall porosity before our container packer selects the lowest-leftover combination of store cans.
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Wall Texture</th>
+              <th class="py-2 pr-4 font-semibold">Demand Multiplier</th>
+              <th class="py-2 font-semibold">Typical Surfaces</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Smooth</td><td class="py-2 pr-4">1.00×</td><td class="py-2 font-sans">Primed drywall, smooth plaster</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Textured</td><td class="py-2 pr-4">1.15× (+15%)</td><td class="py-2 font-sans">Orange peel, knockdown, light stipple</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Porous</td><td class="py-2 pr-4">1.30× (+30%)</td><td class="py-2 font-sans">Raw masonry, heavy stucco, bare skim coat</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/templates/16x20-bonus-room-paint-primer">16×20 ft Paint &amp; Primer Template</a>
+        <a href="/calculators/drywall-calculator">Drywall &amp; Mud Calculator</a>
+        <a href="/calculators/wallpaper-calculator">Wallpaper Roll Calculator</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
       <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
       <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
         {faqs.map((faq) => (
@@ -60,4 +99,5 @@ const jsonLd = [
         ))}
       </dl>
     </section>
+  </div>
 </WorkspaceLayout>

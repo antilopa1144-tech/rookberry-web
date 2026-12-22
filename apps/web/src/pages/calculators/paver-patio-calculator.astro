@@ -14,6 +14,14 @@ const faqs = [
     q: "How much extra waste should I add for herringbone vs. running-bond pavers?",
     a: "Running-bond and basketweave layouts need about 8%–10% extra cuts, whereas 45-degree herringbone requires around 14%–18% allowance for angled edge cuts.",
   },
+  {
+    q: "How much polymeric joint sand does a paver patio need?",
+    a: "Standard 50 lb (22.7 kg) polymeric sand bags cover roughly 60–85 sq ft (~5.5–8 m²) for tight-joint pavers and 25–45 sq ft for wide cobblestone joints; mist lightly after compacting and sweeping clean.",
+  },
+  {
+    q: "Why do I need edge restraint strips around interlocking pavers?",
+    a: "Plastic or aluminum snap-edge restraints spiked into the compacted gravel base prevent outer paver courses from creeping laterally under foot or vehicle loads and opening the joints.",
+  },
 ];
 
 const jsonLd = [
@@ -49,7 +57,33 @@ const jsonLd = [
 >
   <PaverPatioStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Excavation Depth &amp; Paver Sub-Base Layers</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Load Class</th>
+              <th class="py-2 pr-4 font-semibold">Compacted Base</th>
+              <th class="py-2 pr-4 font-semibold">Bedding Sand</th>
+              <th class="py-2 font-semibold">Total Dig (60 mm Paver)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Pedestrian Patio</td><td class="py-2 pr-4">100 mm (4")</td><td class="py-2 pr-4">25 mm (1")</td><td class="py-2">~185 mm (7-1/4")</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Residential Driveway</td><td class="py-2 pr-4">150–200 mm (6–8")</td><td class="py-2 pr-4">25 mm (1")</td><td class="py-2">~235–285 mm (9–11")</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/templates/12x16-paver-patio-gravel-sand">12×16 ft Paver Patio Template</a>
+        <a href="/templates/herringbone-paver-walkway-200sqft">Herringbone Walkway Template</a>
+        <a href="/calculators/mulch-gravel-calculator">Mulch &amp; Gravel Calculator</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
       <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
       <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
         {faqs.map((faq) => (
@@ -60,4 +94,5 @@ const jsonLd = [
         ))}
       </dl>
     </section>
+  </div>
 </WorkspaceLayout>

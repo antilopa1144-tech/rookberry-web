@@ -14,6 +14,14 @@ const faqs = [
     q: "How far apart should hidden gutter hangers be spaced?",
     a: "Space hidden fascia screw-in hangers every 24 inches (600 mm) on center, plus extra brackets near mitered corners and downspout drop outlets.",
   },
+  {
+    q: "When should I upsize from 5-inch K-style to 6-inch K-style gutters?",
+    a: "Upgrade to 6-inch K-style (about 2.4 L/s per outlet vs. 1.4 L/s for 5-inch) on steep pitches, metal roofs with fast runoff, or long unbroken eaves in heavy storm regions.",
+  },
+  {
+    q: "What slope should rain gutters have toward the downspout?",
+    a: "A gentle continuous slope of roughly 1/4 inch per 10 feet (~2 mm per meter) drains standing water cleanly without looking visibly crooked against the fascia line.",
+  },
 ];
 
 const jsonLd = [
@@ -49,15 +57,47 @@ const jsonLd = [
 >
   <GutterStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-      {faqs.map((faq) => (
-        <div>
-          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
-        </div>
-      ))}
-    </dl>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Gutter Profile Flow Thresholds &amp; Stock Lengths</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          Downspout count takes the larger requirement of maximum run spacing (<span class="font-mono-num text-[var(--text-primary)]">11 m / ~36 ft</span> per drop) or storm catchment flow divided by the selected profile's reference capacity. Stock sections default to <span class="font-mono-num text-[var(--text-primary)]">10 ft</span> (US) or <span class="font-mono-num text-[var(--text-primary)]">3.0 m</span> (UK/EU).
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Profile</th>
+              <th class="py-2 pr-4 font-semibold">Ref. Flow / Outlet</th>
+              <th class="py-2 pr-4 font-semibold">Hanger Spacing</th>
+              <th class="py-2 font-semibold">Best Fit</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">5" K-Style</td><td class="py-2 pr-4">1.40 L/s (~22 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Standard single-family eaves</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Half-Round</td><td class="py-2 pr-4">1.55 L/s (~25 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Historic / EU zinc &amp; PVC roofs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">6" K-Style</td><td class="py-2 pr-4">2.40 L/s (~38 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Steep, metal, or heavy-rain roofs</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/templates/44ft-gable-roof-gutter-sizing">44 ft Gable Roof Gutter Template</a>
+        <a href="/calculators/roofing-calculator">Roofing &amp; Shingle Calculator</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </div>
 </WorkspaceLayout>

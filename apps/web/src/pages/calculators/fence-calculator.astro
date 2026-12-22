@@ -14,6 +14,14 @@ const faqs = [
     q: "How many pickets do I need for a 100-foot privacy fence?",
     a: "Using standard 5-1/2\" wide dog-ear pickets (nominal 1×6) with 1/8\" gaps, 100 linear feet takes ~214 pickets before a 10% cull allowance (~236 pickets total).",
   },
+  {
+    q: "How deep should fence posts be buried?",
+    a: "A common rule is burying 1/3 of the total post length (about 24\"–30\" for a 6 ft fence, or below the local frost line) over ~4\" (100 mm) of crushed gravel for bottom drainage.",
+  },
+  {
+    q: "Are gate openings subtracted from picket counts?",
+    a: "Yes. When gates fit inside the selected fence run, gate widths are separated cleanly so pickets, rails, and gate hardware (hinges, latch) are tallied accurately.",
+  },
 ];
 
 const jsonLd = [
@@ -49,7 +57,34 @@ const jsonLd = [
 >
   <FenceStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Post Spacing &amp; Fence Material Reference</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Fence Style</th>
+              <th class="py-2 pr-4 font-semibold">Typical Post Spacing</th>
+              <th class="py-2 font-semibold">Concrete / Post</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">6 ft Privacy / Dog-Ear</td><td class="py-2 pr-4">6–8 ft (1.8–2.4 m)</td><td class="py-2">2–3 bags (60 lb / 20 kg)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Shadowbox / Board-on-Board</td><td class="py-2 pr-4">6–8 ft (1.8–2.4 m)</td><td class="py-2">2–3 bags (60 lb / 20 kg)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">4 ft Spaced Picket</td><td class="py-2 pr-4">8 ft (2.4 m)</td><td class="py-2">1–2 bags (60 lb / 20 kg)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Gate Hinge / Latch Posts</td><td class="py-2 pr-4">Opening width</td><td class="py-2">3 bags + gravel drainage base</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/templates/100ft-cedar-privacy-fence">100 ft Cedar Privacy Fence Template</a>
+        <a href="/templates/150ft-horizontal-privacy-fence-uk">150 ft Horizontal Fence Template (UK)</a>
+        <a href="/calculators/concrete-calculator">Concrete Calculator</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
       <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
       <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
         {faqs.map((faq) => (
@@ -60,4 +95,5 @@ const jsonLd = [
         ))}
       </dl>
     </section>
+  </div>
 </WorkspaceLayout>

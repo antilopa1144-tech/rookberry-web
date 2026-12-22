@@ -1,0 +1,115 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import DrywallStudio from "../../components/studio/DrywallStudio.svelte";
+import FaqSection from "../../components/FaqSection.astro";
+import { buildFaqSchema } from "../../lib/seo-schema";
+
+const faqs = [
+  {
+    q: "Jaką powierzchnię kryje standardowa płyta kartonowo-gipsowa w Polsce?",
+    a: "Najpopularniejsza płyta budowlana ma szerokość 1200 mm: format 1200 × 2000 mm daje dokładnie 2,40 m², 1200 × 2600 mm to 3,12 m², a 1200 × 2500 mm odpowiada 3,00 m². Warianty 1250 mm również występują w niektórych systemach niemieckich (DIN).",
+  },
+  {
+    q: "Kiedy wybrać zieloną płytę GKBI (H2) zamiast zwykłej białej?",
+    a: "Zielona płyta impregnowana H2/GKBI jest przeznaczona do łazienek, pralni i kuchni o podwyższonej wilgotności powietrza. Przy zabudowach o podwyższonych wymaganiach przeciwpożarowych stosuje się płyty czerwone/różowe GKF (DF), a w miejscach narażonych na wilgoć i ogień jednocześnie — płyty GKFI (DFH2).",
+  },
+  {
+    q: "Jaki rozstaw profili CW/UW stosuje się przy ściankach działowych GK?",
+    a: "Dla płyt o szerokości 1200 mm standardowy rozstaw osiowy słupków CW wynosi 600 mm (lub 400 mm na poddaszach, przy sufitach podwieszanych i ścianach o większym obciążeniu oraz pod okładzinę z płytek ceramicznych).",
+  },
+  {
+    q: "Co oznaczają standardy szpachlowania Q1–Q4?",
+    a: "Q1 to podstawowe wypełnienie spoin i łbów wkrętów pod zabudowy techniczne. Q2 wystarcza pod grube tapety i płytki, Q3 zapewnia gładką powierzchnię pod farby matowe, a Q4 oznacza całopowierzchniowe szpachlowanie pod światło boczne i farby z połyskiem.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Kalkulator Płyt GK (1200×2000 / 1200×2600 mm, Profile CW/UW, Q1–Q4)",
+    inLanguage: "pl",
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any",
+    url: `${SITE_CONFIG.url}/pl/kalkulator-gk`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+  buildFaqSchema(faqs),
+];
+---
+
+<WorkspaceLayout
+  lang="pl"
+  title={`Kalkulator Płyt GK (Karton-Gips 1200×2600 mm, Masa Q1–Q4) — ${SITE_CONFIG.name}`}
+  description="Darmowy kalkulator suchej zabudowy (płyt kartonowo-gipsowych): policz liczbę płyt GK 1200×2000 i 1200×2600 mm, profile CW/UW, masę szpachlową Q1–Q4, taśmę zbrojącą, wkręty i odliczenia otworów drzwiowych i okiennych."
+  canonicalPath="/pl/kalkulator-gk"
+  discipline="Sucha Zabudowa i Płyty GK"
+  heading="Kalkulator Płyt GK: Arkusze, Wkręty i Masa Q1–Q4"
+  subtitle="Oblicz liczbę płyt kartonowo-gipsowych (1200×2000, 1200×2600 lub 1250×2000 mm), masę szpachlową według standardu Q1–Q4, taśmę do spoin oraz wkręty po odjęciu okien i drzwi — z eksportem PDF A4."
+  jsonLd={jsonLd}
+>
+  <DrywallStudio initialMarket="eu" client:load />
+
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Formaty płyt kartonowo-gipsowych i poziomy szpachlowania Q1–Q4</h2>
+      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+        Kalkulator liczy geometrię w milimetrach, odejmuje otwory drzwiowe i okienne oraz zaokrągla wynik wyłącznie w górę do pełnych arkuszy, rolek taśmy, kartonów wkrętów i worków masy szpachlowej. W polu konfiguracji możesz łatwo dopasować wymiar arkusza do lokalnego składu budowlanego.
+      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Format płyty GK</th>
+              <th class="py-2 pr-4 font-semibold">Powierzchnia arkusza</th>
+              <th class="py-2 pr-4 font-semibold">Na 20 m² (+10% zapasu)</th>
+              <th class="py-2 font-semibold">Typowe zastosowanie</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr>
+              <td class="py-2 pr-4">1200 × 2000 mm</td>
+              <td class="py-2 pr-4">2,40 m²</td>
+              <td class="py-2 pr-4">10 płyt</td>
+              <td class="py-2 font-sans">Remonty mieszkań, poddasza i łatwy transport</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4">1200 × 2600 mm</td>
+              <td class="py-2 pr-4">3,12 m²</td>
+              <td class="py-2 pr-4">8 płyt</td>
+              <td class="py-2 font-sans">Pełna wysokość ściany bez spoin poprzecznych</td>
+            </tr>
+            <tr>
+              <td class="py-2 pr-4">1250 × 2000 mm</td>
+              <td class="py-2 pr-4">2,50 m²</td>
+              <td class="py-2 pr-4">9 płyt</td>
+              <td class="py-2 font-sans">Alternatywny format systemowy (rozstaw 625 mm)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="pt-2 text-sm font-bold text-[var(--text-primary)]">Dobra praktyka przy spoinowaniu i wkrętach</h3>
+      <ul class="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <li>
+          <strong class="text-[var(--text-primary)]">Rozmieszczenie spoin:</strong> przesuwaj styki sąsiednich płyt o co najmniej jedno pole profili (mijanka), a przy nadprożach drzwi i parapetach unikaj spoin w osi krawędzi otworu — wycinaj płyty w kształt litery L.
+        </li>
+        <li>
+          <strong class="text-[var(--text-primary)]">Wkręty do GK:</strong> przy jednowarstwowym poszyciu na profilach stalowych stosuje się wkręty fosfatowane 3,5 × 25 mm co 20–25 cm na ścianach i co 15–17 cm na sufitach; w drugiej warstwie płyt — 3,5 × 35 mm.
+        </li>
+        <li>
+          <strong class="text-[var(--text-primary)]">Taśmy wzmacniające:</strong> do spoin fabrycznych i ciętych w narożnikach najlepiej sprawdza się taśma papierowa lub z włókna szklanego (flizelina) zatapiana w masie konstrukcyjnej, a w kątach zewnętrznych aluminiowe lub kompozytowe listwy ochronne.
+        </li>
+      </ul>
+
+      <div class="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/pl">Polskie centrum kalkulatorów (/pl)</a>
+        <a href="/pl/kalkulator-betonu">Kalkulator betonu</a>
+        <a href="/pl/kalkulator-plytek">Kalkulator płytek 3D</a>
+        <a href="/pl/kalkulator-tarasu">Kalkulator tarasu</a>
+      </div>
+    </section>
+    <FaqSection heading="Najczęstsze pytania o płyty GK" faqs={faqs} />
+  </div>
+</WorkspaceLayout>

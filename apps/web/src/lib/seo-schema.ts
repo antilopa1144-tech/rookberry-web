@@ -89,12 +89,14 @@ const calculatorGroups: Array<Record<string, string> & { en: string }> = [
     de: "/de/terrassenrechner",
     fr: "/fr/calculateur-terrasse",
     es: "/es/calculadora-tarima",
+    pl: "/pl/kalkulator-tarasu",
   },
   {
     en: "/calculators/drywall-calculator",
     de: "/de/trockenbaurechner",
     fr: "/fr/calculateur-placo",
     es: "/es/calculadora-pladur",
+    pl: "/pl/kalkulator-gk",
   },
 ];
 

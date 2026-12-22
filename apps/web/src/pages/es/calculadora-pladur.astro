@@ -14,6 +14,14 @@ const faqs = [
     q: "¿Qué porcentaje de desperdicio se aplica en tabiquería seca?",
     a: "Para habitaciones rectangulares con pocos huecos basta un 10 %; en pasillos o trasdosados con muchas ventanas es preferible un 15 %.",
   },
+  {
+    q: "¿Cuándo usar placa hidrófuga (verde) o ignífuga?",
+    a: "En baños, cocinas y lavaderos se instala placa hidrófuga (H1/GKBI); en zonas de paso de humos o requisitos de resistencia al fuego se usa placa ignífuga.",
+  },
+  {
+    q: "¿Qué separación entre montantes se usa en pladur?",
+    a: "Lo más habitual son 600 mm en tabiques estándar y 400 mm en techos, cargas pesadas o revestimientos cerámicos.",
+  },
 ];
 
 const jsonLd = [
@@ -45,10 +53,28 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Medidas habituales de placa PYL y niveles Q1–Q4</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Las placas estándar de yeso laminado en España y UE suelen ser de 1200 × 2000 mm (2,4 m²) o 1200 × 2500 mm (3,0 m²), con montaje cada 400 o 600 mm entre montantes. Más calculadoras métricas en el <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">portal en español (/es)</a>.
-      </p>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Formatos de placa PYL y consumo por 20 m²</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[480px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Medida de placa</th>
+              <th class="py-2 pr-4 font-semibold">Superficie</th>
+              <th class="py-2 pr-4 font-semibold">Placas / 20 m² (+10 %)</th>
+              <th class="py-2 font-semibold">Uso común</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">1200 × 2000 mm</td><td class="py-2 pr-4">2,40 m²</td><td class="py-2 pr-4">10 placas</td><td class="py-2 font-sans">Reformas manejables y techos</td></tr>
+            <tr><td class="py-2 pr-4">1200 × 2500 mm</td><td class="py-2 pr-4">3,00 m²</td><td class="py-2 pr-4">8 placas</td><td class="py-2 font-sans">Tabiques completos sin junta horizontal</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/es">Portal en español (/es)</a>
+        <a href="/es/calculadora-hormigon">Calculadora de hormigón</a>
+        <a href="/es/calculadora-azulejos">Calculadora de azulejos</a>
+      </div>
     </section>
     <FaqSection heading="Preguntas frecuentes sobre pladur" faqs={faqs} />
   </div>

@@ -14,6 +14,14 @@ const faqs = [
     q: "Quelle quantité de colle C2 par m² ?",
     a: "En double encollage avec un peigne de 8 à 10 mm, prévoyez en moyenne 4 à 5 kg de mortier-colle par m².",
   },
+  {
+    q: "Pourquoi le double encollage est-il recommandé sur grand format ?",
+    a: "Au-delà de 30×30 cm (et systématiquement sur 60×60 ou lames imitation parquet), encoller le support et le dos du carreau garantit un transfert maximal sans vide d'air.",
+  },
+  {
+    q: "Le calculateur arrondit-il automatiquement aux cartons entiers ?",
+    a: "Oui. La surface nette majorée de la chute est divisée par le rendement d'un carton puis arrondie à l'unité supérieure pour la commande.",
+  },
 ];
 
 const jsonLd = [
@@ -45,10 +53,28 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Marge de découpe et double encollage</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Prévoyez 8 à 10 % de chute en pose droite et 12 à 15 % en pose décalée ou diagonale 45°. Pour les formats supérieurs à 30×30 cm, le double encollage avec un mortier-colle déformable C2S1 assure une adhérence optimale. Voir tous les outils sur <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">/fr</a>.
-      </p>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Marge de découpe et consommation de colle C2</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[480px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Pose</th>
+              <th class="py-2 pr-4 font-semibold">Marge de chute</th>
+              <th class="py-2 font-semibold">Peigne / Colle C2</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Pose droite</td><td class="py-2 pr-4">8–10 %</td><td class="py-2">8 mm (~4 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Décalée (1/2 ou 1/3)</td><td class="py-2 pr-4">10–12 %</td><td class="py-2">8–10 mm (~4,5 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Diagonale 45° / Grand format</td><td class="py-2 pr-4">12–18 %</td><td class="py-2">10 mm double encollage (~5 kg/m²)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/fr">Hub Français (/fr)</a>
+        <a href="/fr/calculateur-beton">Calculateur béton</a>
+        <a href="/templates/fr-carrelage-sejour-30m2-colle-c2">Exemple : séjour 30 m² colle C2</a>
+      </div>
     </section>
     <FaqSection heading="Questions fréquentes sur le carrelage" faqs={faqs} />
   </div>

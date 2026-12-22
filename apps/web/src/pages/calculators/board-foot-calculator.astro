@@ -13,6 +13,14 @@ const faqs = [
     q: "Nominal or actual dimensions?",
     a: "Use the billed size for cost. For physical volume enter measured dimensions. A board billed as 2 × 4 inches and 8 feet long is 5.33 BF. At a measured 1.5 × 3.5 inches the same piece contains 3.5 BF.",
   },
+  {
+    q: "How are hardwood quarter thicknesses (4/4, 6/4, 8/4) measured?",
+    a: "Hardwood yards bill rough-sawn lumber in quarters of an inch: 4/4 equals 1 inch nominal (about 13/16\" after surfacing), 5/4 is 1.25 inches, 6/4 is 1.5 inches, and 8/4 is 2 inches nominal before milling.",
+  },
+  {
+    q: "How much extra board footage should I order for waste?",
+    a: "This calculator compares 5% (tight, straight clear stock), 10% (recommended for standard furniture and trim), and 15% (safe for knots, grain matching, or cross-cut defects), rounding each line up to whole boards.",
+  },
 ] as const;
 const path = "/calculators/board-foot-calculator";
 ---
@@ -28,18 +36,66 @@ const path = "/calculators/board-foot-calculator";
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }, buildFaqSchema([...faqs])]}
 >
   <BoardFootStudio client:load />
-  <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
-    <div class="surface-card space-y-3 p-6 text-sm">
-      <h2 class="text-lg font-bold">{faqs[0].q}</h2>
-      <p>{faqs[0].a}</p>
-      <p>For ten 1 × 6 inch boards, each 8 feet long, the net volume is 1 × 6 × 8 ÷ 12 × 10 = 40 BF. With 10% extra, buy 11 boards or 44 BF. Multiply 44 BF by your supplier’s rate per board foot.</p>
-      <a class="underline" href="https://extension.psu.edu/valuing-standing-timber">Board foot definition at Penn State Extension</a>
-    </div>
-    <div class="surface-card space-y-3 p-6 text-sm">
-      <h2 class="text-lg font-bold">{faqs[1].q}</h2>
-      <p>{faqs[1].a}</p>
-      <p>This tally buys whole pieces of each size. If shorter parts can share a longer board, plan the cuts and kerf first.</p>
-      <div class="flex flex-wrap gap-4 font-semibold underline"><a href="/tools/cut-list-optimizer">Plan lumber cuts</a><a href="/tools/sheet-cut-optimizer">Plan plywood cuts</a></div>
-    </div>
-  </section>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Board Foot Reference Chart (Common Stock Sizes)</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          Formula: <span class="font-mono-num text-[var(--text-primary)]">BF = (Thickness in × Width in × Length ft) ÷ 12</span> (equivalent to <span class="font-mono-num text-[var(--text-primary)]">144 in³</span> or <span class="font-mono-num text-[var(--text-primary)]">0.0023597 m³</span>). For billed lumber orders use nominal/quarter dimensions; for shipping weight or finish volume use actual measured thickness and width.
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Board Size (Nominal)</th>
+              <th class="py-2 pr-4 font-semibold">8 ft Length</th>
+              <th class="py-2 pr-4 font-semibold">10 ft Length</th>
+              <th class="py-2 font-semibold">12 ft Length</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">4/4 × 6" (1 × 6)</td><td class="py-2 pr-4">4.00 BF</td><td class="py-2 pr-4">5.00 BF</td><td class="py-2">6.00 BF</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">4/4 × 8" (1 × 8)</td><td class="py-2 pr-4">5.33 BF</td><td class="py-2 pr-4">6.67 BF</td><td class="py-2">8.00 BF</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">2 × 4 (billed)</td><td class="py-2 pr-4">5.33 BF</td><td class="py-2 pr-4">6.67 BF</td><td class="py-2">8.00 BF</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">2 × 6 (billed)</td><td class="py-2 pr-4">8.00 BF</td><td class="py-2 pr-4">10.00 BF</td><td class="py-2">12.00 BF</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">8/4 × 8" (2 × 8)</td><td class="py-2 pr-4">10.67 BF</td><td class="py-2 pr-4">13.33 BF</td><td class="py-2">16.00 BF</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-1.5 text-sm font-bold text-[var(--text-primary)]">Rough-Sawn vs. S2S &amp; S4S Surfacing</h3>
+          <p>
+            Hardwood dealers tally board feet using the rough-sawn thickness before planing. Common milled targets are roughly <strong class="text-[var(--text-primary)]">13/16&quot;</strong> for 4/4 stock (about 3/4&quot; S4S), <strong class="text-[var(--text-primary)]">1 1/16&quot;</strong> for 5/4, <strong class="text-[var(--text-primary)]">1 5/16&quot;</strong> for 6/4, and <strong class="text-[var(--text-primary)]">1 3/4&quot;</strong> for 8/4 stock. If you order hit-and-miss planed lumber to flatten twisted boards yourself, budget an extra 10–15% thickness and width margin.
+          </p>
+        </div>
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <h3 class="mb-1.5 text-sm font-bold text-[var(--text-primary)]">Worked Example &amp; Metric Conversion</h3>
+          <p>
+            For a tabletop built from five <span class="font-mono-num text-[var(--text-primary)]">8/4 × 6&quot; × 7 ft</span> walnut boards, each board bills at <span class="font-mono-num text-[var(--text-primary)]">(2 × 6 × 7) ÷ 12 = 7.00 BF</span>, totaling <span class="font-mono-num text-[var(--text-primary)]">35.00 BF</span> net (<span class="font-mono-num text-[var(--text-primary)]">38.50 BF</span> with 10% allowance, rounded up to whole boards). In metric timber yards, <span class="font-mono-num text-[var(--text-primary)]">1 m³ ≈ 423.78 BF</span> (exact: <span class="font-mono-num text-[var(--text-primary)]">1 BF = 0.00235974 m³</span>). Enter your yard&apos;s own rate per BF or per board above to calculate project cost.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/tools/cut-list-optimizer">Plan 1D lumber cuts &amp; kerf</a>
+        <a href="/tools/sheet-cut-optimizer">Plan 2D plywood cuts</a>
+        <a href="https://extension.psu.edu/valuing-standing-timber" target="_blank" rel="noopener">Board foot definition (Penn State Extension)</a>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </div>
 </WorkspaceLayout>

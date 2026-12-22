@@ -18,6 +18,10 @@ const faqs = [
     q: "How heavy is 1 cubic yard of crushed gravel or topsoil?",
     a: "Crushed gravel averages ~1.35 to 1.45 US tons (1,600 kg/m³) per cubic yard, screened topsoil is ~1.05 US tons/yd³, and dry hardwood mulch is much lighter at ~0.30 US tons/yd³.",
   },
+  {
+    q: "When is bulk delivery cheaper than bagged mulch or stone?",
+    a: "Once a bed exceeds roughly 1.5–2 cubic yards (20–27 bags of 2 cu ft mulch or ~60 bags of 50 lb gravel), compare your local landscape yard's bulk dump-truck quote plus delivery fee against individual store bags.",
+  },
 ];
 
 const jsonLd = [
@@ -54,7 +58,7 @@ const jsonLd = [
   <LandscapeStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-7 space-y-4">
+      <div class="surface-card space-y-4 p-6 lg:col-span-7">
         <h2 class="text-lg font-bold text-[var(--text-primary)]">
           Coverage per Cubic Yard (27 cu ft) by Depth
         </h2>
@@ -74,6 +78,16 @@ const jsonLd = [
               <tr><td class="py-2 pr-4">6" (150 mm)</td><td class="py-2 pr-4">54 sq ft</td><td class="py-2">6.7 m²</td></tr>
             </tbody>
           </table>
+        </div>
+        <h3 class="text-sm font-bold text-[var(--text-primary)]">Standard Bag Presets (US &amp; EU/UK)</h3>
+        <ul class="list-disc space-y-1 pl-4 text-xs text-[var(--text-secondary)]">
+          <li><strong class="text-[var(--text-primary)]">Hardwood / Bark Mulch:</strong> 2 cu ft bag (US) or 50 L bark bag (EU/UK).</li>
+          <li><strong class="text-[var(--text-primary)]">Crushed Gravel &amp; River Rock:</strong> 0.5 cu ft (50 lb) bag (US) or 25 kg bag (EU/UK).</li>
+          <li><strong class="text-[var(--text-primary)]">Screened Topsoil:</strong> 0.75 cu ft bag (US) or 40 L bag (EU/UK).</li>
+        </ul>
+        <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+          <a href="/calculators/paver-patio-calculator">Paver Patio &amp; Base Calculator</a>
+          <a href="/templates/12x16-paver-patio-gravel-sand">12×16 ft Gravel &amp; Sand Template</a>
         </div>
       </div>
 

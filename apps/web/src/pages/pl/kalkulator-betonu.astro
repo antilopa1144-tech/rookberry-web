@@ -8,11 +8,19 @@ import { buildFaqSchema } from "../../lib/seo-schema";
 const faqs = [
   {
     q: "Ile worków betonu 25 kg potrzeba na 1 m³?",
-    a: "Jeden worek 25 kg daje ok. 12,5 litra mieszanki, więc na 1 m³ przypada 80 worków (88 worków z 10% zapasem).",
+    a: "Jeden worek 25 kg daje ok. 12,5 litra mieszanki, więc na 1 m³ przypada 80 worków (88 worków z 10% zapasem). Worki 40 kg (20 L) to 50 sztuk netto lub 55 z zapasem 10%.",
   },
   {
     q: "Kiedy lepiej zamówić beton z gruszki zamiast worków?",
-    a: "Porównaj koszt worków i wynajmu betoniarki z ofertą dostawy. Uwzględnij minimalną wielkość zamówienia, transport i ewentualny koszt pompy.",
+    a: "Porównaj koszt worków i wynajmu betoniarki z ofertą dostawy. Uwzględnij minimalną wielkość zamówienia (często ok. 2 m³), transport i ewentualny koszt pompy.",
+  },
+  {
+    q: "Jaką grubość powinna mieć płyta betonowa na taras lub do garażu?",
+    a: "Na taras lub domek ogrodowy przyjmuje się zwykle 10–12 cm na podbudowie z tłucznia (10 cm). W garażu dla samochodów zazwyczaj 15 cm lub więcej zgodnie z projektem.",
+  },
+  {
+    q: "Jaką klasę betonu wybrać: C20/25 czy C25/30?",
+    a: "C20/25 nadaje się do prostych warstw wyrównawczych. Na zewnątrz, pod narażenie na mróz i w ławach fundamentowych standardem w kalkulatorze jest C25/30 (lub C30/37 dla wyższych obciążeń).",
   },
 ];
 
@@ -38,17 +46,41 @@ const jsonLd = [
   canonicalPath="/pl/kalkulator-betonu"
   discipline="Beton i Fundamenty"
   heading="Kalkulator Betonu: Płyta, Ława i Słupki (m³ / worki 25 kg)"
-  subtitle="Oblicz dokładną objętość mieszanki C20/25 w m³, liczbę worków 25 kg, podbudowę z tłucznia i zbrojenie — z przekrojem 3D i eksportem PDF A4."
+  subtitle="Oblicz dokładną objętość mieszanki C20/25–C25/30 w m³, liczbę worków 25 kg, podbudowę z tłucznia i zbrojenie — z przekrojem 3D i eksportem PDF A4."
   jsonLd={jsonLd}
 >
   <ConcreteStudio initialMarket="eu" client:load />
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Wydajność worków 25 kg i zamawianie betonowozu (Polska / UE)</h2>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Tabela objętości m³ i worków 25 kg / 40 kg</h2>
       <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Jeden worek suchego betonu B20/B25 o wadze 25 kg daje około 12,5 litra gotowej mieszanki (80 worków na 1 m³). Przy zapotrzebowaniu powyżej 1,5 m³ bardziej opłacalne jest zamówienie betonu towarowego z gruszki. Wszystkie polskie narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">centrum kalkulatorów (/pl)</a>.
+        Wzór: <span class="font-mono-num text-[var(--text-primary)]">V (m³) = Długość (m) × Szerokość (m) × Grubość (m)</span>. Jeden worek suchego betonu 25 kg daje ok. 12,5 L gotowej mieszanki (80 worków/m³), a 40 kg ok. 20 L (50 worków/m³).
       </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Powierzchnia × Grubość</th>
+              <th class="py-2 pr-4 font-semibold">Objętość netto</th>
+              <th class="py-2 pr-4 font-semibold">Z 10% zapasem</th>
+              <th class="py-2 font-semibold">Worki 25 kg (+10%)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">10 m² × 10 cm</td><td class="py-2 pr-4">1,00 m³</td><td class="py-2 pr-4">1,10 m³</td><td class="py-2">88 worków</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 10 cm</td><td class="py-2 pr-4">2,00 m³</td><td class="py-2 pr-4">2,20 m³</td><td class="py-2">176 worków</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 15 cm</td><td class="py-2 pr-4">3,00 m³</td><td class="py-2 pr-4">3,30 m³</td><td class="py-2">264 worki</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">30 m² × 15 cm</td><td class="py-2 pr-4">4,50 m³</td><td class="py-2 pr-4">4,95 m³</td><td class="py-2">396 worków</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/pl">Polskie centrum kalkulatorów (/pl)</a>
+        <a href="/pl/kalkulator-plytek">Kalkulator płytek</a>
+        <a href="/pl/kalkulator-tarasu">Kalkulator tarasu</a>
+        <a href="/pl/kalkulator-gk">Kalkulator płyt GK</a>
+      </div>
     </section>
     <FaqSection heading="Najczęstsze pytania o beton" faqs={faqs} />
   </div>

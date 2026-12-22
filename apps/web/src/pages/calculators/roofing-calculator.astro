@@ -18,6 +18,10 @@ const faqs = [
     q: "How much extra material should I order for a hip roof vs. a gable roof?",
     a: "Gable roofs typically need 10% waste for starter strips and eaves cuts. Hip roofs require ~15% waste because angled hip ridges create triangular shingle offcuts.",
   },
+  {
+    q: "Which accessory layers should be ordered with roof shingles or panels?",
+    a: "Plan for synthetic underlayment rolls, self-adhered ice-and-water shield along eaves and valleys, metal drip edge along rakes/eaves, starter strips, and ridge cap bundles.",
+  },
 ];
 
 const jsonLd = [
@@ -54,7 +58,7 @@ const jsonLd = [
   <RoofingStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="surface-card p-6 lg:col-span-7 space-y-4">
+      <div class="surface-card space-y-4 p-6 lg:col-span-7">
         <h2 class="text-lg font-bold text-[var(--text-primary)]">
           Roof Pitch to Degrees &amp; Area Multiplier Table
         </h2>
@@ -75,6 +79,11 @@ const jsonLd = [
               <tr><td class="py-2 pr-4">12:12</td><td class="py-2 pr-4">45.0°</td><td class="py-2">× 1.414 (+41.4%)</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="flex flex-wrap gap-4 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+          <a href="/templates/16x24-gable-roof-shingles">16×24 ft Gable Roof Template</a>
+          <a href="/templates/32ft-shed-roof-metal-panels">32 ft Metal Shed Roof Template</a>
+          <a href="/calculators/gutter-calculator">Gutter &amp; Downspout Calculator</a>
         </div>
       </div>
 

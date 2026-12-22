@@ -33,6 +33,8 @@ export const GET: APIRoute = async () => {
     "/pl",
     "/pl/kalkulator-betonu",
     "/pl/kalkulator-plytek",
+    "/pl/kalkulator-tarasu",
+    "/pl/kalkulator-gk",
     "/fr",
     "/fr/calculateur-beton",
     "/fr/calculateur-carrelage",

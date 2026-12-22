@@ -119,7 +119,8 @@
   const orderText = $derived(input.supplyMode === "ready-mix" && unitSystem !== "metric" && market === "us"
     ? main.purchaseCount.toFixed(2) + " yd³" : result.activeScenario.orderDisplay);
   function money(value: number) {
-    return currencySymbol + value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+    const loc = regionStore.uiLang !== "en" ? regionStore.uiLang : regionStore.config.locale;
+    return currencySymbol + value.toLocaleString(loc, { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
   }
   function setPrice(id: string, field: HTMLInputElement) {
     customPrices = editPrice(customPrices, id, field);

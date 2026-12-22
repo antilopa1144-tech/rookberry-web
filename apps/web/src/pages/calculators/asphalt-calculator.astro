@@ -12,7 +12,15 @@ const faqs = [
   },
   {
     q: "How many tons does 1 cubic meter or cubic yard of compacted asphalt weigh?",
-    a: "Standard compacted hot-mix asphalt weighs approximately 2,350 kg/m³ (146.7 lb/cu ft or ~2.0 tons per cubic yard).",
+    a: "Standard compacted hot-mix asphalt weighs approximately 2,350 kg/m³ (146.7 lb/cu ft or ~2.0 US short tons per cubic yard).",
+  },
+  {
+    q: "When should you add a separate binder course below the wearing surface?",
+    a: "Driveways serving heavy trucks, RVs, or poor clay subgrades typically specify a 2–3 inch (50–75 mm) binder lift topped with a 1.5–2 inch (40–50 mm) fine wearing course so loads distribute without rutting.",
+  },
+  {
+    q: "How is asphalt tonnage rounded for plant pickup and delivery?",
+    a: "Asphalt plants weigh loads in 0.5 short ton (US) or 0.5 metric tonne (UK/EU) increments after adding your selected waste allowance, and typical tri-axle dump trucks haul roughly 18 tons per load.",
   },
 ];
 
@@ -49,15 +57,63 @@ const jsonLd = [
 >
   <AsphaltStudio client:load />
 
-  <section slot="below-fold" class="surface-card p-6">
-    <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
-    <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-      {faqs.map((faq) => (
-        <div>
-          <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
-          <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+  <div slot="below-fold" class="space-y-6">
+    <section class="surface-card space-y-4 p-6">
+      <div class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--text-primary)]">Hot-Mix Asphalt Tonnage per Unit Area</h2>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          Calculated from compacted hot-mix density (<span class="font-mono-num text-[var(--text-primary)]">2,350 kg/m³</span> / <span class="font-mono-num text-[var(--text-primary)]">146.7 lb/cu ft</span>): <span class="font-mono-num text-[var(--text-primary)]">Tonnes = Area (m²) × Thickness (m) × 2.35</span>. Always order extra for edge rolling, minor subgrade dips, and paver hopper residue.
+        </p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[540px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Compacted Thickness</th>
+              <th class="py-2 pr-4 font-semibold">Weight / m² (metric)</th>
+              <th class="py-2 pr-4 font-semibold">Weight / 1,000 sq ft (US)</th>
+              <th class="py-2 font-semibold">Typical Use</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">50 mm (2")</td><td class="py-2 pr-4">117.5 kg/m²</td><td class="py-2 pr-4">~12.2 short tons</td><td class="py-2 font-sans">Light walkways / overlay</td></tr>
+            <tr><td class="py-2 pr-4">63.5 mm (2.5")</td><td class="py-2 pr-4">149.2 kg/m²</td><td class="py-2 pr-4">~15.3 short tons</td><td class="py-2 font-sans">Standard passenger driveway</td></tr>
+            <tr><td class="py-2 pr-4">75 mm (3")</td><td class="py-2 pr-4">176.3 kg/m²</td><td class="py-2 pr-4">~18.3 short tons</td><td class="py-2 font-sans">Heavy SUV / light van traffic</td></tr>
+            <tr><td class="py-2 pr-4">100 mm (4")</td><td class="py-2 pr-4">235.0 kg/m²</td><td class="py-2 pr-4">~24.5 short tons</td><td class="py-2 font-sans">Commercial apron / binder + wear</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid gap-4 text-xs text-[var(--text-secondary)] md:grid-cols-2">
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4">
+          <h3 class="mb-1.5 text-sm font-bold text-[var(--text-primary)]">Companion Sitework Layers</h3>
+          <ul class="list-disc space-y-1 pl-4">
+            <li><strong class="text-[var(--text-primary)]">Crushed stone sub-base:</strong> 150 mm (6") default compacted thickness over firm subgrade.</li>
+            <li><strong class="text-[var(--text-primary)]">Separation geotextile:</strong> Optional woven fabric rolls preventing clay pumping into gravel.</li>
+            <li><strong class="text-[var(--text-primary)]">Tack coat &amp; sealer:</strong> Emulsion buckets between lifts or sealcoat protection once cured.</li>
+          </ul>
         </div>
-      ))}
-    </dl>
-  </section>
+        <div class="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)]/50 p-4">
+          <h3 class="mb-1.5 text-sm font-bold text-[var(--text-primary)]">Related Paving Templates</h3>
+          <p class="mb-2">Compare hot-mix tonnage directly against reinforced concrete or interlocking pavers before booking a crew.</p>
+          <div class="flex flex-wrap gap-3 font-semibold text-[var(--accent-blueprint)] underline">
+            <a href="/templates/40x12-asphalt-driveway-tonnage">40×12 ft Driveway Template</a>
+            <a href="/calculators/concrete-calculator">Concrete Slab Calculator</a>
+            <a href="/calculators/paver-patio-calculator">Paver Patio Calculator</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface-card p-6">
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Frequently Asked Questions</h2>
+      <dl class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {faqs.map((faq) => (
+          <div>
+            <dt class="text-sm font-semibold text-[var(--text-primary)]">{faq.q}</dt>
+            <dd class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{faq.a}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </div>
 </WorkspaceLayout>

@@ -14,6 +14,14 @@ const faqs = [
     q: "Ile kleju C2 potrzeba na 1 m² płytek?",
     a: "Średnie zużycie kleju elastycznego przy pacy zębatej 8–10 mm wynosi około 4–5 kg/m².",
   },
+  {
+    q: "Kiedy stosować klejenie kombinowane (podłoże + spód płytki)?",
+    a: "Przy dużych formatach gresu (np. 60×60 cm i większych) oraz na tarasach nakładanie kleju na obie powierzchnie eliminuje pustki powietrzne i zmniejsza ryzyko pęknięć.",
+  },
+  {
+    q: "Czy kalkulator zaokrągla wynik do pełnych paczek?",
+    a: "Tak — powierzchnia netto wraz z zapasem jest dzielona przez metraż jednej paczki i zaokrąglana w górę do pełnych kartonów.",
+  },
 ];
 
 const jsonLd = [
@@ -46,9 +54,28 @@ const jsonLd = [
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
       <h2 class="text-lg font-bold text-[var(--text-primary)]">Zapas na docinki i zużycie kleju C2TE</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Dla układu prostego przyjmuje się zazwyczaj 8–10% zapasu na docinki, a przy układaniu w karo lub cegiełkę 12–15%. Paca zębata 8–10 mm zużywa ok. 4–5 kg kleju C2 na m². Zobacz pozostałe narzędzia w <a href="/pl" class="font-semibold text-[var(--accent-blueprint)] underline">polskim centrum kalkulatorów (/pl)</a>.
-      </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[480px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Układ</th>
+              <th class="py-2 pr-4 font-semibold">Zalecany zapas</th>
+              <th class="py-2 font-semibold">Paca / Klej C2</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Układ prosty</td><td class="py-2 pr-4">8–10%</td><td class="py-2">8 mm (~4 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Cegiełka (1/2 lub 1/3)</td><td class="py-2 pr-4">10–12%</td><td class="py-2">8–10 mm (~4,5 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Karo 45° / Duży format</td><td class="py-2 pr-4">12–18%</td><td class="py-2">10 mm kombinowane (~5 kg/m²)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/pl">Polskie centrum (/pl)</a>
+        <a href="/pl/kalkulator-betonu">Kalkulator betonu</a>
+        <a href="/pl/kalkulator-tarasu">Kalkulator tarasu</a>
+        <a href="/pl/kalkulator-gk">Kalkulator płyt GK</a>
+      </div>
     </section>
     <FaqSection heading="Najczęstsze pytania o płytki" faqs={faqs} />
   </div>

@@ -14,6 +14,14 @@ const faqs = [
     q: "Combien de vis TTPC prévoir par plaque BA13 ?",
     a: "Comptez environ 30 à 40 vis TTPC 25 mm ou 35 mm par plaque selon l'entraxe (60 cm en cloison, 40 cm en plafond).",
   },
+  {
+    q: "Quand utiliser du Placo hydrofuge (vert) ?",
+    a: "Dans les salles de bains, buanderies et pièces humides privatives, privilégiez les plaques hydrofuges H1 adaptées aux projections d'eau.",
+  },
+  {
+    q: "Les portes et fenêtres sont-elles déduites ?",
+    a: "Oui, les ouvertures déclarées sont soustraites de la surface brute avant le calcul des plaques, vis, bandes à joint et enduit.",
+  },
 ];
 
 const jsonLd = [
@@ -45,10 +53,28 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Formats standards BA13 &amp; entraxe ossature</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        En France et Belgique, les plaques BA13 mesurent couramment 1200 × 2500 mm (3,0 m²) pour une pose sur montants espacés de 600 mm (ou 400 mm en plafond). Accédez à tous nos outils sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">portail calculateurs (/fr)</a>.
-      </p>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Formats standards BA13 &amp; quantités pour 20 m²</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[480px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Format plaque</th>
+              <th class="py-2 pr-4 font-semibold">Surface</th>
+              <th class="py-2 pr-4 font-semibold">Plaques / 20 m² (+10 %)</th>
+              <th class="py-2 font-semibold">Usage courant</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4">1200 × 2000 mm</td><td class="py-2 pr-4">2,40 m²</td><td class="py-2 pr-4">10 plaques</td><td class="py-2 font-sans">Rénovation / combles</td></tr>
+            <tr><td class="py-2 pr-4">1200 × 2500 mm</td><td class="py-2 pr-4">3,00 m²</td><td class="py-2 pr-4">8 plaques</td><td class="py-2 font-sans">Cloisons &amp; doublages standard</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/fr">Hub Français (/fr)</a>
+        <a href="/fr/calculateur-beton">Calculateur béton</a>
+        <a href="/fr/calculateur-carrelage">Calculateur carrelage</a>
+      </div>
     </section>
     <FaqSection heading="Questions fréquentes sur le Placo BA13" faqs={faqs} />
   </div>

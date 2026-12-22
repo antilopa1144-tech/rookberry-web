@@ -8,11 +8,19 @@ import { buildFaqSchema } from "../../lib/seo-schema";
 const faqs = [
   {
     q: "¿Cuántos sacos de hormigón de 25 kg se necesitan para 1 m³?",
-    a: "Un saco de 25 kg rinde aprox. 12,5 litros, por lo que hacen falta unos 80 sacos por cada metro cúbico (88 sacos con 10 % de margen).",
+    a: "Un saco de 25 kg rinde aprox. 12,5 litros, por lo que hacen falta unos 80 sacos por cada metro cúbico (88 sacos con 10 % de margen). En sacos de 40 kg (20 L), son 50 sacos netos o 55 con 10 %.",
   },
   {
     q: "¿Qué espesor debe tener una solera de hormigón exterior?",
-    a: "Para terrazas peatonales suele ser de 10 cm con mallazo; para entrada de vehículos se recomiendan 12–15 cm sobre base de grava compactada.",
+    a: "Para terrazas peatonales suele ser de 10–12 cm con mallazo; para entrada de vehículos se recomiendan 15 cm o más sobre base de grava compactada.",
+  },
+  {
+    q: "¿Cuándo conviene pedir cuba de hormigón preparado?",
+    a: "A partir de aproximadamente 1,5–2,0 m³ compare el precio de los sacos y el tiempo de amasado frente al camión hormigonera incluyendo cargo por transporte mínimo.",
+  },
+  {
+    q: "¿Qué resistencia de hormigón se usa en exterior (C20/25 vs. C25/30)?",
+    a: "C20/25 sirve para soleras sencillas interiores. Para exteriores, terrazas expuestas o cimentaciones, el preset europeo emplea C25/30 (y C30/37 para cargas elevadas).",
   },
 ];
 
@@ -45,10 +53,34 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Rendimiento por saco de hormigón seco de 25 kg</h2>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Tabla rápida de m³ y sacos de hormigón (25 kg / 40 kg)</h2>
       <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Cada saco de hormigón seco de 25 kg rinde aproximadamente 12,5 litros de mezcla (unos 80 sacos por m³). Descubre las 31 calculadoras técnicas en español en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
+        Fórmula exacta: <span class="font-mono-num text-[var(--text-primary)]">V (m³) = Largo (m) × Ancho (m) × Espesor (m)</span>. Un saco de 25 kg rinde ~12,5 L (80 sacos/m³) y uno de 40 kg ~20 L (50 sacos/m³).
       </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Superficie × Espesor</th>
+              <th class="py-2 pr-4 font-semibold">Volumen neto</th>
+              <th class="py-2 pr-4 font-semibold">Con 10 % margen</th>
+              <th class="py-2 font-semibold">Sacos 25 kg (+10 %)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">10 m² × 10 cm</td><td class="py-2 pr-4">1,00 m³</td><td class="py-2 pr-4">1,10 m³</td><td class="py-2">88 sacos</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 10 cm</td><td class="py-2 pr-4">2,00 m³</td><td class="py-2 pr-4">2,20 m³</td><td class="py-2">176 sacos</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 15 cm</td><td class="py-2 pr-4">3,00 m³</td><td class="py-2 pr-4">3,30 m³</td><td class="py-2">264 sacos</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">30 m² × 15 cm</td><td class="py-2 pr-4">4,50 m³</td><td class="py-2 pr-4">4,95 m³</td><td class="py-2">396 sacos</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/es">Portal en español (/es)</a>
+        <a href="/es/calculadora-azulejos">Calculadora de azulejos</a>
+        <a href="/es/calculadora-tarima">Calculadora de tarima</a>
+        <a href="/templates/es-losa-hormigon-6x5m-cimentacion">Ejemplo: solera 6×5 m</a>
+      </div>
     </section>
     <FaqSection heading="Preguntas frecuentes sobre hormigón" faqs={faqs} />
   </div>

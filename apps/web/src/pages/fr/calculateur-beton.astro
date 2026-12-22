@@ -8,11 +8,19 @@ import { buildFaqSchema } from "../../lib/seo-schema";
 const faqs = [
   {
     q: "Combien de sacs de béton de 25 kg faut-il pour 1 m³ ?",
-    a: "Un sac de 25 kg produit environ 12,5 L de béton gâché. Il faut donc 80 sacs pour 1 m³ (ou 88 sacs avec 10 % de marge).",
+    a: "Un sac de 25 kg produit environ 12,5 L de béton gâché. Il faut donc 80 sacs pour 1 m³ (ou 88 sacs avec 10 % de marge). En sacs de 40 kg (20 L), comptez 50 sacs nets (55 avec 10 %).",
   },
   {
     q: "Quelle épaisseur prévoir pour une dalle de terrasse en béton ?",
-    a: "Une dalle piétonne repose généralement sur 10 à 12 cm de béton armé par un treillis soudé sur lit de gravier compacté.",
+    a: "Une dalle piétonne repose généralement sur 10 à 12 cm de béton armé par un treillis soudé sur lit de gravier compacté (10 cm). Pour un garage ou accès voiture, prévoyez au moins 15 cm.",
+  },
+  {
+    q: "À partir de quel volume choisir une toupie plutôt que des sacs ?",
+    a: "Au-delà de 1,5 à 2,0 m³, comparez le coût des sacs et de la bétonnière avec le devis de béton prêt à l'emploi en incluant les frais de livraison et de pompe éventuels.",
+  },
+  {
+    q: "Quelle classe de résistance choisir : C20/25 ou C25/30 ?",
+    a: "C20/25 convient aux dalles intérieures peu sollicitées. En extérieur ou en zone gélive, le préréglage européen retient C25/30 (C30/37 pour charges lourdes).",
   },
 ];
 
@@ -34,7 +42,7 @@ const jsonLd = [
 <WorkspaceLayout
   lang="fr"
   title={`Calculateur Béton m³ & Sacs 25 kg (Dalle, Semelle, Escalier) — ${SITE_CONFIG.name}`}
-  description="Calculez le volume exact de béton en m³, le nombre de sacs de 25 kg ou de 35 kg, le treillis soudé et la sous-couche gravier avec vue 3D et devis PDF A4."
+  description="Calculez le volume exact de béton en m³, le nombre de sacs de 25 kg ou de 40 kg, le treillis soudé et la sous-couche gravier avec vue 3D et devis PDF A4."
   canonicalPath="/fr/calculateur-beton"
   discipline="Béton & Maçonnerie"
   heading="Calculateur Béton : Volume m³, Sacs 25 kg & Ferraillage"
@@ -45,10 +53,34 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Combien de sacs de béton de 25 kg pour 1 m³ ?</h2>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Repères volume m³ et sacs de béton (25 kg / 40 kg)</h2>
       <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Un sac de béton prêt à gâcher de 25 kg produit environ 12,5 litres de béton compacté — il faut donc 80 sacs par m³. Au-delà de 1,5 m³, la livraison en toupie est généralement plus rapide et économique. Retrouvez tous nos outils métriques sur le <a href="/fr" class="font-semibold text-[var(--accent-blueprint)] underline">Hub Français (/fr)</a>.
+        Formule : <span class="font-mono-num text-[var(--text-primary)]">V (m³) = Longueur (m) × Largeur (m) × Épaisseur (m)</span>. Un sac de 25 kg produit ~12,5 L (80 sacs/m³) ; un sac de 40 kg produit ~20 L (50 sacs/m³).
       </p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[500px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Surface × Épaisseur</th>
+              <th class="py-2 pr-4 font-semibold">Volume net</th>
+              <th class="py-2 pr-4 font-semibold">Avec 10 % marge</th>
+              <th class="py-2 font-semibold">Sacs 25 kg (+10 %)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">10 m² × 10 cm</td><td class="py-2 pr-4">1,00 m³</td><td class="py-2 pr-4">1,10 m³</td><td class="py-2">88 sacs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 10 cm</td><td class="py-2 pr-4">2,00 m³</td><td class="py-2 pr-4">2,20 m³</td><td class="py-2">176 sacs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">20 m² × 15 cm</td><td class="py-2 pr-4">3,00 m³</td><td class="py-2 pr-4">3,30 m³</td><td class="py-2">264 sacs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">30 m² × 15 cm</td><td class="py-2 pr-4">4,50 m³</td><td class="py-2 pr-4">4,95 m³</td><td class="py-2">396 sacs</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/fr">Hub Français (/fr)</a>
+        <a href="/fr/calculateur-carrelage">Calculateur carrelage</a>
+        <a href="/fr/calculateur-terrasse">Calculateur terrasse</a>
+        <a href="/templates/fr-dalle-beton-terrasse-4x5m">Exemple : dalle 4×5 m</a>
+      </div>
     </section>
     <FaqSection heading="Questions fréquentes sur le dosage béton" faqs={faqs} />
   </div>

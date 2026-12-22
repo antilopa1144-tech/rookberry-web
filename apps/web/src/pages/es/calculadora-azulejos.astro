@@ -14,6 +14,14 @@ const faqs = [
     q: "¿Cuánto cemento cola se gasta por m²?",
     a: "Con llana dentada de 8–10 mm y doble encolado, el consumo habitual oscila entre 4 y 5 kg por m².",
   },
+  {
+    q: "¿Cuándo aplicar doble encolado en porcelánico?",
+    a: "En baldosas de gran formato (600×300 mm o mayores) o suelos de exterior, aplicar adhesivo tanto al soporte como al reverso evita huecos y fisuras.",
+  },
+  {
+    q: "¿Se redondean los m² a cajas completas?",
+    a: "Sí. El cálculo suma la merma según el patrón de colocación y redondea siempre hacia arriba a cajas enteras para no quedarse corto en remates.",
+  },
 ];
 
 const jsonLd = [
@@ -45,10 +53,28 @@ const jsonLd = [
 
   <div slot="below-fold" class="space-y-6">
     <section class="surface-card space-y-4 p-6">
-      <h2 class="text-lg font-bold text-[var(--text-primary)]">Merma recomendada en alicatado y solado</h2>
-      <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-        Añade un 10 % en colocación recta, 12 % a matajuntas (1/3) y hasta 15 % en diagonal a 45°. Explora más herramientas métricas en <a href="/es" class="font-semibold text-[var(--accent-blueprint)] underline">/es</a>.
-      </p>
+      <h2 class="text-lg font-bold text-[var(--text-primary)]">Merma recomendada y consumo de adhesivo C2</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[480px] border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border-structural)] text-[var(--text-secondary)]">
+              <th class="py-2 pr-4 font-semibold">Patrón</th>
+              <th class="py-2 pr-4 font-semibold">Merma sugerida</th>
+              <th class="py-2 font-semibold">Llana / Adhesivo</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Recta / Cuadrícula</td><td class="py-2 pr-4">8–10 %</td><td class="py-2">8 mm (~4 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Matajuntas (1/2 o 1/3)</td><td class="py-2 pr-4">10–12 %</td><td class="py-2">8–10 mm (~4,5 kg/m²)</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Diagonal 45° / Gran formato</td><td class="py-2 pr-4">12–18 %</td><td class="py-2">10 mm doble encolado (~5 kg/m²)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap gap-3 text-xs font-semibold text-[var(--accent-blueprint)] underline">
+        <a href="/es">Portal en español (/es)</a>
+        <a href="/es/calculadora-hormigon">Calculadora de hormigón</a>
+        <a href="/es/calculadora-pladur">Calculadora de pladur</a>
+      </div>
     </section>
     <FaqSection heading="Preguntas frecuentes sobre azulejos" faqs={faqs} />
   </div>
