@@ -1,4 +1,5 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
+import { purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "../calculators/drywall";
 import { formatArea, formatLinear, formatMm, MM_PER_FOOT } from "../units/dimension";
 
@@ -105,11 +106,11 @@ export function computeLighting(raw: LightingCalculatorInput, netAreaM2?: number
   const includeWiringRomex = raw.includeWiringRomex ?? true;
   const targetLux = ROOM_LUX_TARGETS[raw.roomType].targetLux;
   const utilizationFactor = 0.72;
-  const recommendedCount = Math.max(2, Math.ceil((roomAreaM2 * targetLux) / (fixtureLumens * utilizationFactor)));
+  const recommendedCount = Math.max(2, purchaseCeil((roomAreaM2 * targetLux) / (fixtureLumens * utilizationFactor)));
 
   // Pick closest grid aspect ratio to roomLength / roomWidth
   let autoCols = Math.max(1, Math.round(Math.sqrt((recommendedCount * roomLengthMm) / roomWidthMm)));
-  let autoRows = Math.max(1, Math.ceil(recommendedCount / autoCols));
+  let autoRows = Math.max(1, purchaseCeil(recommendedCount / autoCols));
   while (autoCols * autoRows < recommendedCount) {
     if (roomLengthMm / autoCols >= roomWidthMm / autoRows) autoCols += 1;
     else autoRows += 1;
@@ -162,7 +163,7 @@ export function computeLighting(raw: LightingCalculatorInput, netAreaM2?: number
   // Wiring estimate: chain across rows + switch drop
   const wireRunM = ((columns * rows * Math.max(spacingXmm, spacingYmm)) / 1000 + 8) * 1.15;
   const wireRollM = isUs ? 76.2 : 50; // 250 ft Romex or 50 m coil
-  const wireRolls = Math.max(1, Math.ceil(wireRunM / wireRollM));
+  const wireRolls = Math.max(1, purchaseCeil(wireRunM / wireRollM));
 
   const materials: MaterialLineItem[] = [
     {

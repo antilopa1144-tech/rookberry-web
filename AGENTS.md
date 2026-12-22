@@ -7,7 +7,7 @@ International visual construction takeoff, cut-list, and material calculator pla
 - **Monorepo**: `pnpm` workspaces (`packages/core`, `apps/web`).
 - **Core Math (`packages/core`)**: Pure TypeScript with zero DOM dependencies. All internal geometry and material calculations run strictly in SI base units (`mm`, `m²`, `m³`, `kg`, `L`).
 - **Web App (`apps/web`)**: Astro 7 (static output) + Svelte 5 islands + Tailwind CSS v4 + Dexie.js (client-side IndexedDB Project BOM) + `pdf-lib` (client-side Letter/A4 PDF export), deployed to Cloudflare Workers Static Assets (`wrangler.jsonc`).
-- **Language**: All code, comments, UI copy, URLs, and schemas are strictly in English (with planned i18n expansion to `/de/`, `/es/`, `/pl/`).
+- **Language**: All code, comments, UI copy, URLs, and schemas are strictly in English (with EU hubs at `/de/`, `/es/`, `/fr/`, and `/pl/`).
 
 ## Commands
 
@@ -27,4 +27,4 @@ pnpm deploy:cf  # Build and deploy to Cloudflare Workers
 3. **Round only at purchase packaging**: Keep internal math exact; round discrete purchase units (sheets, boards, boxes, buckets, bags) upward (`Math.ceil`).
 4. **Three scenarios**: Provide `tight`, `recommended`, and `safe` estimates with transparent waste assumptions and a human-readable math proof.
 5. **Centralized brand config**: Brand name, domain, and support links live in `packages/core/src/site-config.ts`.
-6. **International & Edge-native**: Keep all code, copy, and tooling strictly English (plus EU hubs `/de`, `/es`, `/pl`) and compatible with Cloudflare Workers Static Assets and `workerd`.
+6. **International & Edge-native**: Keep all code, copy, and tooling strictly English (plus EU hubs `/de`, `/es`, `/fr`, `/pl`) and compatible with Cloudflare Workers Static Assets and `workerd`.

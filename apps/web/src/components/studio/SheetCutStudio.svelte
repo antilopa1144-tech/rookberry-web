@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyShareStateUrl } from "../../lib/share-url";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
@@ -29,7 +30,6 @@
     computeWorkshopQuoteDiff,
     computeWorkshopSheetQuote,
     decodeShareState,
-    encodeShareState,
     formatArea,
     formatLinear,
     formatMm,
@@ -468,11 +468,7 @@
       minimumOrder: workshopMinOrder,
       taxPercent: workshopTaxPercent,
     };
-    const token = encodeShareState(payload);
-    const url = new URL(window.location.href);
-    url.searchParams.set("s", token);
-    await navigator.clipboard.writeText(url.toString());
-    window.history.replaceState({}, "", url.toString());
+    await copyShareStateUrl(payload);
     shareCopied = true;
     setTimeout(() => (shareCopied = false), 2200);
   }

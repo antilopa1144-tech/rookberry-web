@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyShareStateUrl } from "../../lib/share-url";
   import { priceSummary, lineAmount, editPrice, validPrices } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
@@ -15,7 +16,6 @@
     computePaint,
     createDefaultPaintInput,
     decodeShareState,
-    encodeShareState,
     formatArea,
     formatLiquid,
     formatMm,
@@ -78,11 +78,7 @@
   }
 
   async function copyShareUrl() {
-    const token = encodeShareState({ v: 1, input: effectiveInput, customPrices: Object.keys(customPrices).length > 0 ? customPrices : undefined });
-    const url = new URL(window.location.href);
-    url.searchParams.set("s", token);
-    await navigator.clipboard.writeText(url.toString());
-    window.history.replaceState({}, "", url.toString());
+    await copyShareStateUrl({ v: 1, input: effectiveInput, customPrices: Object.keys(customPrices).length > 0 ? customPrices : undefined });
     shareCopied = true;
     setTimeout(() => (shareCopied = false), 2200);
   }

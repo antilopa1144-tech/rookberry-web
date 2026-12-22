@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyShareStateUrl } from "../../lib/share-url";
   import StudioLinks from "./StudioLinks.svelte";
   import { onMount } from "svelte";
   import {
@@ -15,7 +16,6 @@
   import {
     calculateLinearCutLayout,
     decodeShareState,
-    encodeShareState,
     formatLinear,
     formatMm,
     LINEAR_CUT_STARTERS,
@@ -175,11 +175,7 @@
       reusableOffcutMm,
       parts,
     };
-    const token = encodeShareState(payload);
-    const url = new URL(window.location.href);
-    url.searchParams.set("s", token);
-    await navigator.clipboard.writeText(url.toString());
-    window.history.replaceState({}, "", url.toString());
+    await copyShareStateUrl(payload);
     shareCopied = true;
     setTimeout(() => (shareCopied = false), 2200);
   }

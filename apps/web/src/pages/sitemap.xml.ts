@@ -6,6 +6,7 @@ export const prerender = true;
 
 export const GET: APIRoute = async () => {
   const guides = await getCollection("guides");
+  const guideDates = new Map(guides.map((g) => [`/guides/${g.id}`, g.data.publishedDate]));
   const staticRoutes = [
     "/",
     ...TOOL_CATALOG.map((t) => t.href),
@@ -48,7 +49,7 @@ export const GET: APIRoute = async () => {
     .map(
       (path) => `  <url>
     <loc>${SITE_CONFIG.url}${path}</loc>
-    <lastmod>${SITE_CONFIG.lastReviewed}</lastmod>
+    <lastmod>${guideDates.get(path) ?? SITE_CONFIG.lastReviewed}</lastmod>
   </url>`,
     )
     .join("\n");

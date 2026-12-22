@@ -1,4 +1,5 @@
 import type { MarketStandard } from "../types/region";
+import { purchaseCeil } from "../engine/packaging";
 import { MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export interface PanelStockPreset {
@@ -796,13 +797,13 @@ export function calculatePanelCutLayout(rawInput: PanelCutInput): PanelCutResult
     {
       id: "recommended",
       label: "Recommended (+10%)",
-      sheets: totalSheets === 0 ? 0 : totalSheets + (totalSheets >= 2 ? Math.ceil(totalSheets * 0.1) : 0),
+      sheets: totalSheets === 0 ? 0 : totalSheets + (totalSheets >= 2 ? purchaseCeil(totalSheets * 0.1) : 0),
       wasteNote: "Includes 10% buffer for shop defects on multi-sheet runs",
     },
     {
       id: "safe",
       label: "Safe (+1–20% Spare)",
-      sheets: totalSheets === 0 ? 0 : totalSheets + Math.max(1, Math.ceil(totalSheets * 0.2)),
+      sheets: totalSheets === 0 ? 0 : totalSheets + Math.max(1, purchaseCeil(totalSheets * 0.2)),
       wasteNote: "Guaranteed extra whole sheet for grain matching or miscuts",
     },
   ];

@@ -91,6 +91,48 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function isPrivateOrReservedIpv4(host: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!match) return false;
+  const a = Number(match[1]);
+  const b = Number(match[2]);
+  const c = Number(match[3]);
+  const d = Number(match[4]);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT / internal cloud
+  if (a === 169 && b === 254) return true; // Link-local / metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+  if (a === 192 && b === 168) return true; // RFC1918
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  return false;
+}
+
+function isPrivateOrReservedIpv6(host: string): boolean {
+  if (!host.startsWith("[") || !host.endsWith("]")) return false;
+  const bare = host.slice(1, -1).toLowerCase();
+  if (
+    bare === "::" ||
+    bare === "::1" ||
+    bare.startsWith("::ffff:") || // IPv4-mapped IPv6
+    bare.startsWith("64:ff9b::") || // NAT64
+    bare.startsWith("2001:db8:") || // Documentation
+    bare.startsWith("fc") ||
+    bare.startsWith("fd") || // ULA fc00::/7
+    bare.startsWith("fe8") ||
+    bare.startsWith("fe9") ||
+    bare.startsWith("fea") ||
+    bare.startsWith("feb") || // Link-local fe80::/10
+    bare.startsWith("ff") // Multicast
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function isSafePublicHttpsUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -98,19 +140,16 @@ export function isSafePublicHttpsUrl(raw: unknown): string | null {
   try {
     const u = new URL(trimmed);
     if (u.protocol !== "https:") return null;
-    const host = u.hostname.toLowerCase();
+    if (u.username || u.password) return null;
+    const host = u.hostname.toLowerCase().replace(/\.+$/, "");
     if (
+      !host ||
       host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "::1" ||
-      host === "[::1]" ||
-      host === "0.0.0.0" ||
+      host.endsWith(".localhost") ||
       host.endsWith(".local") ||
       host.endsWith(".internal") ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      isPrivateOrReservedIpv4(host) ||
+      isPrivateOrReservedIpv6(host)
     ) {
       return null;
     }
@@ -134,9 +173,9 @@ export async function dispatchWebhookAlert(
 ): Promise<{ delivered: boolean; status?: number }> {
   const safeUrl = isSafePublicHttpsUrl(webhookUrl);
   if (!safeUrl) return { delivered: false };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
     const body = JSON.stringify({
       text: payload.message,
       content: payload.message,
@@ -148,12 +187,17 @@ export async function dispatchWebhookAlert(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body,
+      redirect: "manual",
       signal: controller.signal,
     });
-    clearTimeout(timer);
+    if (res.status >= 300 && res.status < 400) {
+      return { delivered: false, status: res.status };
+    }
     return { delivered: res.ok, status: res.status };
   } catch {
     return { delivered: false };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -639,7 +683,7 @@ export function renderHostedQuoteHtml(quote: HostedQuoteRecord): string {
   </div>
   <script>
     (function(){
-      var qId = ${JSON.stringify(quote.id)};
+      var qId = ${JSON.stringify(quote.id).replace(/</g, "\\u003c")};
       var canvas = document.getElementById('sig-canvas');
       if (canvas) {
         var ctx = canvas.getContext('2d');

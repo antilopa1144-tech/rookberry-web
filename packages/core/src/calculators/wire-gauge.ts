@@ -1,6 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, SCENARIO_LIST, type ScenarioId } from "../engine/scenarios";
-import { pickOptimalContainers, type ContainerOption } from "../engine/packaging";
+import { pickOptimalContainers, purchaseCeil, type ContainerOption } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatLinear, MM_PER_FOOT } from "../units/dimension";
 
@@ -301,7 +301,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   const includeConduitAndBoxes = raw.includeConduitAndBoxes ?? false;
   // 30 C in air. Conservative step up to the next band. No cold-weather uplift.
   const factors = isUs ? [1, .94, .88, .82, .75, .67, .58] : [1, .94, .87, .79, .71, .61, .50];
-  const tempDeratingFactor = factors[Math.max(0, Math.ceil((ambientTempC - 30) / 5))]!;
+  const tempDeratingFactor = factors[Math.max(0, purchaseCeil((ambientTempC - 30) / 5))]!;
   const outOfRange = voltage !== raw.voltage || loadAmps !== raw.loadAmps ||
     oneWayLengthMm !== raw.oneWayLengthMm || maxDropPercent !== raw.maxDropPercent ||
     ambientTempC !== (raw.ambientTempC ?? 30) || (raw.phase === "three" && conductorCount < 3);
@@ -443,9 +443,9 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     });
 
     const clampIntervalM = isUs ? 1.37 : 0.4; // NEC 4.5 ft / EU 40 cm
-    const clampsNeeded = Math.ceil(lengthM / clampIntervalM) + 2;
+    const clampsNeeded = purchaseCeil(lengthM / clampIntervalM) + 2;
     const clampPackSize = 50;
-    const clampPacks = Math.ceil(clampsNeeded / clampPackSize);
+    const clampPacks = purchaseCeil(clampsNeeded / clampPackSize);
     materials.push({
       id: "wire-staples",
       category: "fasteners",
@@ -460,7 +460,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
     });
 
     const connectorCount = conductorCount * 2;
-    const connectorPacks = Math.ceil(connectorCount / 10);
+    const connectorPacks = purchaseCeil(connectorCount / 10);
     materials.push({
       id: "wire-connectors",
       category: "fasteners",
@@ -477,7 +477,7 @@ export function computeWireGauge(raw: WireGaugeInput): WireGaugeResult {
   }
   if (includeConduitAndBoxes && !exceedsTable) {
       const stickLenM = isUs ? 10 * (MM_PER_FOOT / 1000) : 3.0;
-      const conduitSticks = Math.max(1, Math.ceil((lengthM * 1.1) / stickLenM));
+      const conduitSticks = Math.max(1, purchaseCeil((lengthM * 1.1) / stickLenM));
       materials.push({
         id: "wire-conduit",
         category: "framing",

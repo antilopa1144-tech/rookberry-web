@@ -69,7 +69,7 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim() || ""
     <meta property="og:site_name" content={SITE_CONFIG.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
+    {!noindex && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:image" content={new URL("/og-card.png", SITE_CONFIG.url).toString()} />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />

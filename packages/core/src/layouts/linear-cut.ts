@@ -1,4 +1,5 @@
 import type { MarketStandard } from "../types/region";
+import { purchaseCeil } from "../engine/packaging";
 import { MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export interface LinearCutPartInput {
@@ -149,7 +150,7 @@ export function calculateLinearCutLayout(raw: LinearCutLayoutInput): LinearCutLa
       ? 0
       : Math.max(
           1,
-          Math.ceil((exactTotalMm + expanded.length * sawKerfMm) / (stockLengthMm + sawKerfMm)),
+          purchaseCeil((exactTotalMm + expanded.length * sawKerfMm) / (stockLengthMm + sawKerfMm)),
         );
 
   if (expanded.length > 0 && expanded.length <= 28 && bfdBins.length > theoreticalLowerBound) {

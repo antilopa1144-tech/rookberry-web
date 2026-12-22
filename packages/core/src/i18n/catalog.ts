@@ -284,7 +284,7 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     href: "/calculators/gutter-calculator",
     category: "exterior",
     title: "Gutter & Downspout Drainage Pro",
-    shortDesc: "Stormwater catchment flow sizing (L/s), 5\"/6\" K-style & half-round profiles, downspout drops, fascia hangers, and leaf guards.",
+    shortDesc: "Stormwater catchment flow sizing (L/s), 5\" / 6\" K-style & half-round profiles, downspout drops, fascia hangers, and leaf guards.",
     badge: "Drainage",
     keywords: ["gutter", "downspout", "rainwater", "drainage", "k-style", "half-round", "dachrinne", "canalón", "rynna"],
   },

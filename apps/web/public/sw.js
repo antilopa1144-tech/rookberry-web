@@ -1,10 +1,23 @@
-// Rookberry Offline-First Field Service Worker (v1)
+// Rookberry Offline-First Field Service Worker (v2)
 // Network-only for live API / hosted quotes; Stale-While-Revalidate for static bundles & fonts;
 // Network-first with offline cache fallback for HTML workspaces and calculators.
 
-const STATIC_CACHE = "rookberry-static-v1";
+const STATIC_CACHE = "rookberry-static-v2";
 const PAGES_CACHE = "rookberry-pages-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, PAGES_CACHE]);
+const MAX_STATIC_ENTRIES = 120;
+
+async function trimCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((req) => cache.delete(req)));
+  } catch {
+    // Non-fatal cache eviction failure
+  }
+}
 
 const PRECACHE_URLS = [
   "/",
@@ -69,7 +82,10 @@ self.addEventListener("fetch", (event) => {
         const networkPromise = fetch(request)
           .then((res) => {
             if (res && res.ok) {
-              cache.put(request, res.clone()).catch(() => undefined);
+              cache
+                .put(request, res.clone())
+                .then(() => trimCache(STATIC_CACHE, MAX_STATIC_ENTRIES))
+                .catch(() => undefined);
             }
             return res;
           })

@@ -6,6 +6,7 @@ import {
 } from "../layouts/panel-cut";
 import type { EdgeBandingPreset } from "../layouts/workshop-quote";
 import type { MaterialLineItem } from "./drywall";
+import { purchaseCeil } from "../engine/packaging";
 import { encodeShareState } from "../share/codec";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import { MM_PER_INCH } from "../units/dimension";
@@ -580,12 +581,12 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   const assemblyJoints = 4 + dividers * 2 + (toeKick > 0 ? 4 : 0);
   const assemblyScrews = assemblyJoints * 3;
   const backPanelFasteners =
-    input.backStyle === "none" ? 0 : Math.max(12, Math.ceil((2 * (W + H)) / 180));
+    input.backStyle === "none" ? 0 : Math.max(12, purchaseCeil((2 * (W + H)) / 180));
   const doorPulls = doorsCount;
   const edgeBandingRollLengthM = input.marketStandard === "us" ? 7.62 : 10;
   const edgeBandingRolls =
     totalEdgeBandingMeters > 0
-      ? Math.max(1, Math.ceil((totalEdgeBandingMeters * 1.15) / edgeBandingRollLengthM))
+      ? Math.max(1, purchaseCeil((totalEdgeBandingMeters * 1.15) / edgeBandingRollLengthM))
       : 0;
 
   const hardwareMaterials: MaterialLineItem[] = [];
@@ -638,7 +639,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     });
   }
   if (shelfPins > 0) {
-    const pinPacks = Math.max(1, Math.ceil(shelfPins / 20));
+    const pinPacks = Math.max(1, purchaseCeil(shelfPins / 20));
     hardwareMaterials.push({
       id: "cab-shelf-pins",
       category: "fasteners",
@@ -652,7 +653,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       affiliateQuery: "5mm cabinet shelf support pins",
     });
   }
-  const screwBoxes = Math.max(1, Math.ceil((assemblyScrews + backPanelFasteners) / 50));
+  const screwBoxes = Math.max(1, purchaseCeil((assemblyScrews + backPanelFasteners) / 50));
   hardwareMaterials.push({
     id: "cab-confirmat-screws",
     category: "fasteners",

@@ -10,6 +10,16 @@ import {
   type HostedQuoteLine,
   type HostedQuoteRecord,
 } from "./src/worker-quotes";
+import {
+  derivePasscodeHash,
+  hashIpShort,
+  mapCountryToRegion,
+  PBKDF2_ITERATIONS,
+  sha256Hex,
+  timingSafeStringEqual,
+} from "./src/worker-security";
+
+export { mapCountryToRegion };
 
 interface WorkerSecrets {
   AI_API_KEY?: string;
@@ -19,42 +29,11 @@ interface WorkerSecrets {
   TURNSTILE_SECRET_KEY?: string;
 }
 
+// Official api.deepseek.com model ID for DeepSeek-V4.1-Flash (text + native vision).
+// Override with DEEPSEEK_MODEL env var if routing to a specific checkpoint ID.
 const DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
 
 type AppEnv = Env & WorkerSecrets;
-
-interface RegionMapping {
-  marketStandard: "us" | "uk" | "eu";
-  unitSystem: "imperial_frac" | "metric";
-  locale: "en-US" | "en-GB" | "de" | "es" | "pl";
-}
-
-const US_COUNTRIES = new Set(["US", "CA", "LR", "MM"]);
-const UK_COUNTRIES = new Set(["GB", "IE"]);
-const DE_COUNTRIES = new Set(["DE", "AT", "CH"]);
-const EU_OTHER_COUNTRIES = new Set([
-  "FR",
-  "IT",
-  "NL",
-  "BE",
-  "SE",
-  "NO",
-  "DK",
-  "FI",
-  "PT",
-  "CZ",
-  "SK",
-  "HU",
-  "RO",
-  "BG",
-  "GR",
-  "HR",
-  "SI",
-  "LT",
-  "LV",
-  "EE",
-  "LU",
-]);
 
 const TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast" as const;
 const VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct" as const;
@@ -92,14 +71,6 @@ function checkRateLimit(request: Request): { allowed: boolean; retryAfterSec: nu
 const AI_DAILY_GLOBAL_LIMIT = 400;
 const AI_DAILY_PER_IP_LIMIT = 30;
 const AGENT_FREE_DAILY_LIMIT = 3;
-
-async function hashIpShort(ip: string): Promise<string> {
-  const bytes = new TextEncoder().encode(ip);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest).slice(0, 6))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 async function checkDurableAiQuota(
   request: Request,
@@ -142,29 +113,6 @@ async function checkDurableAiQuota(
     // Fail open to in-isolate limiter if KV has a transient blip
     return { allowed: true };
   }
-}
-
-export function mapCountryToRegion(countryCode?: string): RegionMapping {
-  const code = (countryCode ?? "").trim().toUpperCase();
-  if (US_COUNTRIES.has(code)) {
-    return { marketStandard: "us", unitSystem: "imperial_frac", locale: "en-US" };
-  }
-  if (UK_COUNTRIES.has(code)) {
-    return { marketStandard: "uk", unitSystem: "metric", locale: "en-GB" };
-  }
-  if (DE_COUNTRIES.has(code)) {
-    return { marketStandard: "eu", unitSystem: "metric", locale: "de" };
-  }
-  if (code === "ES") {
-    return { marketStandard: "eu", unitSystem: "metric", locale: "es" };
-  }
-  if (code === "PL") {
-    return { marketStandard: "eu", unitSystem: "metric", locale: "pl" };
-  }
-  if (EU_OTHER_COUNTRIES.has(code)) {
-    return { marketStandard: "eu", unitSystem: "metric", locale: "en-GB" };
-  }
-  return { marketStandard: "us", unitSystem: "imperial_frac", locale: "en-US" };
 }
 
 function jsonResponse(
@@ -308,7 +256,7 @@ async function callDeepSeekChat(
     role: "system" | "user" | "assistant";
     content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
   }>,
-  options: { jsonObject?: boolean; maxTokens?: number; planOnly?: boolean } = {},
+  options: { jsonObject?: boolean; maxTokens?: number; planOnly?: boolean; disableThinking?: boolean } = {},
 ): Promise<string | null> {
   if (!env.DEEPSEEK_API_KEY) return null;
   const model = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
@@ -323,7 +271,7 @@ async function callDeepSeekChat(
       model,
       temperature: 0.1,
       max_tokens: options.maxTokens ?? 1200,
-      ...(options.planOnly ? { thinking: { type: "disabled" } } : {}),
+      ...(options.planOnly || options.disableThinking ? { thinking: { type: "disabled" } } : {}),
       ...(options.jsonObject ? { response_format: { type: "json_object" } } : {}),
       messages,
     }),
@@ -344,18 +292,20 @@ async function runTextModel(
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
   responseMode?: { type: "json_schema"; json_schema: Record<string, unknown> } | { type: "json_object" },
   maxTokens = 900,
-  planOptions?: { onProvider: (provider: string) => void },
+  options?: { onProvider?: (provider: string) => void; planOnly?: boolean; disableThinking?: boolean },
 ): Promise<unknown> {
+  const activeDeepSeek = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
   if (env.DEEPSEEK_API_KEY) {
     try {
       const ds = await callDeepSeekChat(env, messages, {
         jsonObject: Boolean(responseMode),
         maxTokens,
-        planOnly: !!planOptions,
+        planOnly: Boolean(options?.planOnly),
+        disableThinking: Boolean(options?.disableThinking),
       });
       // Never turn an incomplete plan into a partial bill. Use the configured backup once.
-      if (ds && (!planOptions || extractJsonObject(ds))) {
-        planOptions?.onProvider(env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL);
+      if (ds && (!options?.planOnly || extractJsonObject(ds))) {
+        options?.onProvider?.(activeDeepSeek);
         return { response: ds };
       }
     } catch (err) {
@@ -377,9 +327,11 @@ async function runTextModel(
 
   if (env.AI_GATEWAY_ID) {
     try {
-      return await env.AI.run(TEXT_MODEL, input, {
+      const res = await env.AI.run(TEXT_MODEL, input, {
         gateway: { id: env.AI_GATEWAY_ID, skipCache: false, cacheTtl: 1800 },
       });
+      options?.onProvider?.(TEXT_MODEL);
+      return res;
     } catch (err) {
       console.log(
         JSON.stringify({
@@ -390,7 +342,9 @@ async function runTextModel(
       );
     }
   }
-  return env.AI.run(TEXT_MODEL, input);
+  const res = await env.AI.run(TEXT_MODEL, input);
+  options?.onProvider?.(TEXT_MODEL);
+  return res;
 }
 
 async function runVisionModel(
@@ -398,6 +352,7 @@ async function runVisionModel(
   systemPrompt: string,
   userPrompt: string,
   imageDataUrl: string,
+  onProvider?: (provider: string) => void,
 ): Promise<unknown> {
   const visionMessages: Array<{
     role: "system" | "user";
@@ -413,13 +368,17 @@ async function runVisionModel(
     },
   ];
 
+  const activeDeepSeek = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
   if (env.DEEPSEEK_API_KEY) {
     try {
       const ds = await callDeepSeekChat(env, visionMessages, {
         jsonObject: true,
         maxTokens: 1600,
       });
-      if (ds) return { response: ds };
+      if (ds) {
+        onProvider?.(activeDeepSeek);
+        return { response: ds };
+      }
     } catch (err) {
       console.log(
         JSON.stringify({
@@ -439,9 +398,11 @@ async function runVisionModel(
 
   if (env.AI_GATEWAY_ID) {
     try {
-      return await env.AI.run(VISION_MODEL, input, {
+      const res = await env.AI.run(VISION_MODEL, input, {
         gateway: { id: env.AI_GATEWAY_ID, skipCache: true },
       });
+      onProvider?.(VISION_MODEL);
+      return res;
     } catch (err) {
       console.log(
         JSON.stringify({
@@ -452,7 +413,9 @@ async function runVisionModel(
       );
     }
   }
-  return env.AI.run(VISION_MODEL, input);
+  const res = await env.AI.run(VISION_MODEL, input);
+  onProvider?.(VISION_MODEL);
+  return res;
 }
 
 async function parseJsonRequest(
@@ -534,20 +497,8 @@ export default {
         service: "rookberry-web",
         runtime: "cloudflare-workers",
         country: cf?.country ?? null,
-        colo: cf?.colo ?? null,
-        aiGatewayId: env.AI_GATEWAY_ID ?? null,
-        aiProvider: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : "cloudflare-workers-ai",
-        workersAiEnabled: Boolean(env.AI),
-        deepseekConfigured: Boolean(env.DEEPSEEK_API_KEY),
         waitlistConfigured: Boolean(env.WAITLIST_KV),
-        aiModels: {
-          text: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : TEXT_MODEL,
-          vision: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : VISION_MODEL,
-          audio: AUDIO_MODEL,
-        },
-        turnstileSiteKeyConfigured: Boolean(env.TURNSTILE_SITE_KEY),
-        aiConfigured: Boolean(env.AI || (env.AI_GATEWAY_URL && env.AI_API_KEY)),
-        turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
+        aiConfigured: Boolean(env.DEEPSEEK_API_KEY || env.AI || (env.AI_GATEWAY_URL && env.AI_API_KEY)),
         timestamp: new Date().toISOString(),
       });
     }
@@ -650,7 +601,9 @@ export default {
       });
     }
 
-    // Shared guard for all /api/ai/* and /api/ai-takeoff routes
+    // Shared guard for all /api/ai/* and /api/ai-takeoff routes.
+    // Durable KV daily quotas run per-route AFTER Turnstile and input validation
+    // so unverified/invalid requests cannot burn the shared daily AI budget or double-count.
     if (url.pathname.startsWith("/api/ai/") || url.pathname === "/api/ai-takeoff") {
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
@@ -669,12 +622,7 @@ export default {
           { "Retry-After": String(rate.retryAfterSec) },
         );
       }
-      const quota = await checkDurableAiQuota(request, env);
-      if (!quota.allowed) {
-        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
-        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
-      }
-      if (!env.AI && !(env.AI_GATEWAY_URL && env.AI_API_KEY)) {
+      if (!env.DEEPSEEK_API_KEY && !env.AI && !(env.AI_GATEWAY_URL && env.AI_API_KEY)) {
         return jsonResponse(
           { ok: false, configured: false, error: "AI engine is not bound on this deployment." },
           503,
@@ -716,15 +664,20 @@ export default {
         "Use numeric values without units in all *Mm fields. Keep roomName short and in English (e.g., 'Primary Bathroom', 'Living Room'). Keep summary to one concise sentence explaining what you extracted.",
       ].join(" ");
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
         let raw: unknown;
-        let modelUsed: string = TEXT_MODEL;
+        let modelUsed: string = hasImage ? VISION_MODEL : TEXT_MODEL;
         if (hasImage) {
-          modelUsed = VISION_MODEL;
           const userPrompt = text
             ? `Extract the room dimensions (in mm), shape (rect or l-shape), door count, and window count from this floor plan or sketch as JSON. Extra contractor note: ${text.slice(0, 600)}`
             : "Extract the main room dimensions converted to mm, room shape (rect or l-shape with cutout if present), door count, window count, and room name from this floor plan or hand-drawn sketch as JSON.";
-          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, (p) => { modelUsed = p; });
         } else {
           raw = await runTextModel(
             env,
@@ -734,6 +687,7 @@ export default {
             ],
             { type: "json_schema", json_schema: ROOM_PARSE_SCHEMA },
             650,
+            { disableThinking: true, onProvider: (p) => { modelUsed = p; } },
           );
         }
         const parsed = extractJsonObject(raw);
@@ -857,6 +811,15 @@ export default {
       // Strip optional data URI prefix
       const cleanBase64 = rawAudio.includes(",") ? rawAudio.slice(rawAudio.indexOf(",") + 1) : rawAudio;
 
+      if (!env.AI) {
+        return jsonResponse({ ok: false, configured: false, error: "Audio transcription unavailable." }, 503);
+      }
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
         const res = await env.AI.run(AUDIO_MODEL, {
           audio: cleanBase64,
@@ -912,15 +875,20 @@ export default {
         '{"parts":[{"label":"Cabinet Side","widthMm":610,"heightMm":762,"quantity":2,"edgeBanding":"none","canRotate":true}],"notes":"Extracted 3 panel types in mm."}',
       ].join(" ");
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
         let raw: unknown;
-        let modelUsed: string = TEXT_MODEL;
+        let modelUsed: string = hasImage ? VISION_MODEL : TEXT_MODEL;
         if (hasImage) {
-          modelUsed = VISION_MODEL;
           const userPrompt = text
             ? `Extract all cut-list panels from this photo/sketch as JSON. Extra note: ${text.slice(0, 600)}`
             : "Extract all cut-list panels, dimensions converted to mm, quantities, and labels from this photo or hand-drawn sketch as JSON.";
-          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, (p) => { modelUsed = p; });
         } else {
           raw = await runTextModel(
             env,
@@ -930,6 +898,7 @@ export default {
             ],
             { type: "json_object" },
             1100,
+            { onProvider: (p) => { modelUsed = p; } },
           );
         }
 
@@ -1026,7 +995,14 @@ export default {
 
       const userPrompt = `Project: ${projectName}\nQuote valid for: ${validDays} days\nMaterials & trades included:\n${lineSummary || "- General remodeling materials"}\nLabor included: ${Number(body.data.laborTotal ?? 0) > 0 ? "Yes" : "Materials only / TBD"}`;
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
+        let modelUsed: string = TEXT_MODEL;
         const raw = await runTextModel(
           env,
           [
@@ -1035,6 +1011,7 @@ export default {
           ],
           undefined,
           360,
+          { disableThinking: true, onProvider: (p) => { modelUsed = p; } },
         );
         const scopeText = extractTextString(raw)
           .replace(/\*\*/g, "")
@@ -1043,7 +1020,7 @@ export default {
           .slice(0, 750);
 
         console.log(JSON.stringify({ event: "ai_quote_scope_ok", chars: scopeText.length }));
-        return jsonResponse({ ok: true, model: TEXT_MODEL, scope: scopeText });
+        return jsonResponse({ ok: true, model: modelUsed, scope: scopeText });
       } catch (err) {
         console.error(
           JSON.stringify({
@@ -1087,7 +1064,14 @@ export default {
         '{"summary":"Found 3 missing prep & setting materials for this scope.","missingItems":[{"title":"Waterproofing Membrane","reason":"Required under bathroom tile in wet zones.","suggestedName":"Liquid Waterproofing Membrane (1 gal)","quantity":1,"unitLabel":"bucket"}]}',
       ].join(" ");
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
+        let modelUsed: string = TEXT_MODEL;
         const raw = await runTextModel(
           env,
           [
@@ -1096,6 +1080,7 @@ export default {
           ],
           { type: "json_object" },
           800,
+          { disableThinking: true, onProvider: (p) => { modelUsed = p; } },
         );
         const parsed = extractJsonObject(raw);
         const rawMissing = Array.isArray(parsed?.missingItems) ? parsed.missingItems : [];
@@ -1114,7 +1099,7 @@ export default {
         console.log(JSON.stringify({ event: "ai_sanity_check_ok", suggestions: missingItems.length }));
         return jsonResponse({
           ok: true,
-          model: TEXT_MODEL,
+          model: modelUsed,
           summary:
             typeof parsed?.summary === "string" && parsed.summary.trim()
               ? parsed.summary.trim().slice(0, 220)
@@ -1164,15 +1149,20 @@ export default {
         "3) notes (short one-sentence summary string).",
       ].join(" ");
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       try {
         let raw: unknown;
-        let modelUsed: string = TEXT_MODEL;
+        let modelUsed: string = hasImage ? VISION_MODEL : TEXT_MODEL;
         if (hasImage) {
-          modelUsed = VISION_MODEL;
           const userPrompt = text
             ? `Extract all construction material unit prices from this receipt or supplier quote photo as valid JSON. Extra context: ${text.slice(0, 500)}`
             : "Extract all construction material names, unit prices (numbers without currency symbols), unit labels, and quantities from this receipt or supplier price list photo as valid JSON.";
-          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+          raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, (p) => { modelUsed = p; });
         } else {
           raw = await runTextModel(
             env,
@@ -1187,6 +1177,7 @@ export default {
             ],
             undefined,
             1100,
+            { onProvider: (p) => { modelUsed = p; } },
           );
         }
 
@@ -1294,10 +1285,17 @@ export default {
         );
       }
 
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason }, 429, { "Retry-After": "3600" });
+      }
+
       const regionHint = typeof body.data.region === "string" ? body.data.region : "us";
 
-      if (env.AI) {
+      if (env.DEEPSEEK_API_KEY || env.AI) {
         try {
+          let modelUsed: string = TEXT_MODEL;
           const raw = await runTextModel(
             env,
             [
@@ -1309,12 +1307,13 @@ export default {
             ],
             undefined,
             450,
+            { disableThinking: true, onProvider: (p) => { modelUsed = p; } },
           );
           const content = extractTextString(raw);
           return jsonResponse(
             {
               ok: true,
-              model: TEXT_MODEL,
+              model: modelUsed,
               data: {
                 choices: [{ message: { content } }],
               },
@@ -1375,19 +1374,18 @@ export default {
       if (!env.AI && !env.DEEPSEEK_API_KEY) {
         return jsonResponse({ ok: false, configured: false, error: "AI vision unavailable." }, 503);
       }
-      const rate = checkRateLimit(request);
-      if (!rate.allowed) {
-        return jsonResponse({ ok: false, error: "Too many AI plan requests." }, 429, { "Retry-After": String(rate.retryAfterSec) });
-      }
-      const quota = await checkDurableAiQuota(request, env);
-      if (!quota.allowed) {
-        return jsonResponse({ ok: false, error: quota.reason ?? "Daily AI limit reached." }, 429);
-      }
       const body = await parseJsonRequest(request, MAX_MEDIA_BODY_BYTES);
       if (!body.ok) return body.response;
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
       const imageDataUrl = typeof body.data.imageDataUrl === "string" ? body.data.imageDataUrl.trim() : "";
       if (!/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(imageDataUrl)) {
         return jsonResponse({ ok: false, error: "Invalid blueprint image payload." }, 400);
+      }
+      const quota = await checkDurableAiQuota(request, env);
+      if (!quota.allowed) {
+        console.log(JSON.stringify({ event: "ai_quota_exceeded", path: url.pathname }));
+        return jsonResponse({ ok: false, error: quota.reason ?? "Daily AI limit reached." }, 429, { "Retry-After": "3600" });
       }
       const market = typeof body.data.marketStandard === "string" ? body.data.marketStandard : "us";
       const canvasW = Math.max(100, Math.min(4000, Number(body.data.canvasWidth) || 960));
@@ -1422,7 +1420,8 @@ Rules:
         : `Analyze this architectural blueprint. Read any overall dimension for scale calibration in mm, trace each room polygon (0..1000 coords), and mark visible doors/fixtures.`;
 
       try {
-        const raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl);
+        let provider: string = VISION_MODEL;
+        const raw = await runVisionModel(env, systemPrompt, userPrompt, imageDataUrl, (p) => { provider = p; });
         const parsed = extractJsonObject(raw);
         if (!parsed) {
           return jsonResponse({ ok: false, error: "Could not parse vision plan response." }, 422);
@@ -1493,7 +1492,7 @@ Rules:
         await recordKvTelemetry(env.WAITLIST_KV, "ai_plan_detect");
         return jsonResponse({
           ok: true,
-          provider: env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL) : "cloudflare-workers-ai",
+          provider,
           calibration,
           traces,
           summary: typeof parsed.summary === "string" ? parsed.summary.slice(0, 240) : `Detected ${traces.length} trace(s)`,
@@ -1513,6 +1512,9 @@ Rules:
       }
       const body = await parseJsonRequest(request, MAX_TEXT_BODY_BYTES);
       if (!body.ok) return body.response;
+
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
 
       const prompt = typeof body.data.prompt === "string" ? body.data.prompt.trim() : "";
       if (!prompt) {
@@ -1616,7 +1618,7 @@ Strict Rules:
           [{ role: "system", content: systemPrompt }, ...historyMsgs, { role: "user", content: prompt }],
           { type: "json_object" },
           4096,
-          { onProvider: (name) => { provider = name; } },
+          { planOnly: true, onProvider: (name) => { provider = name === TEXT_MODEL ? "cloudflare-workers-ai" : name; } },
         );
         const parsed = extractJsonObject(raw);
         if (!parsed) {
@@ -1715,6 +1717,11 @@ Strict Rules:
           "Cache-Control": "no-store",
           "X-Robots-Tag": "noindex, nofollow",
           "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          "Content-Security-Policy":
+            "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
         },
       });
     }
@@ -1802,10 +1809,12 @@ Strict Rules:
     if (url.pathname === "/api/quotes/test-webhook" && request.method === "POST") {
       const rate = checkRateLimit(request);
       if (!rate.allowed) {
-        return jsonResponse({ ok: false, error: "Rate limited." }, 429);
+        return jsonResponse({ ok: false, error: "Rate limited." }, 429, { "Retry-After": String(rate.retryAfterSec) });
       }
       const body = await parseJsonRequest(request, 8 * 1024);
       if (!body.ok) return body.response;
+      const turnstileErr = await verifyTurnstileIfConfigured(request, env, body.data.turnstileToken);
+      if (turnstileErr) return turnstileErr;
       const safeUrl = isSafePublicHttpsUrl(body.data.webhookUrl);
       if (!safeUrl) {
         return jsonResponse({ ok: false, error: "Webhook URL must be a valid public HTTPS endpoint." }, 400);
@@ -1829,6 +1838,10 @@ Strict Rules:
       const rest = url.pathname.slice("/api/quotes/".length);
       const coApproveMatch = /^([A-Za-z0-9_-]+)\/change-order\/([A-Za-z0-9_-]+)\/approve$/.exec(rest);
       if (coApproveMatch && request.method === "POST") {
+        const rate = checkRateLimit(request);
+        if (!rate.allowed) {
+          return jsonResponse({ ok: false, error: "Rate limited." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+        }
         const qId = coApproveMatch[1]!.slice(0, 24);
         const coId = coApproveMatch[2]!.slice(0, 24);
         const raw = await env.WAITLIST_KV.get(`quote:${qId}`);
@@ -1842,6 +1855,9 @@ Strict Rules:
         const list = record.changeOrders ?? [];
         const target = list.find((c) => c.id === coId);
         if (!target) return jsonResponse({ ok: false, error: "Change order not found." }, 404);
+        if (target.status === "approved") {
+          return jsonResponse({ ok: false, error: "Change order has already been approved." }, 409);
+        }
         target.status = "approved";
         target.approvedAt = new Date().toISOString();
         target.signerName = signerName;
@@ -1864,6 +1880,10 @@ Strict Rules:
         return jsonResponse({ ok: true, changeOrders: record.changeOrders });
       }
       if (rest.endsWith("/approve") && !rest.includes("/change-order/") && request.method === "POST") {
+        const rate = checkRateLimit(request);
+        if (!rate.allowed) {
+          return jsonResponse({ ok: false, error: "Rate limited." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+        }
         const qId = rest.slice(0, -"/approve".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
         const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
         if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
@@ -1877,6 +1897,9 @@ Strict Rules:
         const signatureDataUrl =
           sigRaw && /^data:image\/png;base64,[A-Za-z0-9+/=]{20,85000}$/.test(sigRaw) ? sigRaw : undefined;
         const record = JSON.parse(raw) as HostedQuoteRecord;
+        if (record.status === "approved") {
+          return jsonResponse({ ok: false, error: "Quote has already been approved." }, 409);
+        }
         record.status = "approved";
         record.approval = {
           signerName,
@@ -1938,6 +1961,10 @@ Strict Rules:
         return jsonResponse({ ok: true, clientComments: record.clientComments });
       }
       if (rest.endsWith("/change-order") && request.method === "POST") {
+        const rate = checkRateLimit(request);
+        if (!rate.allowed) {
+          return jsonResponse({ ok: false, error: "Rate limited." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+        }
         const qId = rest.slice(0, -"/change-order".length).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
         const raw = qId ? await env.WAITLIST_KV.get(`quote:${qId}`) : null;
         if (!raw) return jsonResponse({ ok: false, error: "Quote not found." }, 404);
@@ -1945,7 +1972,7 @@ Strict Rules:
         if (!body.ok) return body.response;
         const record = JSON.parse(raw) as HostedQuoteRecord;
         const suppliedToken = typeof body.data.editToken === "string" ? body.data.editToken.trim() : "";
-        if (!record.editToken || suppliedToken !== record.editToken) {
+        if (!record.editToken || !suppliedToken || !(await timingSafeStringEqual(suppliedToken, record.editToken))) {
           return jsonResponse({ ok: false, error: "Unauthorized: invalid quote edit token." }, 403);
         }
         const title = typeof body.data.title === "string" ? body.data.title.trim().slice(0, 120) : "";
@@ -2006,20 +2033,65 @@ Strict Rules:
       if (passcode.length < 6 || passcode.length > 120) {
         return jsonResponse({ ok: false, error: "Passcode must be at least 6 characters." }, 400);
       }
-      const emailKeyHash = await hashIpShort(`ws-email:${email}`);
-      const kvKey = `ws:${emailKeyHash}`;
-      const existingRaw = await env.WAITLIST_KV.get(kvKey);
-      const existing = existingRaw
-        ? (JSON.parse(existingRaw) as { email: string; salt: string; passcodeHash: string; updatedAt: string; backupJson: string })
-        : null;
+      const kvKey = `ws:${await sha256Hex(`ws-email:${email}`)}`;
+      const legacyKvKey = `ws:${await hashIpShort(`ws-email:${email}`)}`;
+      let existingKey = kvKey;
+      let existingRaw = await env.WAITLIST_KV.get(kvKey);
+      if (!existingRaw) {
+        const legacyRaw = await env.WAITLIST_KV.get(legacyKvKey);
+        if (legacyRaw) {
+          existingKey = legacyKvKey;
+          existingRaw = legacyRaw;
+        }
+      }
+      interface StoredWorkspaceRecord {
+        email?: string;
+        salt: string;
+        passcodeHash: string;
+        hashScheme?: "pbkdf2-v1";
+        pbkdf2Iterations?: number;
+        updatedAt: string;
+        backupJson: string;
+      }
+      const existing = existingRaw ? (JSON.parse(existingRaw) as StoredWorkspaceRecord) : null;
+
+      const verifyWorkspacePasscode = async (rec: StoredWorkspaceRecord, candidate: string): Promise<boolean> => {
+        if (rec.hashScheme === "pbkdf2-v1") {
+          const derived = await derivePasscodeHash(
+            candidate,
+            rec.salt,
+            rec.pbkdf2Iterations ?? PBKDF2_ITERATIONS,
+          );
+          return timingSafeStringEqual(derived, rec.passcodeHash);
+        }
+        const legacyHash = await hashIpShort(`${rec.salt}:${candidate}`);
+        return timingSafeStringEqual(legacyHash, rec.passcodeHash);
+      };
 
       if (url.pathname === "/api/workspace/load") {
         if (!existing) {
           return jsonResponse({ ok: false, error: "No saved cloud workspace found for this email." }, 404);
         }
-        const candidateHash = await hashIpShort(`${existing.salt}:${passcode}`);
-        if (candidateHash !== existing.passcodeHash) {
+        if (!(await verifyWorkspacePasscode(existing, passcode))) {
           return jsonResponse({ ok: false, error: "Incorrect passcode for this workspace." }, 401);
+        }
+        // Transparently upgrade legacy SHA-256 records to PBKDF2 + full SHA-256 KV key
+        if (existing.hashScheme !== "pbkdf2-v1" || existingKey !== kvKey) {
+          const upgradedHash = await derivePasscodeHash(passcode, existing.salt, PBKDF2_ITERATIONS);
+          ctx.waitUntil(
+            env.WAITLIST_KV.put(
+              kvKey,
+              JSON.stringify({
+                salt: existing.salt,
+                passcodeHash: upgradedHash,
+                hashScheme: "pbkdf2-v1",
+                pbkdf2Iterations: PBKDF2_ITERATIONS,
+                updatedAt: existing.updatedAt,
+                backupJson: existing.backupJson,
+              }),
+              { expirationTtl: 60 * 60 * 24 * 365 },
+            ).then(() => (existingKey !== kvKey ? env.WAITLIST_KV!.delete(existingKey) : undefined)),
+          );
         }
         return jsonResponse({ ok: true, updatedAt: existing.updatedAt, backupJson: existing.backupJson });
       }
@@ -2034,17 +2106,27 @@ Strict Rules:
       if (!parsedBackup || parsedBackup.format !== "rookberry-backup" || parsedBackup.version !== 1) {
         return jsonResponse({ ok: false, error: "Expected rookberry-backup v1 JSON." }, 400);
       }
-      const salt = existing?.salt ?? randomCode(12);
-      const candidateHash = await hashIpShort(`${salt}:${passcode}`);
-      if (existing && candidateHash !== existing.passcodeHash) {
+      if (existing && !(await verifyWorkspacePasscode(existing, passcode))) {
         return jsonResponse({ ok: false, error: "Passcode does not match existing cloud workspace." }, 401);
       }
+      const salt = existing?.salt ?? randomCode(24);
+      const passcodeHash = await derivePasscodeHash(passcode, salt, PBKDF2_ITERATIONS);
       const updatedAt = new Date().toISOString();
       await env.WAITLIST_KV.put(
         kvKey,
-        JSON.stringify({ email, salt, passcodeHash: candidateHash, updatedAt, backupJson }),
+        JSON.stringify({
+          salt,
+          passcodeHash,
+          hashScheme: "pbkdf2-v1",
+          pbkdf2Iterations: PBKDF2_ITERATIONS,
+          updatedAt,
+          backupJson,
+        }),
         { expirationTtl: 60 * 60 * 24 * 365 },
       );
+      if (existing && existingKey !== kvKey) {
+        await env.WAITLIST_KV.delete(existingKey);
+      }
       await recordKvTelemetry(env.WAITLIST_KV, "sync_saved");
       return jsonResponse({ ok: true, updatedAt, isNewAccount: !existing });
     }
@@ -2069,7 +2151,7 @@ Strict Rules:
       if (!parsed || parsed.format !== "rookberry-backup" || parsed.version !== 1) {
         return jsonResponse({ ok: false, error: "Expected rookberry-backup v1 JSON." }, 400);
       }
-      const code = randomCode(6);
+      const code = randomCode(10);
       await env.WAITLIST_KV.put(`sync:${code}`, rawText, { expirationTtl: 60 * 60 * 24 * 7 });
       await recordKvTelemetry(env.WAITLIST_KV, "sync_saved");
       return jsonResponse({ ok: true, code, expiresInDays: 7 });
@@ -2079,6 +2161,10 @@ Strict Rules:
       if (!env.WAITLIST_KV) {
         return jsonResponse({ ok: false, error: "Sync storage unavailable." }, 503);
       }
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Too many sync requests." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+      }
       const code = url.pathname.slice("/api/sync/".length).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
       const rawText = code ? await env.WAITLIST_KV.get(`sync:${code}`) : null;
       if (!rawText) return jsonResponse({ ok: false, error: "Sync code expired or not found." }, 404);
@@ -2087,6 +2173,10 @@ Strict Rules:
 
     // Privacy-Safe Server Funnel Telemetry: POST /api/telemetry
     if (url.pathname === "/api/telemetry" && request.method === "POST") {
+      const rate = checkRateLimit(request);
+      if (!rate.allowed) {
+        return jsonResponse({ ok: false, error: "Rate limited." }, 429, { "Retry-After": String(rate.retryAfterSec) });
+      }
       const body = await parseJsonRequest(request, 2048);
       if (!body.ok) return body.response;
       const ev = typeof body.data.event === "string" ? body.data.event.replace(/[^a-z0-9_]/gi, "").slice(0, 32) : "";

@@ -254,7 +254,7 @@ export function createDefaultRoomProjectInput(
 }
 
 /**
- * Rookberry Pro Single-Measurement Multi-Trade Engine:
+ * Single-Measurement Multi-Trade Room Takeoff Engine:
  * Takes ONE SI room measurement and feeds the exact same dimensions & openings into
  * Drywall, Paint, Tile/Flooring, and Baseboard Trim with zero duplicated trade formulas.
  */

@@ -1,5 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIO_LIST, type ScenarioId } from "../engine/scenarios";
+import { purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatArea, MM_PER_FOOT } from "../units/dimension";
 
@@ -293,7 +294,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const occupantGainWatts = Math.max(0, occupants - 2) * 120;
   const kitchenGainWatts = raw.isKitchen ? 1170 : 0;
 
-  const adjustedLoadWatts = Math.ceil(
+  const adjustedLoadWatts = purchaseCeil(
     conditionedEnvelopeWatts + windowGainWatts + occupantGainWatts + kitchenGainWatts,
   );
   const adjustedBtuPerHr = Math.round(adjustedLoadWatts * BTU_PER_WATT);
@@ -319,7 +320,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
 
   const scenarios: HvacScenarioSummary[] = SCENARIO_LIST.map((meta) => {
     const bufferPercent = SCENARIO_BUFFER_PCT[meta.id];
-    const requiredWatts = Math.ceil(adjustedLoadWatts * (100 + bufferPercent) / 100);
+    const requiredWatts = purchaseCeil(adjustedLoadWatts * (100 + bufferPercent) / 100);
     const picked = pickEquipmentSize(requiredWatts, isUs);
     return {
       id: meta.id,
@@ -346,7 +347,7 @@ export function computeHvac(raw: HvacCalculatorInput): HvacCalculatorResult {
   const breakerTable = isUs ? [15, 20, 25, 30, 40, 50, 60] : [10, 16, 20, 25, 32, 40];
   const recommendedBreakerAmps = exceedsTable
     ? 0
-    : breakerTable.find((b) => b >= Math.ceil(estimatedCircuitAmps)) ??
+    : breakerTable.find((b) => b >= purchaseCeil(estimatedCircuitAmps)) ??
       breakerTable[breakerTable.length - 1]!;
 
   const oversizingRatio = exceedsTable

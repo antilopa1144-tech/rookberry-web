@@ -5,5 +5,5 @@
     "types": ["astro/client"]
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "worker.ts", "worker-configuration.d.ts"]
+  "exclude": ["dist", "tests", "worker.ts", "worker-configuration.d.ts"]
 }

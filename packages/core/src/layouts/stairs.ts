@@ -1,6 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
-import { pickOptimalSinglePack } from "../engine/packaging";
+import { pickOptimalSinglePack, purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "../calculators/drywall";
 import { formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
@@ -372,9 +372,9 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   });
   const stockFits = stringerLengthMm <= recommendedStockLengthMm && stairWidthMm <= std.treadBoardLengthMm;
   const allCodesPassed = stockFits && codeChecks.every((c) => c.passed);
-  const stringerCount = Math.max(3, Math.ceil(stairWidthMm / stringerSpacingMm) + 1);
+  const stringerCount = Math.max(3, purchaseCeil(stairWidthMm / stringerSpacingMm) + 1);
   const extraStringer = raw.scenario === "safe" ? 1 : 0;
-  const boardsPerStringer = Math.max(1, Math.ceil(stringerLengthMm / recommendedStockLengthMm));
+  const boardsPerStringer = Math.max(1, purchaseCeil(stringerLengthMm / recommendedStockLengthMm));
   const totalStringerBoards = (stringerCount + extraStringer) * boardsPerStringer;
 
   const steps: StairStepPoint[] = Array.from({ length: treadCount }, (_, idx) => ({
@@ -386,7 +386,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   // 2 deck boards per tread step
   const treadTotalMm = treadCount * stairWidthMm * 2 * (1 + SCENARIOS[raw.scenario].wastePercent / 100);
   const piecesPerBoard = Math.max(1, Math.floor((std.treadBoardLengthMm + 3) / (stairWidthMm + 3)));
-  const treadBoards = Math.max(Math.ceil(treadCount * 2 / piecesPerBoard), Math.ceil(treadTotalMm / std.treadBoardLengthMm));
+  const treadBoards = Math.max(purchaseCeil(treadCount * 2 / piecesPerBoard), purchaseCeil(treadTotalMm / std.treadBoardLengthMm));
 
   const materials: MaterialLineItem[] = [
     {
@@ -428,7 +428,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   ];
 
   if (raw.closedRisers) {
-    const riserBoards = Math.max(Math.ceil(riserCount / piecesPerBoard), Math.ceil((riserCount * stairWidthMm * 1.1) / std.treadBoardLengthMm));
+    const riserBoards = Math.max(purchaseCeil(riserCount / piecesPerBoard), purchaseCeil((riserCount * stairWidthMm * 1.1) / std.treadBoardLengthMm));
     materials.push({
       id: "stair-risers",
       category: "finishing",
@@ -462,9 +462,9 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   const handrailLengthMm = includeHandrail ? round(singleSlopeLenMm * handrailSides, 0) : 0;
   if (includeHandrail) {
     const railStockLenMm = std.treadBoardLengthMm;
-    const railBoards = Math.max(2, Math.ceil((handrailLengthMm * 2 * 1.1) / railStockLenMm));
+    const railBoards = Math.max(2, purchaseCeil((handrailLengthMm * 2 * 1.1) / railStockLenMm));
     const postsCount = handrailSides * (stringerLengthMm > 3000 ? 3 : 2);
-    const balusterCount = Math.ceil(handrailLengthMm / 135);
+    const balusterCount = purchaseCeil(handrailLengthMm / 135);
     materials.push({
       id: "stair-handrail",
       category: "finishing",
@@ -482,7 +482,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   // Poured concrete footing landing pad at bottom of stringers (width x 915 mm x 100 mm)
   const padVolumeM3 = (stairWidthMm * 915 * 100) / 1_000_000_000;
   const bagYieldM3 = raw.marketStandard === "us" ? 0.60 * (MM_PER_FOOT / 1000) ** 3 : 0.0125;
-  const landingPadBags = includeLandingPad ? Math.max(2, Math.ceil((padVolumeM3 * 1.1) / bagYieldM3)) : 0;
+  const landingPadBags = includeLandingPad ? Math.max(2, purchaseCeil((padVolumeM3 * 1.1) / bagYieldM3)) : 0;
   if (includeLandingPad) {
     materials.push({
       id: "stair-landing-pad",

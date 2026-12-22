@@ -1,4 +1,5 @@
 import { SCENARIO_LIST } from "../engine/scenarios";
+import { purchaseCeil } from "../engine/packaging";
 import { MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export interface LumberRow {
@@ -23,7 +24,7 @@ export function computeBoardFeet(rows: readonly LumberRow[], centsPerBf: number)
   }));
   const netBf = lines.reduce((sum, line) => sum + line.bfEach * line.count, 0);
   const scenarios = SCENARIO_LIST.map(scenario => {
-    const quantities = lines.map(line => Math.ceil(line.count * (100 + scenario.wastePercent) / 100));
+    const quantities = lines.map(line => purchaseCeil(line.count * (100 + scenario.wastePercent) / 100));
     const bf = lines.reduce((sum, line, i) => sum + line.bfEach * quantities[i]!, 0);
     const cents = bf * centsPerBf;
     return {

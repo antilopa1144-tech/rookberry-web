@@ -118,7 +118,7 @@ export function pickOptimalSinglePack(needed: number, options: PackOption[]): Si
   const safeNeed = Number.isFinite(needed) ? Math.max(0, needed) : 0;
   const valid = options.filter((o) => o.size > 0);
   if (valid.length === 0) {
-    const count = Math.ceil(safeNeed);
+    const count = purchaseCeil(safeNeed);
     return {
       option: { size: 1, label: "unit" },
       count,

@@ -6,14 +6,15 @@ import ThemeInit from "./ThemeInit.astro";
 interface Props {
   title: string;
   sourcePath: string;
+  lang?: string;
 }
 
-const { title, sourcePath } = Astro.props;
+const { title, sourcePath, lang = "en" } = Astro.props;
 const fullToolUrl = new URL(sourcePath, SITE_CONFIG.url).toString();
 ---
 
 <!doctype html>
-<html lang="en" data-embed>
+<html lang={lang} data-embed>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

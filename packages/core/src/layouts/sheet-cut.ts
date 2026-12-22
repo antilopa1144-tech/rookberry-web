@@ -1,3 +1,5 @@
+import { purchaseCeil } from "../engine/packaging";
+
 export type SheetOrientation = "auto" | "horizontal" | "vertical";
 export type ResolvedSheetOrientation = Exclude<SheetOrientation, "auto">;
 export type SheetStagger = "aligned" | "half";
@@ -388,7 +390,7 @@ export function calculateSheetLayout(raw: SheetLayoutInput): SheetLayoutResult {
     .reduce((sum, p) => sum + (p.widthMm * p.heightMm) / 1_000_000, 0);
   const sheetAreaM2 = (input.sheetWidthMm * input.sheetLengthMm) / 1_000_000;
   const baseSheets = selected.stock.length;
-  const reserveSheets = baseSheets > 0 ? Math.ceil((baseSheets * input.reservePercent) / 100) : 0;
+  const reserveSheets = baseSheets > 0 ? purchaseCeil((baseSheets * input.reservePercent) / 100) : 0;
   const offcutAreaM2 = baseSheets * sheetAreaM2 - netMaterialAreaM2;
 
   const warnings: string[] = [];

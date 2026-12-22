@@ -1,5 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
+import { purchaseCeil } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import {
   formatArea,
@@ -491,7 +492,7 @@ function clamp(v: number, min: number, max: number): number {
 function unitsRequired(value: number, step: number): number {
   const ratio = value / step;
   // Absorb floating-point noise at an exact boundary, never a fixed volume.
-  return Math.max(1, Math.ceil(ratio - 8 * Number.EPSILON * ratio));
+  return Math.max(1, purchaseCeil(ratio));
 }
 
 export function createDefaultConcreteInput(
@@ -618,12 +619,12 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   const totalParts = mixSpec.cementPart + mixSpec.sandPart + mixSpec.gravelPart;
   const dryVolM3 = activeScenario.volumeM3 * 1.54;
   const cementKg = dryVolM3 * (mixSpec.cementPart / totalParts) * 1440;
-  const cementBags = Math.max(1, Math.ceil(cementKg / std.cementBagWeightKg));
+  const cementBags = Math.max(1, purchaseCeil(cementKg / std.cementBagWeightKg));
   const sandKg = dryVolM3 * (mixSpec.sandPart / totalParts) * 1600;
   const gravelAggKg = dryVolM3 * (mixSpec.gravelPart / totalParts) * 1550;
   const unitDivisorKg = raw.marketStandard === "us" ? 907.18474 : 1000;
-  const sandUnits = Math.max(0.25, Math.ceil((sandKg / unitDivisorKg) * 4) / 4);
-  const gravelAggUnits = Math.max(0.25, Math.ceil((gravelAggKg / unitDivisorKg) * 4) / 4);
+  const sandUnits = Math.max(0.25, purchaseCeil((sandKg / unitDivisorKg) * 4) / 4);
+  const gravelAggUnits = Math.max(0.25, purchaseCeil((gravelAggKg / unitDivisorKg) * 4) / 4);
   const waterLiters = Math.round(cementKg * 0.5);
   const selfMixBreakdown: SelfMixBreakdown = {
     mixRatio,
@@ -640,11 +641,11 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
   const controlJointSpacingMm = Math.min(3600, Math.floor(thicknessMm * 30 / 100) * 100);
   const controlJointCutsAlongL =
     raw.shape === "slab" && includeControlJoints
-      ? Math.max(0, Math.ceil(widthMm / controlJointSpacingMm) - 1)
+      ? Math.max(0, purchaseCeil(widthMm / controlJointSpacingMm) - 1)
       : 0;
   const controlJointCutsAlongW =
     raw.shape === "slab" && includeControlJoints
-      ? Math.max(0, Math.ceil(lengthMm / controlJointSpacingMm) - 1)
+      ? Math.max(0, purchaseCeil(lengthMm / controlJointSpacingMm) - 1)
       : 0;
   const controlJointLinearM =
     raw.shape === "slab" && includeControlJoints
@@ -729,8 +730,8 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     const gravelKg = gravelM3 * 1600;
     const gravelCount =
       raw.marketStandard === "us"
-        ? Math.max(0.5, Math.ceil((gravelKg / 907.18474) * 2) / 2) // US short tons (0.5t steps)
-        : Math.max(0.5, Math.ceil((gravelKg / 1000) * 2) / 2); // Metric tonnes
+        ? Math.max(0.5, purchaseCeil((gravelKg / 907.18474) * 2) / 2) // US short tons (0.5t steps)
+        : Math.max(0.5, purchaseCeil((gravelKg / 1000) * 2) / 2); // Metric tonnes
     materials.push({
       id: "concrete-subbase",
       category: "framing",
@@ -747,7 +748,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
 
   if (includeVaporBarrier && raw.shape === "slab") {
     const polyAreaM2 = footprintAreaM2 * 1.15; // +15% seam overlap & perimeter turn-up
-    const rolls = Math.max(1, Math.ceil(polyAreaM2 / std.vaporBarrierRollAreaM2));
+    const rolls = Math.max(1, purchaseCeil(polyAreaM2 / std.vaporBarrierRollAreaM2));
     materials.push({
       id: "concrete-vapor-barrier",
       category: "finishing",
@@ -764,7 +765,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
 
   if (includeInsulation && raw.shape === "slab") {
     const foamAreaM2 = footprintAreaM2 * 1.07; // +7% perimeter cut allowance
-    const boards = Math.max(1, Math.ceil(foamAreaM2 / std.insulationBoardAreaM2));
+    const boards = Math.max(1, purchaseCeil(foamAreaM2 / std.insulationBoardAreaM2));
     materials.push({
       id: "concrete-xps-insulation",
       category: "finishing",
@@ -790,9 +791,9 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
     } else {
       // Footing: 2 continuous longitudinal runs
       totalRebarMm = lengthMm * 2 * quantity * 1.1;
-      intersections = Math.ceil((lengthMm / 450) * 2) * quantity;
+      intersections = purchaseCeil((lengthMm / 450) * 2) * quantity;
     }
-    const sticks = Math.max(1, Math.ceil(totalRebarMm / std.rebarStickLengthMm));
+    const sticks = Math.max(1, purchaseCeil(totalRebarMm / std.rebarStickLengthMm));
     materials.push({
       id: "concrete-rebar",
       category: "fasteners",
@@ -808,9 +809,9 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
 
     const chairsNeeded =
       raw.shape === "slab"
-        ? Math.max(6, Math.ceil(footprintAreaM2 / 0.85))
-        : Math.max(6, Math.ceil((lengthMm / 1200) * 2 * quantity));
-    const chairPacks = Math.max(1, Math.ceil(chairsNeeded / 25));
+        ? Math.max(6, purchaseCeil(footprintAreaM2 / 0.85))
+        : Math.max(6, purchaseCeil((lengthMm / 1200) * 2 * quantity));
+    const chairPacks = Math.max(1, purchaseCeil(chairsNeeded / 25));
     materials.push({
       id: "concrete-rebar-chairs",
       category: "fasteners",
@@ -824,7 +825,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       affiliateQuery: "concrete rebar support chairs",
     });
 
-    const tieRolls = Math.max(1, Math.ceil(intersections / 350));
+    const tieRolls = Math.max(1, purchaseCeil(intersections / 350));
     materials.push({
       id: "concrete-tie-wire",
       category: "fasteners",
@@ -841,7 +842,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
 
   if (raw.includeFormwork && (raw.shape === "slab" || raw.shape === "footing")) {
     const perimeterMm = 2 * (lengthMm + widthMm) * quantity;
-    const formBoards = Math.max(1, Math.ceil((perimeterMm * 1.05) / std.formBoardLengthMm));
+    const formBoards = Math.max(1, purchaseCeil((perimeterMm * 1.05) / std.formBoardLengthMm));
     materials.push({
       id: "concrete-formwork",
       category: "framing",
@@ -855,8 +856,8 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
       affiliateQuery: "2x6 lumber form board",
     });
 
-    const stakesNeeded = Math.max(8, Math.ceil(perimeterMm / 1200) + 4 * quantity);
-    const stakeBundles = Math.max(1, Math.ceil(stakesNeeded / 10));
+    const stakesNeeded = Math.max(8, purchaseCeil(perimeterMm / 1200) + 4 * quantity);
+    const stakeBundles = Math.max(1, purchaseCeil(stakesNeeded / 10));
     materials.push({
       id: "concrete-form-stakes",
       category: "fasteners",
@@ -873,7 +874,7 @@ export function computeConcrete(raw: ConcreteCalculatorInput): ConcreteCalculato
 
   if (includeControlJoints && raw.shape === "slab") {
     const perimeterMm = 2 * (lengthMm + widthMm) * quantity;
-    const stripRolls = Math.max(1, Math.ceil(perimeterMm / std.expansionStripRollMm));
+    const stripRolls = Math.max(1, purchaseCeil(perimeterMm / std.expansionStripRollMm));
     materials.push({
       id: "concrete-expansion-strip",
       category: "finishing",

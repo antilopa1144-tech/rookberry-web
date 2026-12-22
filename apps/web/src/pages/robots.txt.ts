@@ -4,9 +4,11 @@ import { SITE_CONFIG } from "@kerfkit/core";
 export const prerender = true;
 
 export const GET: APIRoute = () => {
+  // /embed/* is intentionally crawlable: those pages ship `noindex, follow`
+  // (meta + X-Robots-Tag). Blocking them here would hide the noindex from
+  // Google and stop link signals from third-party embeds flowing to the site.
   const disallowed = [
     "Allow: /",
-    "Disallow: /embed/",
     "Disallow: /api/",
     "Disallow: /q/",
   ].join("\n");

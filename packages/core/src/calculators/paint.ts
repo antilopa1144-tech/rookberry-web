@@ -1,6 +1,6 @@
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
-import { pickOptimalContainers, type ContainerOption } from "../engine/packaging";
+import { pickOptimalContainers, purchaseCeil, type ContainerOption } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
 import { formatArea, formatLiquid, GAL_US_IN_LITERS, MM_PER_FOOT, QT_US_IN_LITERS } from "../units/dimension";
 
@@ -229,7 +229,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     const trimAreaM2 = Math.max(1.5, perimeterMm / 1000 * 0.14 + doorCount * 1.8 + windowCount * 0.6);
     const trimL = ((trimAreaM2 * 2) / 10) * wasteMult;
     const trimSmallSize = isUs ? QT_US_IN_LITERS : 1;
-    const trimCans = Math.max(1, Math.ceil(trimL / trimSmallSize));
+    const trimCans = Math.max(1, purchaseCeil(trimL / trimSmallSize));
     materials.push({
       id: "paint-trim",
       category: "finishing",
@@ -247,7 +247,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   }
 
   if (raw.includeSupplies) {
-    const tapeRolls = Math.max(1, Math.ceil(perimeterMm / 1000 / 25));
+    const tapeRolls = Math.max(1, purchaseCeil(perimeterMm / 1000 / 25));
     materials.push(
       {
         id: "paint-tape",
