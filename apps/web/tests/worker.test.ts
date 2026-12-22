@@ -266,9 +266,10 @@ describe("worker endpoints", () => {
     });
     const res = await worker.fetch(req, env, ctx);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ok: boolean; provider: string };
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
-    expect(body.provider).toBe("deepseek-flash");
+    expect(body).not.toHaveProperty("provider");
+    expect(body).not.toHaveProperty("model");
 
     const day = new Date().toISOString().slice(0, 10);
     expect(kv.store.get(`quota:ai:day:${day}`)).toBe("1");
@@ -288,9 +289,10 @@ describe("worker endpoints", () => {
     });
     const planRes = await worker.fetch(planReq, env, ctx);
     expect(planRes.status).toBe(200);
-    const planBody = (await planRes.json()) as { ok: boolean; provider: string };
+    const planBody = (await planRes.json()) as Record<string, unknown>;
     expect(planBody.ok).toBe(true);
-    expect(planBody.provider).toBe("deepseek-flash");
+    expect(planBody).not.toHaveProperty("provider");
+    expect(planBody).not.toHaveProperty("model");
     expect(kv.store.get(`quota:ai:day:${day}`)).toBe("2");
   });
 
@@ -535,5 +537,83 @@ describe("worker endpoints", () => {
     expect(syncRes.status).toBe(200);
     const syncBody = (await syncRes.json()) as { ok: boolean; code: string };
     expect(syncBody.code).toHaveLength(10);
+  });
+
+  it("streams real SSE stage, parsed, task, and result events without leaking provider/model names", async () => {
+    const kv = createMockKv();
+    const { ctx } = createMockCtx();
+    const enc = new TextEncoder();
+    const jsonContent = JSON.stringify({
+      projectName: "Patio Slab",
+      summary: "4x3m concrete slab",
+      clarifyingQuestions: [],
+      tasks: [
+        {
+          tool: "concrete",
+          room: "Patio",
+          lengthMm: 4000,
+          widthMm: 3000,
+          thicknessMm: 120,
+          supplyMode: "bags",
+        },
+      ],
+      quoteTerms: { markupPercent: 15 },
+    });
+    const partA = JSON.stringify({ choices: [{ delta: { content: jsonContent.slice(0, 60) } }] });
+    const partB = JSON.stringify({ choices: [{ finish_reason: "stop", delta: { content: jsonContent.slice(60) } }] });
+    const upstream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // Split across arbitrary chunk boundaries to exercise line buffering
+        const raw = `data: ${partA}\n\ndata: ${partB}\n\ndata: [DONE]\n\n`;
+        controller.enqueue(enc.encode(raw.slice(0, 28)));
+        controller.enqueue(enc.encode(raw.slice(28, 120)));
+        controller.enqueue(enc.encode(raw.slice(120)));
+        controller.close();
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(upstream, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      }),
+    );
+
+    const env = {
+      WAITLIST_KV: kv as unknown as KVNamespace,
+      DEEPSEEK_API_KEY: "sk-test",
+    } as unknown as Parameters<typeof worker.fetch>[1];
+
+    const res = await worker.fetch(
+      new Request("https://rookberry.com/api/ai/agent-estimate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream, application/json",
+          "CF-Connecting-IP": "198.51.100.77",
+        },
+        body: JSON.stringify({
+          prompt: "4m by 3m patio slab 120mm thick bags only, 15% markup",
+          marketStandard: "eu",
+          unitSystem: "metric",
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("text/event-stream");
+    const rawSse = await res.text();
+    expect(rawSse).not.toMatch(/deepseek|llama|cloudflare-workers-ai/i);
+    expect(rawSse).toContain("event: stage");
+    expect(rawSse).toContain("event: parsed");
+    expect(rawSse).toContain("Project: Patio Slab");
+    expect(rawSse).toContain("Detected trade: Concrete slab & foundation");
+    expect(rawSse).toContain("event: task");
+    expect(rawSse).toContain("event: result");
+    expect(rawSse).not.toContain('"provider"');
+    expect(rawSse).not.toContain('"model"');
+
+    const day = new Date().toISOString().slice(0, 10);
+    expect(kv.store.get(`quota:agent:day:${day}:${await hashIpShort("198.51.100.77")}`)).toBe("1");
   });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { lineAmount, unitKey, readPrice, priceSummary, editPrice } from "../../lib/pricing";
   import StudioLinks from "./StudioLinks.svelte";
-  import AgentThinkingPanel from "./AgentThinkingPanel.svelte";
+  import AgentThinkingPanel, { type StreamThinkingState } from "./AgentThinkingPanel.svelte";
   import { onMount, tick } from "svelte";
   import { fade, fly, slide } from "svelte/transition";
   import {
@@ -30,7 +30,7 @@
     type MarketStandard,
   } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
-  import { AgentQuotaError, runEstimatingAgentWithAi } from "../../lib/ai-client";
+  import { AgentQuotaError, runEstimatingAgentWithAi, type AgentStreamEvent } from "../../lib/ai-client";
   import {
     addItemsToActiveProject,
     createProjectWithQuoteAndItems,
@@ -100,9 +100,56 @@
   let activeIsFollowUp = $state(false);
   let followUpText = $state<string>("");
   let lastMarketSynced = $state<MarketStandard | null>(null);
+  let preservePromptOnNextMarketSwitch = $state(false);
   let addedMessage = $state<string | null>(null);
   let customPrices = $state<Record<string, number>>({});
   let showDetails = $state(false);
+  let streamState = $state<StreamThinkingState>({
+    isLive: false,
+    stageStatuses: {},
+    stageLabels: {},
+    parsedItems: [],
+    computedTasks: [],
+  });
+
+  function switchToEuMetric() {
+    preservePromptOnNextMarketSwitch = true;
+    regionStore.applyRegionPreset("eu");
+  }
+
+  function resetStreamState() {
+    streamState = {
+      isLive: false,
+      stageStatuses: {},
+      stageLabels: {},
+      parsedItems: [],
+      computedTasks: [],
+    };
+  }
+
+  function handleStreamEvent(evt: AgentStreamEvent) {
+    if (evt.type === "stage") {
+      streamState = {
+        ...streamState,
+        isLive: true,
+        stageStatuses: { ...streamState.stageStatuses, [evt.id]: evt.status },
+        stageLabels: { ...streamState.stageLabels, [evt.id]: evt.label },
+      };
+    } else if (evt.type === "parsed") {
+      if (streamState.parsedItems.some((p) => p.key === evt.key)) return;
+      streamState = {
+        ...streamState,
+        isLive: true,
+        parsedItems: [...streamState.parsedItems, { key: evt.key, label: evt.label }],
+      };
+    } else if (evt.type === "task") {
+      streamState = {
+        ...streamState,
+        isLive: true,
+        computedTasks: [...streamState.computedTasks, { room: evt.room, title: evt.title, headline: evt.headline }],
+      };
+    }
+  }
 
   // Pro Preview Estimating Agent State
   let agentReady = $state(false);
@@ -271,6 +318,7 @@
     const stale = () => market !== requestMarket || unitSystem !== requestUnits || brief !== promptText;
     activePrompt = clean;
     activeIsFollowUp = isFollowUp;
+    resetStreamState();
     agentLoading = true;
     agentError = null;
     await tick();
@@ -284,6 +332,7 @@
         marketStandard: market,
         unitSystem,
         history: isFollowUp ? agentHistory : [],
+        onProgress: handleStreamEvent,
       });
       freeQuota = res.freeQuota;
       const prices = res.execution ? await listPriceBookEntries(requestMarket) : [];
@@ -452,7 +501,11 @@
     if (agentExecution && agentExecution.unitSystem !== unitSystem) resetEstimate();
     if (lastMarketSynced !== null && currentMarket !== lastMarketSynced) {
       lastMarketSynced = currentMarket;
-      promptText = AI_TAKEOFF_EXAMPLES[currentMarket][0]!;
+      if (preservePromptOnNextMarketSwitch) {
+        preservePromptOnNextMarketSwitch = false;
+      } else {
+        promptText = AI_TAKEOFF_EXAMPLES[currentMarket][0]!;
+      }
       customPrices = {};
       resetEstimate();
     }
@@ -537,9 +590,18 @@
     </label>
 
     {#if promptLooksMetric}
-      <p class="rounded-lg border border-[var(--accent-blueprint)]/30 bg-[var(--accent-blueprint-soft)]/45 px-3 py-2 text-[11px] leading-relaxed text-[var(--text-primary)]" transition:slide={{ duration: 160 }}>
-        Your brief mentions metric units, while the top bar is set to <strong>{unitBadge}</strong>. Output will be formatted in ft/in — switch to EU or UK in the top bar for metric packaging.
-      </p>
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-blueprint)]/30 bg-[var(--accent-blueprint-soft)]/45 px-3 py-2 text-[11px] leading-relaxed text-[var(--text-primary)]" transition:slide={{ duration: 160 }}>
+        <span>
+          Your brief uses metric units, while units are set to <strong>{unitBadge}</strong>.
+        </span>
+        <button
+          type="button"
+          onclick={switchToEuMetric}
+          class="inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-[var(--accent-blueprint)]/60 bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-bold text-[var(--accent-blueprint)] transition-colors hover:bg-[var(--accent-blueprint)] hover:text-[var(--accent-blueprint-fg)]"
+        >
+          Switch to EU metric
+        </button>
+      </div>
     {/if}
 
     <button
@@ -603,7 +665,7 @@
   <!-- Left Main Canvas: Live Working Pipeline OR Clean Structured Estimate -->
   <section id="estimate" class="studio-output scroll-mt-20 space-y-5 [overflow-wrap:anywhere]" aria-label="Multi-trade takeoff estimate">
     {#if agentLoading}
-      <AgentThinkingPanel prompt={activePrompt || promptText} isFollowUp={activeIsFollowUp} />
+      <AgentThinkingPanel prompt={activePrompt || promptText} isFollowUp={activeIsFollowUp} {streamState} />
     {:else if agentPlan}
       <!-- Clean AI Agent Result View -->
       <div class="surface-card space-y-5 p-5 sm:p-6" in:fly={{ y: 10, duration: 240 }}>

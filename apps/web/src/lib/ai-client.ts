@@ -3,7 +3,6 @@ import { getTurnstileToken, type TurnstileAction } from "./turnstile";
 
 export interface AiRoomParseResponse {
   ok: true;
-  model: string;
   parsed: Partial<RoomProjectInput>;
   summary: string;
 }
@@ -19,7 +18,6 @@ export interface AiExtractedPart {
 
 export interface AiCutListResponse {
   ok: true;
-  model: string;
   parts: AiExtractedPart[];
   notes: string;
 }
@@ -35,7 +33,6 @@ export interface AiSanitySuggestion {
 
 export interface AiSanityCheckResponse {
   ok: true;
-  model: string;
   summary: string;
   missingItems: AiSanitySuggestion[];
 }
@@ -49,7 +46,6 @@ export interface AiScannedPriceItem {
 
 export interface AiPriceScanResponse {
   ok: true;
-  model: string;
   supplier?: string;
   items: AiScannedPriceItem[];
   notes: string;
@@ -100,9 +96,9 @@ export function parseRoomNotesWithAi(params: {
   );
 }
 
-export async function transcribeAudioBlobWithAi(blob: Blob): Promise<{ ok: true; text: string; model: string }> {
+export async function transcribeAudioBlobWithAi(blob: Blob): Promise<{ ok: true; text: string }> {
   const base64 = await blobToBase64(blob);
-  return postAiJson<{ ok: true; text: string; model: string }>(
+  return postAiJson<{ ok: true; text: string }>(
     "/api/ai/transcribe",
     { audioBase64: base64, mimeType: blob.type || "audio/webm" },
     45000,
@@ -128,8 +124,8 @@ export function draftQuoteScopeWithAi(params: {
   laborTotal: number;
   grandTotal: number;
   lines: Array<{ name: string; quantity: number; unitLabel: string; total: number }>;
-}): Promise<{ ok: true; scope: string; model: string }> {
-  return postAiJson<{ ok: true; scope: string; model: string }>(
+}): Promise<{ ok: true; scope: string }> {
+  return postAiJson<{ ok: true; scope: string }>(
     "/api/ai/quote-scope",
     params,
     35000,
@@ -246,7 +242,6 @@ export async function compressLogoToPngDataUrl(file: File, maxDimension = 260): 
 
 export interface AiPlanDetectResponse {
   ok: true;
-  provider: string;
   calibration: PlanScaleCalibration | null;
   traces: PlanTrace[];
   summary: string;
@@ -267,7 +262,6 @@ export async function detectPlanWithAi(params: {
   });
   const data = (await res.json()) as {
     ok?: boolean;
-    provider?: string;
     calibration?: PlanScaleCalibration | null;
     traces?: PlanTrace[];
     summary?: string;
@@ -278,7 +272,6 @@ export async function detectPlanWithAi(params: {
   }
   return {
     ok: true,
-    provider: data.provider ?? "ai",
     calibration: data.calibration ?? null,
     traces: Array.isArray(data.traces) ? data.traces : [],
     summary: data.summary ?? "Blueprint analyzed",
@@ -287,12 +280,46 @@ export async function detectPlanWithAi(params: {
 
 export class AgentQuotaError extends Error {}
 
+export type AgentStreamEvent =
+  | { type: "stage"; id: string; status: "active" | "done"; label: string }
+  | { type: "parsed"; key: string; label: string; tool?: string }
+  | { type: "task"; room: string; title: string; headline: string };
+
 export interface AiAgentEstimateResponse {
   ok: true;
-  provider: string;
   plan: AgentEstimatePlan;
   execution: AgentExecutionResult | null;
   freeQuota: { used: number; limit: number; remaining: number };
+}
+
+function validateAgentPayload(
+  data: {
+    execution?: AgentExecutionResult | null;
+    ok?: boolean;
+    plan?: AgentEstimatePlan;
+    freeQuota?: { used: number; limit: number; remaining: number };
+    error?: string;
+  },
+  params: { marketStandard: MarketStandard; unitSystem: UnitSystem },
+  status = 200,
+): AiAgentEstimateResponse {
+  if (status === 429 && data.freeQuota?.remaining === 0) throw new AgentQuotaError(data.error);
+  if (
+    !data.ok ||
+    !data.plan ||
+    !data.freeQuota ||
+    !!data.plan.tasks.length !== !!data.execution ||
+    (data.execution &&
+      (data.execution.marketStandard !== params.marketStandard || data.execution.unitSystem !== params.unitSystem))
+  ) {
+    throw new Error(data.error ?? "AI Estimating Agent request failed.");
+  }
+  return {
+    ok: true,
+    execution: data.execution ?? null,
+    plan: data.plan,
+    freeQuota: data.freeQuota,
+  };
 }
 
 export async function runEstimatingAgentWithAi(params: {
@@ -300,35 +327,108 @@ export async function runEstimatingAgentWithAi(params: {
   marketStandard: MarketStandard;
   unitSystem: UnitSystem;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
+  onProgress?: (event: AgentStreamEvent) => void;
 }): Promise<AiAgentEstimateResponse> {
+  const { onProgress, ...bodyParams } = params;
   const turnstileToken = await getTurnstileToken("ai_agent_estimate");
   const res = await fetch("/api/ai/agent-estimate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...params, turnstileToken }),
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream, application/json",
+    },
+    body: JSON.stringify({ ...bodyParams, turnstileToken }),
   });
-  if (!res.headers.get("content-type")?.includes("application/json")) {
+
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.includes("text/event-stream") && res.ok && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalPayload: Parameters<typeof validateAgentPayload>[0] | null = null;
+    let streamError: string | null = null;
+
+    const processBlock = (block: string) => {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const rawLine of block.split(/\r?\n/)) {
+        if (rawLine.startsWith("event:")) {
+          eventName = rawLine.slice(6).trim();
+        } else if (rawLine.startsWith("data:")) {
+          dataLines.push(rawLine.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) return;
+      let payload: Record<string, unknown>;
+      try {
+        payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (eventName === "stage" && typeof payload.id === "string" && typeof payload.label === "string") {
+        onProgress?.({
+          type: "stage",
+          id: payload.id,
+          status: payload.status === "done" ? "done" : "active",
+          label: payload.label,
+        });
+      } else if (eventName === "parsed" && typeof payload.key === "string" && typeof payload.label === "string") {
+        onProgress?.({
+          type: "parsed",
+          key: payload.key,
+          label: payload.label,
+          tool: typeof payload.tool === "string" ? payload.tool : undefined,
+        });
+      } else if (
+        eventName === "task" &&
+        typeof payload.room === "string" &&
+        typeof payload.title === "string" &&
+        typeof payload.headline === "string"
+      ) {
+        onProgress?.({
+          type: "task",
+          room: payload.room,
+          title: payload.title,
+          headline: payload.headline,
+        });
+      } else if (eventName === "result") {
+        finalPayload = payload as Parameters<typeof validateAgentPayload>[0];
+      } else if (eventName === "error") {
+        streamError = typeof payload.error === "string" ? payload.error : "AI Estimating Agent request failed.";
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIdx: number;
+      while ((sepIdx = buffer.search(/\r?\n\r?\n/)) !== -1) {
+        const sepMatch = buffer.match(/\r?\n\r?\n/);
+        const sepLen = sepMatch ? sepMatch[0].length : 2;
+        const block = buffer.slice(0, sepIdx);
+        buffer = buffer.slice(sepIdx + sepLen);
+        if (block.trim()) processBlock(block);
+      }
+    }
+    if (buffer.trim()) processBlock(buffer);
+
+    if (streamError) throw new Error(streamError);
+    if (!finalPayload) {
+      throw new Error("The estimating stream ended unexpectedly. Please retry.");
+    }
+    return validateAgentPayload(finalPayload, params, 200);
+  }
+
+  if (!contentType.includes("application/json")) {
     throw new Error("The agent requires an online connection to the estimating service.");
   }
-  const data = (await res.json()) as {
-    execution?: AgentExecutionResult | null;
-    ok?: boolean;
-    provider?: string;
-    plan?: AgentEstimatePlan;
-    freeQuota?: { used: number; limit: number; remaining: number };
-    error?: string;
-  };
-  if (res.status === 429 && data.freeQuota?.remaining === 0) throw new AgentQuotaError(data.error);
-  if (!res.ok || !data.ok || !data.plan || !data.freeQuota ||
-      (!!data.plan.tasks.length !== !!data.execution) ||
-      (data.execution && (data.execution.marketStandard !== params.marketStandard || data.execution.unitSystem !== params.unitSystem))) {
+  const data = (await res.json()) as Parameters<typeof validateAgentPayload>[0];
+  if (!res.ok && res.status === 429 && data.freeQuota?.remaining === 0) {
+    throw new AgentQuotaError(data.error);
+  }
+  if (!res.ok) {
     throw new Error(data.error ?? "AI Estimating Agent request failed.");
   }
-  return {
-    ok: true,
-    provider: data.provider ?? "AI",
-    execution: data.execution ?? null,
-    plan: data.plan,
-    freeQuota: data.freeQuota,
-  };
+  return validateAgentPayload(data, params, res.status);
 }

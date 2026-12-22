@@ -3,12 +3,21 @@
   import { Check, Loader2, ShieldCheck } from "@lucide/svelte";
   import { fade, fly } from "svelte/transition";
 
+  export interface StreamThinkingState {
+    isLive: boolean;
+    stageStatuses: Record<string, "active" | "done">;
+    stageLabels: Record<string, string>;
+    parsedItems: Array<{ key: string; label: string }>;
+    computedTasks: Array<{ room: string; title: string; headline: string }>;
+  }
+
   interface Props {
     prompt: string;
     isFollowUp?: boolean;
+    streamState?: StreamThinkingState | null;
   }
 
-  let { prompt, isFollowUp = false }: Props = $props();
+  let { prompt, isFollowUp = false, streamState = null }: Props = $props();
 
   interface StageDef {
     id: string;
@@ -57,6 +66,15 @@
   let intervalId: ReturnType<typeof setInterval> | null = null;
 
   const activeIndex = $derived.by(() => {
+    if (streamState?.isLive) {
+      let lastActive = 0;
+      for (let i = 0; i < STAGES.length; i++) {
+        const status = streamState.stageStatuses[STAGES[i]!.id];
+        if (status === "active") return i;
+        if (status === "done") lastActive = Math.min(STAGES.length - 1, i + 1);
+      }
+      return lastActive;
+    }
     let idx = 0;
     for (let i = 0; i < STAGES.length; i++) {
       if (elapsedMs >= STAGES[i]!.atMs) idx = i;
@@ -64,7 +82,13 @@
     return idx;
   });
 
-  const progressPct = $derived(Math.min(94, 10 + Math.round((1 - Math.exp(-elapsedMs / 3600)) * 84)));
+  const progressPct = $derived.by(() => {
+    if (streamState?.isLive) {
+      const doneCount = STAGES.filter((s) => streamState.stageStatuses[s.id] === "done").length;
+      return Math.min(96, Math.max(16, Math.round((doneCount / STAGES.length) * 90) + 12));
+    }
+    return Math.min(94, 10 + Math.round((1 - Math.exp(-elapsedMs / 3600)) * 84));
+  });
   const elapsedLabel = $derived(`${(elapsedMs / 1000).toFixed(1)}s`);
 
   onMount(() => {
@@ -92,8 +116,15 @@
       <div class="flex items-center gap-2">
         <span class="agent-pulse-dot" aria-hidden="true"></span>
         <span class="text-sm font-semibold text-[var(--text-primary)]">
-          {STAGES[activeIndex]?.label ?? "Preparing estimate"}
+          {streamState?.isLive
+            ? streamState.stageLabels[STAGES[activeIndex]?.id ?? ""] ?? STAGES[activeIndex]?.label ?? "Preparing estimate"
+            : STAGES[activeIndex]?.label ?? "Preparing estimate"}
         </span>
+        {#if streamState?.isLive}
+          <span class="rounded bg-[var(--status-reusable-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--status-reusable)]">
+            live
+          </span>
+        {/if}
       </div>
       <p class="max-w-xl truncate text-xs text-[var(--text-secondary)]">
         “{prompt.trim()}”
@@ -130,8 +161,10 @@
   <!-- Pipeline steps -->
   <ol class="space-y-2.5">
     {#each STAGES as stage, i (stage.id)}
-      {@const done = i < activeIndex}
-      {@const active = i === activeIndex}
+      {@const liveStatus = streamState?.isLive ? streamState.stageStatuses[stage.id] : undefined}
+      {@const done = liveStatus ? liveStatus === "done" : i < activeIndex}
+      {@const active = liveStatus ? liveStatus === "active" : i === activeIndex}
+      {@const liveLabel = streamState?.isLive ? streamState.stageLabels[stage.id] : undefined}
       <li
         class="flex items-start gap-3 rounded-lg px-2.5 py-2 transition-colors duration-200 {active
           ? 'bg-[var(--bg-subtle)]/80'
@@ -158,7 +191,7 @@
               ? 'text-[var(--text-primary)]'
               : 'text-[var(--text-secondary)]/70'}"
           >
-            {stage.label}
+            {liveLabel ?? stage.label}
           </div>
           <div class="text-[11px] text-[var(--text-secondary)]">
             {stage.detail}
@@ -173,11 +206,41 @@
     {/each}
   </ol>
 
-  <!-- Subtle blueprint skeleton preview -->
-  <div class="grid gap-3 border-t border-[var(--border-structural)] pt-4 sm:grid-cols-2" aria-hidden="true">
-    <div class="agent-skeleton h-20 rounded-xl"></div>
-    <div class="agent-skeleton h-20 rounded-xl"></div>
-  </div>
+  <!-- Live extracted facts or subtle blueprint skeleton preview -->
+  {#if streamState && (streamState.parsedItems.length > 0 || streamState.computedTasks.length > 0)}
+    <div class="space-y-2.5 border-t border-[var(--border-structural)] pt-4" in:fade={{ duration: 180 }}>
+      {#if streamState.parsedItems.length > 0}
+        <div class="flex flex-wrap gap-1.5">
+          {#each streamState.parsedItems as item (item.key)}
+            <span
+              class="rounded-md border border-[var(--border-structural)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]"
+              in:fly={{ y: 4, duration: 180 }}
+            >
+              {item.label}
+            </span>
+          {/each}
+        </div>
+      {/if}
+      {#if streamState.computedTasks.length > 0}
+        <div class="grid gap-2 sm:grid-cols-2">
+          {#each streamState.computedTasks as ct, idx (`${ct.room}-${idx}`)}
+            <div
+              class="flex items-center justify-between gap-2 rounded-lg border border-[var(--status-reusable)]/35 bg-[var(--status-reusable-soft)]/50 px-3 py-2 text-xs"
+              in:fly={{ y: 6, duration: 200 }}
+            >
+              <span class="truncate font-semibold text-[var(--text-primary)]">{ct.room} · {ct.title}</span>
+              <span class="font-mono-num shrink-0 font-bold text-[var(--status-reusable)]">{ct.headline}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <div class="grid gap-3 border-t border-[var(--border-structural)] pt-4 sm:grid-cols-2" aria-hidden="true">
+      <div class="agent-skeleton h-20 rounded-xl"></div>
+      <div class="agent-skeleton h-20 rounded-xl"></div>
+    </div>
+  {/if}
 
   <div class="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
     <ShieldCheck class="h-3.5 w-3.5 shrink-0 text-[var(--status-reusable)]" />

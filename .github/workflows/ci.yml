@@ -30,6 +30,9 @@ jobs:
       - name: Run core tests
         run: pnpm test
 
+      - name: Run worker tests
+        run: pnpm --filter @kerfkit/core exec vitest run --root ../.. apps/web/tests/worker.test.ts
+
       - name: Run typecheck
         run: pnpm typecheck
 

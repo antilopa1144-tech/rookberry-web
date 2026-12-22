@@ -34,7 +34,10 @@ describe("Worker estimating agent", () => {
       finish_reason: "stop", message: { content: JSON.stringify({ tasks: [slab] }) },
     }] }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await request()).toMatchObject({ status: 200, provider: "deepseek-flash" });
+    const res = await request();
+    expect(res).toMatchObject({ status: 200 });
+    expect(res).not.toHaveProperty("provider");
+    expect(res).not.toHaveProperty("model");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       thinking: { type: "disabled" }, max_tokens: 4096, response_format: { type: "json_object" },
     });
@@ -46,9 +49,12 @@ describe("Worker estimating agent", () => {
       const { request, env, run } = harness({ tasks: [slab] });
       env.DEEPSEEK_API_KEY = "test-only";
       vi.stubGlobal("fetch", async () => Response.json({ choices: [{ finish_reason, message: { content } }] }));
-      expect(await request()).toMatchObject({
-        status: 200, provider: "cloudflare-workers-ai", freeQuota: { used: 1 }, plan: { tasks: [slab] },
+      const res = await request();
+      expect(res).toMatchObject({
+        status: 200, freeQuota: { used: 1 }, plan: { tasks: [slab] },
       });
+      expect(res).not.toHaveProperty("provider");
+      expect(res).not.toHaveProperty("model");
       expect(run).toHaveBeenCalledTimes(1);
     },
   );
@@ -61,9 +67,11 @@ describe("Worker estimating agent", () => {
     for (const remaining of [2, 1, 0]) {
       const data = await request({ prompt: "Slab 3.1 x 2 m, 10 cm thick, 18 hours at $75, 15% markup and 8% tax." });
       expect(data).toMatchObject({
-        status: 200, provider: "cloudflare-workers-ai", freeQuota: { remaining },
+        status: 200, freeQuota: { remaining },
         execution: { quote: { input: { taxPercent: 8, markupPercent: 15 }, laborTotal: 1350 } },
       });
+      expect(data).not.toHaveProperty("provider");
+      expect(data).not.toHaveProperty("model");
       expect(data.execution.quote.grandTotal).toBe(1350);
     }
     expect(await request({ pro: true })).toMatchObject({ status: 429, quotaExceeded: true });

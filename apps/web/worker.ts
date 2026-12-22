@@ -311,6 +311,151 @@ async function callDeepSeekChat(
   return typeof content === "string" && content.trim() ? content : null;
 }
 
+const TOOL_STREAM_LABELS: Record<string, string> = {
+  room_bundle: "Multi-trade room takeoff",
+  concrete: "Concrete slab & foundation",
+  drywall: "Drywall & framing panels",
+  paint: "Interior paint & primer",
+  tile: "Tile, adhesive & grout",
+  linear_cut: "Linear cut list & kerf",
+  deck: "Decking boards & joists",
+  flooring: "Flooring & underlayment",
+  framing: "Wall framing studs & plates",
+  roofing: "Roofing shingles & area",
+  fence: "Privacy fence & posts",
+  paver: "Paver patio & sub-base",
+  insulation: "Insulation coverage",
+};
+
+function scanStreamHighlights(
+  buffer: string,
+  seen: Set<string>,
+  emit: (event: string, data: Record<string, unknown>) => void,
+) {
+  const projMatch = buffer.match(/"projectName"\s*:\s*"([^"\\]{1,64})"/);
+  if (projMatch && !seen.has("projectName")) {
+    seen.add("projectName");
+    emit("parsed", { key: "project", label: `Project: ${projMatch[1]}` });
+  }
+  const clientMatch = buffer.match(/"clientName"\s*:\s*"([^"\\]{1,64})"/);
+  if (clientMatch && !seen.has("clientName")) {
+    seen.add("clientName");
+    emit("parsed", { key: "client", label: `Client: ${clientMatch[1]}` });
+  }
+  if (!seen.has("tasksStart") && /"tasks"\s*:\s*\[/.test(buffer)) {
+    seen.add("tasksStart");
+    emit("stage", { id: "validate", status: "active", label: "Checking geometry & trade scope" });
+  }
+  let toolIdx = 0;
+  for (const m of buffer.matchAll(/"tool"\s*:\s*"([a-z_]+)"/g)) {
+    toolIdx += 1;
+    const tool = m[1]!;
+    const key = `tool:${toolIdx}:${tool}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      emit("parsed", {
+        key,
+        label: `Detected trade: ${TOOL_STREAM_LABELS[tool] ?? "Material takeoff"}`,
+        tool,
+      });
+    }
+  }
+  const markupMatch = buffer.match(/"markupPercent"\s*:\s*(\d+(?:\.\d+)?)/);
+  if (markupMatch && !seen.has("markup")) {
+    seen.add("markup");
+    emit("parsed", { key: "markup", label: `Markup term: ${markupMatch[1]}%` });
+  }
+  const taxMatch = buffer.match(/"taxPercent"\s*:\s*(\d+(?:\.\d+)?)/);
+  if (taxMatch && !seen.has("tax")) {
+    seen.add("tax");
+    emit("parsed", { key: "tax", label: `Tax term: ${taxMatch[1]}%` });
+  }
+  const laborHrsMatch = buffer.match(/"laborHours"\s*:\s*(\d+(?:\.\d+)?)/);
+  if (laborHrsMatch && !seen.has("laborHours")) {
+    seen.add("laborHours");
+    emit("parsed", { key: "laborHours", label: `Labor: ${laborHrsMatch[1]}h` });
+  }
+}
+
+async function callDeepSeekChatStream(
+  env: AppEnv,
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  options: { jsonObject?: boolean; maxTokens?: number; planOnly?: boolean },
+  onText: (accumulated: string) => void,
+): Promise<string | null> {
+  if (!env.DEEPSEEK_API_KEY) return null;
+  const model = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+    },
+    signal: AbortSignal.timeout(25_000),
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      max_tokens: options.maxTokens ?? 4096,
+      stream: true,
+      ...(options.planOnly ? { thinking: { type: "disabled" } } : {}),
+      ...(options.jsonObject ? { response_format: { type: "json_object" } } : {}),
+      messages,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`DeepSeek HTTP ${res.status}`);
+  }
+  const ct = res.headers.get("content-type") ?? "";
+  if (!ct.includes("text/event-stream") || !res.body) {
+    const data = (await res.json()) as {
+      choices?: Array<{ finish_reason?: string; message?: { content?: string } }>;
+    };
+    if (options.planOnly && data?.choices?.[0]?.finish_reason === "length") return null;
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content === "string" && content.trim()) {
+      onText(content);
+      return content;
+    }
+    return null;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let lineBuf = "";
+  let accumulated = "";
+  let finishReason: string | undefined;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    lineBuf += decoder.decode(value, { stream: true });
+    let nlIdx: number;
+    while ((nlIdx = lineBuf.indexOf("\n")) !== -1) {
+      const line = lineBuf.slice(0, nlIdx).trim();
+      lineBuf = lineBuf.slice(nlIdx + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const chunk = JSON.parse(payload) as {
+          choices?: Array<{ finish_reason?: string | null; delta?: { content?: string } }>;
+        };
+        const choice = chunk.choices?.[0];
+        if (choice?.finish_reason) finishReason = choice.finish_reason;
+        const piece = choice?.delta?.content;
+        if (typeof piece === "string" && piece.length > 0) {
+          accumulated += piece;
+          onText(accumulated);
+        }
+      } catch {
+        // Ignore partial or malformed keepalive payloads inside stream.
+      }
+    }
+  }
+  if (options.planOnly && finishReason === "length") return null;
+  return accumulated.trim() ? accumulated : null;
+}
+
 async function runTextModel(
   env: AppEnv,
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
@@ -773,6 +918,7 @@ export default {
           JSON.stringify({
             event: "ai_room_parse_ok",
             mode: hasImage ? "vision" : "text",
+            provider: modelUsed,
             market,
             roomShape,
             roomLengthMm,
@@ -781,7 +927,6 @@ export default {
         );
         return jsonResponse({
           ok: true,
-          model: modelUsed,
           parsed: {
             roomName:
               typeof parsed.roomName === "string" && parsed.roomName.trim()
@@ -855,7 +1000,8 @@ export default {
         });
         const transcript = extractTextString(res);
         console.log(JSON.stringify({ event: "ai_transcribe_ok", chars: transcript.length }));
-        return jsonResponse({ ok: true, model: AUDIO_MODEL, text: transcript });
+        console.log(JSON.stringify({ event: "ai_transcribe_ok", provider: AUDIO_MODEL }));
+        return jsonResponse({ ok: true, text: transcript });
       } catch (err) {
         console.error(
           JSON.stringify({
@@ -959,13 +1105,13 @@ export default {
           JSON.stringify({
             event: "ai_cut_list_ok",
             mode: hasImage ? "vision" : "text",
+            provider: modelUsed,
             partsCount: sanitizedParts.length,
           }),
         );
 
         return jsonResponse({
           ok: true,
-          model: modelUsed,
           parts: sanitizedParts,
           notes:
             typeof parsed?.notes === "string" && parsed.notes.trim()
@@ -1044,8 +1190,8 @@ export default {
           .trim()
           .slice(0, 750);
 
-        console.log(JSON.stringify({ event: "ai_quote_scope_ok", chars: scopeText.length }));
-        return jsonResponse({ ok: true, model: modelUsed, scope: scopeText });
+        console.log(JSON.stringify({ event: "ai_quote_scope_ok", provider: modelUsed, chars: scopeText.length }));
+        return jsonResponse({ ok: true, scope: scopeText });
       } catch (err) {
         console.error(
           JSON.stringify({
@@ -1121,10 +1267,9 @@ export default {
           };
         });
 
-        console.log(JSON.stringify({ event: "ai_sanity_check_ok", suggestions: missingItems.length }));
+        console.log(JSON.stringify({ event: "ai_sanity_check_ok", provider: modelUsed, suggestions: missingItems.length }));
         return jsonResponse({
           ok: true,
-          model: modelUsed,
           summary:
             typeof parsed?.summary === "string" && parsed.summary.trim()
               ? parsed.summary.trim().slice(0, 220)
@@ -1257,13 +1402,13 @@ export default {
           JSON.stringify({
             event: "ai_price_scan_ok",
             mode: hasImage ? "vision" : "text",
+            provider: modelUsed,
             count: sanitizedItems.length,
           }),
         );
 
         return jsonResponse({
           ok: true,
-          model: modelUsed,
           supplier:
             typeof parsed?.supplier === "string" && parsed.supplier.trim()
               ? parsed.supplier.trim().slice(0, 60)
@@ -1335,10 +1480,10 @@ export default {
             { disableThinking: true, onProvider: (p) => { modelUsed = p; } },
           );
           const content = extractTextString(raw);
+          console.log(JSON.stringify({ event: "ai_takeoff_ok", provider: modelUsed }));
           return jsonResponse(
             {
               ok: true,
-              model: modelUsed,
               data: {
                 choices: [{ message: { content } }],
               },
@@ -1514,10 +1659,10 @@ Rules:
           });
         });
 
+        console.log(JSON.stringify({ event: "ai_plan_detect_ok", provider, traces: traces.length }));
         await recordKvTelemetry(env.WAITLIST_KV, "ai_plan_detect");
         return jsonResponse({
           ok: true,
-          provider,
           calibration,
           traces,
           summary: typeof parsed.summary === "string" ? parsed.summary.slice(0, 240) : `Detected ${traces.length} trace(s)`,
@@ -1636,23 +1781,15 @@ Strict Rules:
 4. Use room_bundle for standard whole-room trades only. Use separate drywall for moisture board, separate tile for each rectangular surface with specified tile size (e.g. floor and four walls), separate paint with ceilingOnly:true for just the ceiling (two coats without primer). Ask before using gross wall tile areas with openings. Box coverage is optional. Keep each surface separately labeled. For drywall, copy the two room sides exactly as for ceiling paint. Never use a perimeter or add wall lengths. All four walls are calculated by the tool. Drywall includes sheets and screws. Set includeFinishing:true only if paint-ready finish (tape, compound and primer) is requested for that drywall. Omit or set false for tiled walls, panels alone, or no primer.
 5. Keep projectName under 60 characters. Keep the summary under 180 characters in the user’s language. State assumptions only. Never report prices, costs or totals in prose. Never add material prices. Omit absent quote fields entirely. If the user only requests quantities, omit quoteTerms. Use explicit zero counts for confirmed no openings.`;
 
-      try {
-        let provider = "cloudflare-workers-ai";
-        const raw = await runTextModel(
-          env,
-          [{ role: "system", content: systemPrompt }, ...historyMsgs, { role: "user", content: prompt }],
-          { type: "json_object" },
-          4096,
-          { planOnly: true, onProvider: (name) => { provider = name === TEXT_MODEL ? "cloudflare-workers-ai" : name; } },
-        );
-        const parsed = extractJsonObject(raw);
-        if (!parsed) {
-          return jsonResponse({ ok: false, error: "The AI service returned an incomplete plan. No estimate was saved. Please retry." }, 422);
-        }
+      const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+        { role: "system", content: systemPrompt },
+        ...historyMsgs,
+        { role: "user", content: prompt },
+      ];
 
-        let plan;
+      const sanitizeAgentPlan = (parsed: Record<string, unknown>) => {
         try {
-          plan = parseAgentPlan(parsed, prompt);
+          const plan = parseAgentPlan(parsed, prompt);
           // Model suggestions are not a source of rates. Only carry numbers from the user's own brief.
           const brief = [...historyMsgs.filter(m => m.role === "user").map(m => m.content), prompt].join(" ");
           const numbers = new Set(Array.from(brief.matchAll(/\d+(?:[.,]\d+)?/g), m => Number(m[0].replace(",", "."))));
@@ -1667,21 +1804,167 @@ Strict Rules:
               }
             }
           }
+          return plan;
         } catch (error) {
           // A malformed tool call must never result in a partial estimate.
-          plan = parseAgentPlan({
+          return parseAgentPlan({
             projectName: parsed.projectName,
             clarifyingQuestions: [error instanceof Error ? error.message : "Please check the dimensions."],
           });
         }
+      };
+
+      const wantsStream = (request.headers.get("Accept") ?? "").includes("text/event-stream");
+      if (wantsStream) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            let closed = false;
+            const emit = (event: string, data: Record<string, unknown>) => {
+              if (closed) return;
+              try {
+                controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+              } catch {
+                closed = true;
+              }
+            };
+            const close = () => {
+              if (closed) return;
+              closed = true;
+              try {
+                controller.close();
+              } catch {
+                // Stream already closed by client abort.
+              }
+            };
+
+            try {
+              emit("stage", { id: "verify", status: "done", label: "Request verified" });
+              emit("stage", { id: "parse", status: "active", label: "Parsing brief into SI units" });
+
+              let provider = "cloudflare-workers-ai";
+              let parsed: Record<string, unknown> | null = null;
+              const seen = new Set<string>();
+
+              if (env.DEEPSEEK_API_KEY) {
+                try {
+                  const streamed = await callDeepSeekChatStream(
+                    env,
+                    messages,
+                    { jsonObject: true, maxTokens: 4096, planOnly: true },
+                    (acc) => scanStreamHighlights(acc, seen, emit),
+                  );
+                  if (streamed) {
+                    const candidate = extractJsonObject(streamed);
+                    if (candidate) {
+                      parsed = candidate;
+                      provider = env.DEEPSEEK_MODEL || DEEPSEEK_DEFAULT_MODEL;
+                    }
+                  }
+                } catch (err) {
+                  console.log(
+                    JSON.stringify({
+                      event: "deepseek_stream_fallback_workers_ai",
+                      reason: err instanceof Error ? err.message : String(err),
+                    }),
+                  );
+                }
+              }
+
+              if (!parsed && env.AI) {
+                emit("stage", { id: "parse", status: "active", label: "Re-verifying project geometry" });
+                const backupRaw = await runTextModel(
+                  { ...env, DEEPSEEK_API_KEY: undefined },
+                  messages,
+                  { type: "json_object" },
+                  4096,
+                  { planOnly: true, onProvider: (name) => { provider = name === TEXT_MODEL ? "cloudflare-workers-ai" : name; } },
+                );
+                parsed = extractJsonObject(backupRaw);
+              }
+
+              if (!parsed) {
+                emit("error", {
+                  ok: false,
+                  error: "The AI service returned an incomplete plan. No estimate was saved. Please retry.",
+                });
+                return;
+              }
+
+              emit("stage", { id: "parse", status: "done", label: "Brief parsed into SI units" });
+              emit("stage", { id: "validate", status: "done", label: "Constraints & openings verified" });
+              emit("stage", { id: "calc", status: "active", label: "Running SI material calculators" });
+
+              const plan = sanitizeAgentPlan(parsed);
+              const execution = plan.tasks.length ? executeAgentEstimatePlan(plan, market, unitSystem) : null;
+              if (execution) {
+                for (const t of execution.tasks) {
+                  emit("task", { room: t.room, title: t.title, headline: t.headline });
+                }
+              }
+
+              const nextUsed = agentUsed + 1;
+              await env.WAITLIST_KV!.put(agentKey, String(nextUsed), { expirationTtl: 90000 });
+              await recordKvTelemetry(env.WAITLIST_KV, "agent_estimate_run");
+              console.log(JSON.stringify({ event: "agent_estimate_ok", stream: true, provider, tasks: plan.tasks.length }));
+
+              emit("stage", { id: "calc", status: "done", label: "Material quantities computed" });
+              emit("stage", { id: "price", status: "active", label: "Matching local Price Book" });
+              emit("result", {
+                ok: true,
+                execution,
+                plan,
+                freeQuota: {
+                  used: nextUsed,
+                  limit: AGENT_FREE_DAILY_LIMIT,
+                  remaining: Math.max(0, AGENT_FREE_DAILY_LIMIT - nextUsed),
+                },
+              });
+            } catch {
+              emit("error", {
+                ok: false,
+                error: "Estimate unavailable. Check your dimensions or try again later.",
+              });
+            } finally {
+              close();
+            }
+          },
+        });
+
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+          },
+        });
+      }
+
+      try {
+        let provider = "cloudflare-workers-ai";
+        const raw = await runTextModel(
+          env,
+          messages,
+          { type: "json_object" },
+          4096,
+          { planOnly: true, onProvider: (name) => { provider = name === TEXT_MODEL ? "cloudflare-workers-ai" : name; } },
+        );
+        const parsed = extractJsonObject(raw);
+        if (!parsed) {
+          return jsonResponse({ ok: false, error: "The AI service returned an incomplete plan. No estimate was saved. Please retry." }, 422);
+        }
+
+        const plan = sanitizeAgentPlan(parsed);
         const execution = plan.tasks.length ? executeAgentEstimatePlan(plan, market, unitSystem) : null;
         const nextUsed = agentUsed + 1;
         await env.WAITLIST_KV.put(agentKey, String(nextUsed), { expirationTtl: 90000 });
         await recordKvTelemetry(env.WAITLIST_KV, "agent_estimate_run");
+        console.log(JSON.stringify({ event: "agent_estimate_ok", stream: false, provider, tasks: plan.tasks.length }));
 
         return jsonResponse({
           ok: true,
-          provider,
           execution,
           plan,
           freeQuota: {
