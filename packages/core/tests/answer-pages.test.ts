@@ -18,4 +18,17 @@ describe("programmatic AEO answer pages", () => {
       expect(ev.prefillHref.startsWith(spec.toolHref)).toBe(true);
     }
   });
+
+  it("reports bag quantities and rounded ready-mix volumes for the same slab", () => {
+    const slab = ANSWER_PAGES.find((spec) => spec.slug === "concrete-bags-10x10-slab-4-inch")!;
+    const answer = slab.evaluate();
+
+    expect(answer.headlineMetric).toBe("62 × 80 lb bags");
+    expect(answer.subMetric).toContain("1.50 yd³ ready-mix");
+    expect(answer.scenarios.map(({ primaryQty, secondaryQty }) => [primaryQty, secondaryQty])).toEqual([
+      ["59 × 80 lb bags", "1.50 yd³"],
+      ["62 × 80 lb bags", "1.50 yd³"],
+      ["64 × 80 lb bags", "1.50 yd³"],
+    ]);
+  });
 });

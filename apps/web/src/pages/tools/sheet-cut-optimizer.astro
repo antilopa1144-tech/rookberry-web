@@ -1,9 +1,34 @@
 ---
-import { SITE_CONFIG } from "@kerfkit/core";
+import {
+  calculatePanelCutLayout,
+  encodeShareState,
+  PANEL_CUT_STARTERS,
+  PANEL_STOCK_PRESETS,
+  SITE_CONFIG,
+} from "@kerfkit/core";
+import WorkedExample from "../../components/WorkedExample.astro";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import SheetCutStudio from "../../components/studio/SheetCutStudio.svelte";
 
-const pageUrl = `${SITE_CONFIG.url}/tools/sheet-cut-optimizer`;
+const canonicalPath = "/tools/sheet-cut-optimizer";
+const pageUrl = `${SITE_CONFIG.url}${canonicalPath}`;
+
+const workbench = PANEL_CUT_STARTERS.us.find((starter) => starter.id === "us-workbench")!;
+const stock = PANEL_STOCK_PRESETS.us.find((preset) => preset.id === workbench.stockPresetId)!;
+const workbenchState = {
+  v: 1,
+  market: "us",
+  stockPresetId: stock.id,
+  stockWidthMm: stock.widthMm,
+  stockHeightMm: stock.heightMm,
+  kerfMm: stock.kerfMm,
+  edgeTrimMm: 0,
+  minReusableOffcutMm: stock.minReusableOffcutMm,
+  allowRotation: workbench.allowRotation,
+  parts: workbench.parts,
+};
+const workbenchLayout = calculatePanelCutLayout(workbenchState);
+const workbenchHref = `${canonicalPath}?s=${encodeURIComponent(encodeShareState(workbenchState))}#estimate`;
 
 const faqs = [
   {
@@ -51,14 +76,18 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`2D Plywood & Sheet Cut Optimizer (4x8 & Metric) — ${SITE_CONFIG.name}`}
-  description="Free 2D plywood, OSB, and MDF cut list optimizer. Guillotine nesting with saw kerf, grain-direction locking, reusable offcuts, edge banding, and US Letter / A4 PDF shop diagrams."
-  canonicalPath="/tools/sheet-cut-optimizer"
+  title={`4×8 Plywood Cut Calculator & Sheet Optimizer — ${SITE_CONFIG.name}`}
+  description="Lay out parts on 4×8 plywood, MDF, or custom sheets. See cuts, saw kerf, grain direction, and reusable offcuts. Load a workbench cut list or paste your own."
+  canonicalPath={canonicalPath}
   discipline="2D Panel Nesting"
   heading="2D Plywood & Sheet Cut Optimizer"
-  subtitle="Generate waste-minimizing 2D guillotine cutting maps for 4×8 ft plywood, 5×5 ft Baltic Birch, OSB, and European 2500×1250 mm panels with kerf, edge trim, and grain locking."
+  subtitle="Use this sheet goods calculator to turn your cut list into a 2D cutting plan for plywood, MDF or OSB. Set the saw kerf, trim the factory edges and lock the grain direction for visible parts."
   jsonLd={jsonLd}
 >
+  <WorkedExample title="4×8 plywood cut list for a workbench" href={workbenchHref} action="Load workbench cut list">
+    Fit {workbenchLayout.totalPieces} parts on {workbenchLayout.totalSheets} sheets with a 1/8 in blade kerf.
+    Change a part size or lock grain direction to see how the cutting plan changes.
+  </WorkedExample>
   <SheetCutStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">

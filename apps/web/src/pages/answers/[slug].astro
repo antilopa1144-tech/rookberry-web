@@ -111,6 +111,11 @@ const jsonLd = [
         <p class="text-sm leading-relaxed text-[var(--text-primary)]">
           {ev.quickAnswer}
         </p>
+        {spec.slug === "concrete-bags-10x10-slab-4-inch" && (
+          <a href={`${spec.toolHref}#slab-4x4`} class="inline-block text-sm font-semibold text-[var(--accent-blueprint)] underline">
+            Pouring a 4×4 ft pad? Compare 40, 60 and 80 lb bag counts.
+          </a>
+        )}
       </section>
     </header>
 

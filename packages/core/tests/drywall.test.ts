@@ -18,6 +18,25 @@ describe("computeDrywall", () => {
     expect(result.materials.find((m) => m.id === "framing-plates")?.subtitle).toContain("Double top plate");
   });
 
+  it("budgets 32 screws per 4×8 ft of US board plus 5% across all layers, regardless of display units", () => {
+    const wall = {
+      ...createDefaultDrywallInput("us"),
+      scope: "single-wall" as const,
+      wallLengthMm: 2438.4,
+      wallHeightMm: 1219.2,
+      openings: [],
+    };
+    for (const unitSystem of ["imperial_frac", "imperial_dec", "metric"] as const) {
+      for (const [layers, pcs] of [[1, 34], [2, 68]] as const) {
+        const result = computeDrywall({ ...wall, layers, unitSystem });
+        const screws = result.materials.find((m) => m.id === "drywall-screws")!;
+        expect(screws.exactQtyLabel).toBe(`${pcs} pcs`);
+        expect(screws.purchaseCount).toBe(1);
+        expect(result.mathProof.find((p) => p.step.includes("screws"))?.result).toBe(`${pcs} screws`);
+      }
+    }
+  });
+
   it("switches terminology and standards cleanly for UK and EU", () => {
     const uk = computeDrywall(createDefaultDrywallInput("uk"));
     expect(uk.materials[0]?.name).toContain("Plasterboard");

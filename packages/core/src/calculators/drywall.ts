@@ -13,7 +13,7 @@ import {
   type SheetLayoutResult,
   type SheetOrientation,
 } from "../layouts/sheet-cut";
-import { formatArea, formatLiquid, formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
+import { formatArea, formatLiquid, formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH, SQFT_PER_M2 } from "../units/dimension";
 
 export type DrywallScope = "single-wall" | "room-walls" | "room-and-ceiling" | "partition";
 export type DrywallBoardType = "standard" | "moisture" | "fire_x";
@@ -472,7 +472,11 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
   }
 
   // 3. Fasteners
-  const screwsNeeded = purchaseCeil(totalCoverageAreaM2 * std.screwsPerM2 * 1.05);
+  const screwAllowance = 1.05;
+  const screwsNeeded = purchaseCeil(totalCoverageAreaM2 * std.screwsPerM2 * screwAllowance);
+  const screwRate = raw.unitSystem === "metric"
+    ? `${Number(std.screwsPerM2.toFixed(2))} per m²`
+    : `${Number((std.screwsPerM2 / SQFT_PER_M2).toFixed(2))} per sq ft`;
   const screwPlan = pickOptimalSinglePack(
     screwsNeeded,
     std.screwBoxOptions.map((o) => ({ size: o.count, label: o.label })),
@@ -481,7 +485,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
     id: "drywall-screws",
     category: "fasteners",
     name: `${terms.drywall} Screws`,
-    subtitle: `~${screwsNeeded.toLocaleString("en-US")} screws needed (${layers === 2 ? "includes longer 2nd-layer screws" : "standard board spacing"})`,
+    subtitle: `Estimate at ${screwRate} plus 5% for loss. Check the fastening schedule for your assembly.`,
     exactQtyLabel: `${screwsNeeded.toLocaleString("en-US")} pcs`,
     purchaseCount: screwPlan.count,
     purchaseUnitLabel: screwPlan.count === 1 ? "box" : "boxes",
@@ -520,7 +524,7 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       id: "joint-compound",
       category: "finishing",
       name: terms.jointCompound,
-      subtitle: `${finishMeta.subtitle} (${finishMeta.mudMultiplier.toFixed(1)}× skim factor)`,
+      subtitle: `${finishMeta.subtitle} (${finishMeta.mudMultiplier}× skim factor)`,
       exactQtyLabel: formatArea(compoundDemandM2, raw.unitSystem),
       purchaseCount: compoundPlan.count,
       purchaseUnitLabel:
@@ -615,8 +619,13 @@ export function computeDrywall(raw: DrywallCalculatorInput): DrywallCalculatorRe
       result: `${activeScenario.purchaseSheets} ${activeScenario.purchaseSheets === 1 ? terms.sheetUnit : terms.sheetUnitPlural}`,
     },
     {
-      step: "4. Finishing grade & board spec",
-      formula: `${boardMeta.shortLabel} · ${finishMeta.label} (${finishMeta.mudMultiplier.toFixed(1)}× compound)`,
+      step: "4. Estimate screws for all layers",
+      formula: `${formatArea(totalCoverageAreaM2, raw.unitSystem)} × ${screwRate} × ${screwAllowance} (5% loss)`,
+      result: `${screwsNeeded.toLocaleString("en-US")} screws`,
+    },
+    {
+      step: "5. Finishing grade & board spec",
+      formula: `${boardMeta.shortLabel} · ${finishMeta.label} (${finishMeta.mudMultiplier}× compound)`,
       result: raw.includeFinishing ? `${cornerBeadSticks} corner bead${cornerBeadSticks === 1 ? "" : "s"}` : "Unfinished (board only)",
     },
   ];

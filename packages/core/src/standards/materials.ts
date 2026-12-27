@@ -1,6 +1,6 @@
 import type { MarketStandard } from "../types/region";
 import type { ContainerOption } from "../engine/packaging";
-import { GAL_US_IN_LITERS, MM_PER_FOOT, MM_PER_INCH, QT_US_IN_LITERS } from "../units/dimension";
+import { GAL_US_IN_LITERS, MM_PER_FOOT, MM_PER_INCH, QT_US_IN_LITERS, SQFT_PER_M2 } from "../units/dimension";
 
 export interface LinearStockPreset {
   id: string;
@@ -263,7 +263,7 @@ export const DRYWALL_STANDARDS: Record<MarketStandard, DrywallMarketStandard> = 
     ],
     defaultStudLengthMm: 8 * MM_PER_FOOT,
     defaultOrientation: "horizontal",
-    screwsPerM2: 32, // ~1 screw per sq ft on 16" OC studs (approx 32/m²)
+    screwsPerM2: SQFT_PER_M2, // Budget one screw per sq ft, or 32 per full 4×8 ft sheet.
     screwBoxOptions: [
       { count: 150, label: "1 lb Box (150 pcs)" },
       { count: 750, label: "5 lb Box (750 pcs)" },

@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { computeConcrete, createDefaultConcreteInput } from "../src/calculators/concrete";
+import { computeConcrete, CONCRETE_PRESETS, createDefaultConcreteInput } from "../src/calculators/concrete";
 
 describe("computeConcrete", () => {
+  it("rounds each 4×4 ft pad bag order only after applying the allowance", () => {
+    const pad = CONCRETE_PRESETS.us.find((p) => p.id === "us-pad-4x4")!;
+    const orders = [
+      ["us-80lb", [10, 10, 11]],
+      ["us-60lb", [13, 14, 14]],
+      ["us-40lb", [19, 20, 21]],
+    ] as const;
+    for (const [bagId, expected] of orders) {
+      const result = computeConcrete({ ...createDefaultConcreteInput("us"), ...pad, bagId });
+      expect(result.exactVolumeM3).toBeCloseTo(1.2192 ** 2 * 0.1016, 12);
+      const { tight, recommended, safe } = result.scenarios;
+      expect([tight.bagsCount, recommended.bagsCount, safe.bagsCount]).toEqual(expected);
+      expect(result.materials[0]!.purchaseCount).toBe(recommended.bagsCount);
+    }
+  });
+
   it("computes US patio slab ready-mix yards and monotonic scenarios", () => {
     const input = createDefaultConcreteInput("us"); // 16' x 12' x 4" = 64 cu ft = 2.37 yd³
     const res = computeConcrete(input);

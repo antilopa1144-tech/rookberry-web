@@ -134,19 +134,21 @@ function makeConcreteAnswer(opts: {
       const tight = res.scenarios.tight;
       const safe = res.scenarios.safe;
       const bagLabel = opts.market === "us" ? "80 lb bags" : "25 kg bags";
-      const quickAnswer = `A ${dimText} concrete slab has an exact net volume of ${formatVolume(res.exactVolumeM3, unitSystem)}. With the Recommended +10% allowance (${formatVolume(rec.volumeM3, unitSystem)}), order ${rec.bagsCount} ${bagLabel} (${rec.orderDisplay} ready-mix). Tight (+5%) takes ${tight.bagsCount} bags; Safe (+15%) takes ${safe.bagsCount} bags.`;
+      const bagOrder = (count: number) => `${count} × ${bagLabel}`;
+      const readyMix = formatVolume(rec.readyMixOrderM3, unitSystem);
+      const quickAnswer = `A ${dimText} concrete slab has an exact net volume of ${formatVolume(res.exactVolumeM3, unitSystem)}. With the Recommended +10% allowance (${formatVolume(rec.volumeM3, unitSystem)}), order ${bagOrder(rec.bagsCount)} or ${readyMix} of ready-mix. Tight (+5%) takes ${tight.bagsCount} bags; Safe (+15%) takes ${safe.bagsCount} bags.`;
 
       return {
         quickAnswer,
-        headlineMetric: `${rec.bagsCount} ${bagLabel}`,
-        subMetric: `Net ${formatVolume(res.exactVolumeM3, unitSystem)} · Recommended ${rec.orderDisplay} ready-mix`,
+        headlineMetric: bagOrder(rec.bagsCount),
+        subMetric: `Net ${formatVolume(res.exactVolumeM3, unitSystem)} · Recommended ${readyMix} ready-mix`,
         prefillHref: shareHref(toolHref, input),
         currencySymbol: REGION_PRESETS[opts.market].currencySymbol,
         estimatedTotalCost: roundCost(mats),
         scenarios: [
-          { label: "Tight (+5%)", wasteLabel: "5% overpour", primaryQty: `${tight.bagsCount} ${bagLabel}`, secondaryQty: tight.orderDisplay },
-          { label: "Recommended (+10%)", wasteLabel: "10% standard", primaryQty: `${rec.bagsCount} ${bagLabel}`, secondaryQty: rec.orderDisplay },
-          { label: "Safe (+15%)", wasteLabel: "15% uneven grade", primaryQty: `${safe.bagsCount} ${bagLabel}`, secondaryQty: safe.orderDisplay },
+          { label: "Tight (+5%)", wasteLabel: "5% overpour", primaryQty: bagOrder(tight.bagsCount), secondaryQty: formatVolume(tight.readyMixOrderM3, unitSystem) },
+          { label: "Recommended (+10%)", wasteLabel: "10% standard", primaryQty: bagOrder(rec.bagsCount), secondaryQty: readyMix },
+          { label: "Safe (+15%)", wasteLabel: "15% uneven grade", primaryQty: bagOrder(safe.bagsCount), secondaryQty: formatVolume(safe.readyMixOrderM3, unitSystem) },
         ],
         materials: mats,
         proofSteps: res.mathProof,

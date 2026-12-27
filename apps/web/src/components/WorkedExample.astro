@@ -1,0 +1,26 @@
+---
+interface Props {
+  title: string;
+  href: string;
+  action: string;
+}
+
+const { title, href, action } = Astro.props;
+---
+
+<section class="mx-auto w-full max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8" aria-label="Worked example">
+  <div class="surface-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <div class="min-w-0 flex-1 basis-64 space-y-1">
+      <h2 class="text-sm font-bold text-[var(--text-primary)]">{title}</h2>
+      <p class="text-sm leading-snug text-[var(--text-secondary)]"><slot /></p>
+    </div>
+    <a
+      href={href}
+      rel="nofollow"
+      data-astro-reload
+      class="inline-flex min-h-11 items-center rounded-md border border-[var(--border-structural)] px-3 text-sm font-semibold text-[var(--accent-blueprint)] hover:border-[var(--accent-blueprint)]"
+    >
+      {action}
+    </a>
+  </div>
+</section>
