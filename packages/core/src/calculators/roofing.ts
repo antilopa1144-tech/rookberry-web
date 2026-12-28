@@ -270,6 +270,17 @@ export function createDefaultRoofingInput(
   };
 }
 
+/** A measured roof face already includes slope and overhang. */
+export function shingleTakeoff(areaM2: number, market: MarketStandard, wastePercent: number) {
+  const coverage = ROOFING_STANDARDS[market].shingleBundleCoverageM2;
+  const surface = Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
+  return {
+    squares: surface * SQFT_PER_M2 / 100,
+    netBundles: purchaseCeil(surface / coverage),
+    orderBundles: purchaseCeil(surface * (1 + wastePercent / 100) / coverage),
+  };
+}
+
 export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorResult {
   const std = ROOFING_STANDARDS[raw.marketStandard];
   const buildingLengthMm = clamp(raw.buildingLengthMm, 1000, 60_000);
@@ -303,7 +314,7 @@ export function computeRoofing(raw: RoofingCalculatorInput): RoofingCalculatorRe
       const squares = (areaM2 * SQFT_PER_M2) / 100;
       const bundlesOrUnits =
         raw.materialType === "shingles"
-          ? Math.max(1, purchaseCeil(areaM2 / std.shingleBundleCoverageM2))
+          ? shingleTakeoff(roofAreaM2, raw.marketStandard, wastePercent).orderBundles
           : raw.materialType === "tiles"
             ? Math.max(1, purchaseCeil(areaM2 * std.tilesPerM2))
             : Math.max(1, purchaseCeil(areaM2));

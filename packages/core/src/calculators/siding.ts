@@ -33,6 +33,7 @@ export interface SidingInput {
   includeRigidFoam?: boolean;
   includeFlashingTape?: boolean;
   includeCaulk?: boolean;
+  vinylPiecesPerCarton?: number;
 }
 
 export interface SidingPreset {
@@ -63,6 +64,7 @@ export interface SidingResult {
   openingsAreaM2: number;
   netAreaM2: number;
   squaresUs: number;
+  vinyl: { piecesPerSquare: number; piecesWithWaste: number; cartons: number } | null;
   perimeterRunM: number;
   trimRunM: number;
   furringStripsCount: number;
@@ -281,11 +283,16 @@ export function computeSiding(raw: SidingInput): SidingResult {
   const wasteFactor = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const targetAreaM2 = netAreaM2 * wasteFactor;
   const materials: MaterialLineItem[] = [];
+  let vinyl: SidingResult["vinyl"] = null;
+  const pieces = clamp(Math.round(raw.vinylPiecesPerCarton ?? 24), 1, 100);
 
   if (raw.materialType === "vinyl-lap") {
     // 1 box of standard vinyl lap siding = 2 squares (200 sq ft = 18.58 m²)
-    const boxM2 = 18.58;
-    const boxes = Math.max(1, purchaseCeil(targetAreaM2 / boxM2));
+    const boxM2 = isUs ? 2 * 9.290304 : 18.58;
+    const boxes = purchaseCeil(targetAreaM2 / boxM2);
+    if (isUs) {
+      vinyl = { piecesPerSquare: pieces / 2, piecesWithWaste: purchaseCeil(targetAreaM2 * pieces / boxM2), cartons: boxes };
+    }
     materials.push({
       id: "siding-panels",
       category: "sheets",
@@ -294,7 +301,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
       exactQtyLabel: `${round(squaresUs, 2)} sq (${formatArea(netAreaM2, raw.unitSystem)})`,
       purchaseCount: boxes,
       purchaseUnitLabel: boxes === 1 ? "carton" : "cartons",
-      packSizeLabel: isUs ? "200 sq ft carton (24 pcs)" : "18.5 m² pack",
+      packSizeLabel: isUs ? `200 sq ft carton (${pieces} pcs)` : "18.5 m² pack",
       defaultUnitPrice: 0,
       affiliateQuery: "vinyl lap siding box",
     });
@@ -525,6 +532,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
   return {
     input: {
       ...raw,
+      vinylPiecesPerCarton: pieces,
       wallLengthMm,
       wallHeightMm,
       wallCount,
@@ -550,6 +558,7 @@ export function computeSiding(raw: SidingInput): SidingResult {
     openingsAreaM2: round(openingsAreaM2, 2),
     netAreaM2: round(netAreaM2, 2),
     squaresUs: round(squaresUs, 2),
+    vinyl,
     perimeterRunM: round(perimeterRunM, 2),
     trimRunM: round(trimRunM, 2),
     furringStripsCount: netAreaM2 > 0 ? furringStripsCount : 0,

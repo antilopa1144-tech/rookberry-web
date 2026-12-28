@@ -21,3 +21,13 @@ describe("computeAsphalt", () => {
     expect(res.materials.some((m) => m.id === "asphalt-sealer")).toBe(true);
   });
 });
+
+it.each([[2,0,81.8,13.5],[2.5,0,65.4,17],[2,1,54.5,20.5]])(
+  "converts a 1000 sq ft driveway with %i in surface and %i in binder", (depth,binder,coverage,order) => {
+    const result = computeAsphalt({ ...createDefaultAsphaltInput("us"), lengthMm: 15240, widthMm: 6096,
+      wearingThicknessMm: depth * 25.4, binderThicknessMm: binder * 25.4 });
+    expect(result.areaPerShortTonM2 / 0.09290304).toBeCloseTo(coverage, 1);
+    expect(result.exactShortTonsUs).toBeCloseTo(1000 * (depth + binder) / 12 * 146.71 / 2000, 2);
+    expect(result.purchaseShortTonsUs).toBe(order);
+  },
+);

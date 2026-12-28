@@ -18,7 +18,7 @@
     createDefaultRoofingInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_FOOT, SQFT_PER_M2, shingleTakeoff, SCENARIOS,
     ROOFING_PRESETS,
     SCENARIO_LIST,
     type MarketStandard,
@@ -62,6 +62,16 @@
   const result = $derived(computeRoofing(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  let measuredSqFt = $state<number | undefined>(1200);
+  const surfaceEstimate = $derived(measuredSqFt && measuredSqFt > 0 && measuredSqFt <= 1000000
+    ? shingleTakeoff(measuredSqFt / SQFT_PER_M2, "us", SCENARIOS[input.scenario].wastePercent) : null);
+
+  function loadShed() {
+    input = { ...input, roofType: "shed", materialType: "shingles", buildingLengthMm: 12 * MM_PER_FOOT,
+      buildingWidthMm: 10 * MM_PER_FOOT, overhangMm: 0, pitchRisePer12: 4, includeRidgeVent: false,
+      includePipeBoots: 0, includeStarterStrip: true };
+  }
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -159,6 +169,33 @@
   <StudioLinks plan />
   <!-- Live Pitch Cross-Section or 3D Roof Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    {#if market === "us"}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Measured roof area">
+        <h3 class="font-semibold">Shingle bundles from measured roof area</h3>
+        <p class="text-xs">Use the sloped surface including overhangs. This quick check stays separate from the building plan below.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each [100,1200,1500,2000] as area}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={measuredSqFt === area} onclick={() => measuredSqFt = area}>{area} sq ft</button>
+          {/each}
+        </div>
+        <label class="flex flex-wrap items-center gap-2 text-xs">Roof surface (sq ft)
+          <input type="number" min="0.01" step="any" max="1000000" bind:value={measuredSqFt} class="field-input w-32 px-3 py-2" />
+        </label>
+        {#if surfaceEstimate}
+          <p aria-live="polite">{Number(surfaceEstimate.squares.toFixed(3))} squares · {surfaceEstimate.netBundles} bundles before waste</p>
+          <strong class="block">Buy {surfaceEstimate.orderBundles} bundles with {SCENARIOS[input.scenario].wastePercent}% waste</strong>
+          <p class="text-xs">Assumes 3 bundles per 100 sq ft. Starter and cap shingles are separate.</p>
+        {:else}
+          <p role="status">Enter an area above zero and up to 1,000,000 sq ft.</p>
+        {/if}
+      </section>
+      <div class="space-y-2 text-xs">
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={loadShed}>Load 10×12 ft shed in building plan</button>
+        {#if input.materialType === "shingles"}
+          <p aria-live="polite">Building plan · {formatArea(result.roofAreaM2, unitSystem)} at {input.pitchRisePer12}:12 · {result.activeScenario.bundlesOrUnits} field bundles including {result.activeScenario.wastePercent}% waste</p>
+        {/if}
+      </div>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

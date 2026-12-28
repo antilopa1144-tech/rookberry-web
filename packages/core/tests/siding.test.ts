@@ -65,3 +65,15 @@ describe("computeSiding", () => {
     expect(res.materials.some((m) => m.id === "siding-caulk")).toBe(true);
   });
 });
+
+it("rounds a vinyl order only after applying waste to unrounded square footage", () => {
+  const input = { ...createDefaultSidingInput("us"), wallLengthMm: 14 * MM_PER_FOOT, wallCount: 4,
+    wallHeightMm: 8 * MM_PER_FOOT, windowCount: 0, doorCount: 0, materialType: "vinyl-lap" as const,
+    gableWidthMm: 12 * MM_PER_FOOT, gableHeightMm: 3 * MM_PER_FOOT, gableCount: 2, scenario: "recommended" as const };
+  const shed = computeSiding(input);
+  expect(shed.squaresUs).toBeCloseTo(4.84);
+  expect(shed.vinyl).toEqual({ piecesPerSquare: 12, piecesWithWaste: 64, cartons: 3 });
+  const exact = computeSiding({ ...input, wallCount: 1, wallLengthMm: 20 * MM_PER_FOOT,
+    wallHeightMm: 10 * MM_PER_FOOT / 1.1, gableCount: 0, vinylPiecesPerCarton: 20 });
+  expect(exact.vinyl).toEqual({ piecesPerSquare: 10, piecesWithWaste: 20, cartons: 1 });
+});

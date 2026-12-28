@@ -18,7 +18,7 @@
     decodeShareState,
     formatArea,
     formatLinear,
-    formatMm,
+    formatMm, MM_PER_FOOT,
     SCENARIO_LIST,
     SIDING_PRESETS,
     type MarketStandard,
@@ -61,6 +61,13 @@
   const result = $derived(computeSiding(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  function loadShed() {
+    // Two 12 ft ends and two 16 ft sides have an average run of 14 ft.
+    input = { ...input, materialType: "vinyl-lap", wallCount: 4, wallLengthMm: 14 * MM_PER_FOOT,
+      wallHeightMm: 8 * MM_PER_FOOT, gableWidthMm: 12 * MM_PER_FOOT, gableHeightMm: 3 * MM_PER_FOOT,
+      gableCount: 2, outsideCorners: 4, insideCorners: 0, windowCount: 0, doorCount: 0 };
+  }
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -166,6 +173,25 @@
   <StudioLinks plan />
   <!-- 2D Facade Elevation or 3D Wall Cladding Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    {#if market === "us"}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Siding squares and pieces">
+        <h3 class="font-semibold">Siding squares &amp; pieces</h3>
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={loadShed}>Load 12×16 ft vinyl shed</button>
+        <p class="text-xs">Shed example · four 8 ft walls averaging 14 ft long, two 12×3 ft gables, no openings. Add doors and windows below.</p>
+        <p aria-live="polite">{formatArea(result.wallAreaM2, unitSystem)} walls + {formatArea(result.gableAreaM2, unitSystem)} gables − {formatArea(result.openingsAreaM2, unitSystem)} openings</p>
+        <strong class="block">{result.squaresUs} siding squares before waste</strong>
+        {#if result.vinyl}
+          <label class="flex flex-wrap items-center gap-2 text-xs">Pieces in a 200 sq ft carton
+            <select class="field-input w-24 px-2 py-2" value={result.input.vinylPiecesPerCarton}
+              onchange={(e) => input.vinylPiecesPerCarton = Number(e.currentTarget.value)}>
+              {#each [16,20,22,24,26,28,30] as n}<option value={n}>{n}</option>{/each}
+            </select>
+          </label>
+          <p class="text-xs">Check the package label. One square covers 100 sq ft.</p>
+          <p aria-live="polite"><strong>{result.vinyl.piecesPerSquare} pieces per square</strong> · {result.vinyl.piecesWithWaste} pieces with waste · {result.vinyl.cartons} whole cartons</p>
+        {/if}
+      </section>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

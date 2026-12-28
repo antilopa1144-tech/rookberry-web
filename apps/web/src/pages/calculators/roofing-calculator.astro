@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/roofing-calculator`;
 
 const faqs = [
   {
+    q: "How many bundles of shingles cover 100, 1,200, 1,500 or 2,000 square feet?",
+    a: "At three bundles per roofing square, those measured roof areas require 3, 36, 45 and 60 field bundles respectively. With 10% waste, round up to 4, 40, 50 and 66 bundles. Check the coverage printed on your shingles.",
+  },
+  {
+    q: "How many bundles of shingles for a 10×12 shed?",
+    a: "For a 10 × 12 ft footprint with a single 4:12 slope and no overhang, the roof surface is about 126.5 sq ft. That takes 4 field bundles before waste or 5 with 10% waste. Enter actual overhangs in the building plan.",
+  },
+  {
     q: "How many shingle bundles make 1 roofing square?",
     a: "One US roofing square equals 100 square feet of roof surface. Standard architectural shingles require 3 bundles per square (33.3 sq ft each).",
   },
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Roofing Calculator (Squares, Pitch Multiplier & Shingles) — ${SITE_CONFIG.name}`}
-  description='Calculate roof area from building footprint and pitch (2:12 to 14:12), roofing squares, shingle bundles, metal panels, underlayment, ice shield, and ridge cap.'
+  title={`Shingle Bundle Calculator | Roof Area & Pitch — ${SITE_CONFIG.name}`}
+  description="Enter measured roof area or load a 10×12 ft shed. Compare shingle bundles before waste and at your selected allowance, plus separate starter and cap quantities."
   canonicalPath="/calculators/roofing-calculator"
   discipline="Roofing Systems"
   heading="Roofing Pitch & Squares Calculator"

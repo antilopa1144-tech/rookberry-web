@@ -17,7 +17,7 @@
     createDefaultAsphaltInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_FOOT, MM_PER_INCH, SQFT_PER_M2,
     formatVolume,
     SCENARIO_LIST,
     type AsphaltDutyClass,
@@ -58,6 +58,14 @@
   });
 
   const result = $derived(computeAsphalt(effectiveInput));
+  const thicknesses = $derived([2, 2.5, 3].map(inches => {
+    const plan = computeAsphalt({ ...effectiveInput, wearingThicknessMm: inches * MM_PER_INCH });
+    return { inches, tons: plan.purchaseShortTonsUs };
+  }));
+  function loadDriveway() {
+    input = { ...input, dutyClass: "residential_driveway", lengthMm: 50 * MM_PER_FOOT, widthMm: 20 * MM_PER_FOOT,
+      wearingThicknessMm: 2 * MM_PER_INCH, binderThicknessMm: 0 };
+  }
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
 
@@ -137,6 +145,23 @@
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    {#if market === "us"}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Asphalt coverage">
+        <h3 class="font-semibold">Asphalt square feet to tons</h3>
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={loadDriveway}>Load 1,000 sq ft · 20×50 ft</button>
+        <p class="text-xs">Compare compacted surface depths. Binder stays at {formatMm(result.input.binderThicknessMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}. Gravel is separate.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each thicknesses as opt}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(input.wearingThicknessMm - opt.inches * MM_PER_INCH) < 0.001}
+              onclick={() => input.wearingThicknessMm = opt.inches * MM_PER_INCH}>
+              {opt.inches}″<strong class="block">{opt.tons} tons</strong>
+            </button>
+          {/each}
+        </div>
+        <p aria-live="polite">{formatArea(result.areaM2, unitSystem)} · {result.exactShortTonsUs.toFixed(2)} US tons before waste · <strong>Order {result.purchaseShortTonsUs} tons</strong></p>
+        <p class="text-xs">One US short ton covers about {(result.areaPerShortTonM2 * SQFT_PER_M2).toFixed(1)} sq ft before waste at this combined depth. Assumes 2,350 kg/m³ and half-ton ordering.</p>
+      </section>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

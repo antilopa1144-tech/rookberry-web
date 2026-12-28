@@ -27,6 +27,8 @@ export interface AsphaltResult {
   asphaltVolumeM3: number;
   gravelBaseVolumeM3: number;
   exactTonnesMetric: number;
+  exactShortTonsUs: number;
+  areaPerShortTonM2: number;
   purchaseTonnesMetric: number;
   purchaseShortTonsUs: number;
   truckLoads: number;
@@ -170,13 +172,13 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
   const mathProof: MathProofStep[] = [
     {
       step: "1. Paved footprint & lift depth",
-      formula: `${formatArea(areaM2, raw.unitSystem)} × ${Math.round(totalAsphaltMm)} mm`,
+      formula: `${formatArea(areaM2, raw.unitSystem)} × ${Number(totalAsphaltMm.toFixed(3))} mm`,
       result: formatVolume(asphaltVolumeM3, raw.unitSystem),
     },
     {
       step: "2. Hot-mix tonnage (2,350 kg/m³)",
       formula: `${asphaltVolumeM3.toFixed(2)} m³ × 2.35 t/m³ + ${SCENARIOS[raw.scenario].wastePercent}% buffer`,
-      result: `${purchaseTonnesMetric} t (${purchaseShortTonsUs} US short tons)`,
+      result: isUs ? `${purchaseShortTonsUs} US short tons` : `${purchaseTonnesMetric} t`,
     },
     {
       step: "3. Delivery & compaction summary",
@@ -197,7 +199,9 @@ export function computeAsphalt(raw: AsphaltInput): AsphaltResult {
     areaM2: Number(areaM2.toFixed(2)),
     asphaltVolumeM3: Number(asphaltVolumeM3.toFixed(3)),
     gravelBaseVolumeM3: Number(gravelBaseVolumeM3.toFixed(3)),
-    exactTonnesMetric: Number(exactTonnesMetric.toFixed(2)),
+    exactTonnesMetric,
+    exactShortTonsUs,
+    areaPerShortTonM2: areaM2 / exactShortTonsUs,
     purchaseTonnesMetric,
     purchaseShortTonsUs,
     truckLoads,

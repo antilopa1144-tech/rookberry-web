@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/asphalt-calculator`;
 
 const faqs = [
   {
+    q: "How many tons of asphalt cover 1,000 square feet?",
+    a: "At 2 inches compacted depth with no binder layer, 1,000 sq ft takes about 12.23 US short tons using 2,350 kg/m³. Adding 10% waste and rounding up to a half ton gives 13.5 tons. At 3 inches the corresponding order is 20.5 tons.",
+  },
+  {
+    q: "How much area does one ton of asphalt cover?",
+    a: "At the calculator density, a US short ton covers about 81.8 sq ft at 2 inches or 54.5 sq ft at 3 inches before waste. Use combined surface and binder depth for a multilayer estimate. Confirm mix density and order increments with the supplier.",
+  },
+  {
     q: "How thick should a residential asphalt driveway be laid?",
     a: "Most residential driveways use 2 to 3 inches (50–75 mm) of compacted hot-mix surface course over at least 6 inches (150 mm) of compacted crushed stone road base.",
   },
@@ -20,7 +28,7 @@ const faqs = [
   },
   {
     q: "How is asphalt tonnage rounded for plant pickup and delivery?",
-    a: "Asphalt plants weigh loads in 0.5 short ton (US) or 0.5 metric tonne (UK/EU) increments after adding your selected waste allowance, and typical tri-axle dump trucks haul roughly 18 tons per load.",
+    a: "This calculator rounds orders up in 0.5 short ton (US) or 0.5 metric tonne (UK/EU) increments after adding your selected waste allowance, and typical tri-axle dump trucks haul roughly 18 tons per load.",
   },
 ];
 
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Asphalt Driveway Tonnage & Road Base Calculator — ${SITE_CONFIG.name}`}
-  description="Calculate compacted hot-mix asphalt tonnage (US short tons & metric tonnes), binder lifts, crushed stone sub-base, geotextile fabric, tack coat, and dump truck loads."
+  title={`Asphalt Calculator | Square Feet to Tons & Coverage — ${SITE_CONFIG.name}`}
+  description="Compare hot-mix tons for a 1,000 sq ft driveway at different compacted depths. See coverage per US short ton, binder depth, waste and half-ton rounding."
   canonicalPath="/calculators/asphalt-calculator"
   discipline="Paving & Sitework"
   heading="Asphalt & Driveway Paving Pro"
