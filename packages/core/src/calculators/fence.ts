@@ -41,6 +41,8 @@ export interface FenceCalculatorResult {
   bayCount: number;
   railCount: number;
   picketCount: number;
+  basePickets: number;
+  picketSpans: { lengthMm: number; count: number; endWidthMm: number; fullCount: number; equalGapMm: number }[];
   concreteBags: number;
   gravelBags: number;
   postCapsCount: number;
@@ -173,11 +175,17 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
   const railCount = bayCount * raw.railsPerBay;
 
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
-  let basePickets = 0;
-  if (raw.style === "privacy" || raw.style === "spaced") {
-    const effGap = picketGapMm;
-    basePickets = spans.reduce((sum, mm) => sum + purchaseCeil((mm + effGap) / (picketWidthMm + effGap)), 0);
-  } else if (raw.style === "shadowbox") {
+  const picketSpans = raw.style === "privacy" || raw.style === "spaced" ? spans.map(lengthMm => {
+    const pitch = picketWidthMm + picketGapMm;
+    const count = purchaseCeil((lengthMm + picketGapMm) / pitch);
+    const excess = count * picketWidthMm + (count - 1) * picketGapMm - lengthMm;
+    const endWidthMm = count === 1 ? lengthMm : picketWidthMm - Math.max(0, excess) / 2;
+    const fullCount = Math.max(1, Math.floor((lengthMm + picketGapMm) / pitch + 1e-10));
+    const equalGapMm = fullCount > 1 ? (lengthMm - fullCount * picketWidthMm) / (fullCount - 1) : 0;
+    return { lengthMm, count, endWidthMm, fullCount, equalGapMm };
+  }) : [];
+  let basePickets = picketSpans.reduce((sum, span) => sum + span.count, 0);
+  if (raw.style === "shadowbox") {
     // Alternating both sides with ~1/3 overlap (~1.65x single-sided)
     basePickets = spans.reduce((sum, mm) => sum + purchaseCeil((mm / picketWidthMm) * 1.65), 0);
   }
@@ -397,6 +405,8 @@ export function computeFence(raw: FenceCalculatorInput): FenceCalculatorResult {
     bayCount,
     railCount,
     picketCount,
+    basePickets,
+    picketSpans,
     concreteBags,
     gravelBags,
     postCapsCount,

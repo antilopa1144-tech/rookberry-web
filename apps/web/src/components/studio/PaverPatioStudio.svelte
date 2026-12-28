@@ -19,7 +19,7 @@
     createDefaultPaverPatioInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_FOOT,
     formatVolume,
     PAVER_PATIO_PRESETS,
     PAVER_PRESETS,
@@ -66,6 +66,14 @@
   const result = $derived(computePaverPatio(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  function squareExample(feet: number, inches: number) {
+    const slab = pavers.find(p => p.id === `us-slab-${inches}x${inches}`);
+    if (!slab) return;
+    input = { ...input, patioLengthMm: feet * MM_PER_FOOT, patioWidthMm: feet * MM_PER_FOOT,
+      paverPresetId: slab.id, paverLengthMm: slab.lengthMm, paverWidthMm: slab.widthMm,
+      pattern: "stack", jointGapMm: 0, adjacentToHouse: false, includeBorderCourse: false };
+  }
 
   function applyPatioPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -152,6 +160,25 @@
   <StudioLinks plan />
   <!-- Top Stage: 2D Sub-Base Cross-Section or 3D Paver Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Patio grid and edging">
+      <h3 class="font-semibold">Paver layout &amp; edging</h3>
+      {#if market === "us"}
+        <p class="text-xs">Load a freestanding patio with nominal slab sizes and no added joint. Set your actual joint below.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each [[10,24],[12,12],[12,16]] as [feet,inches]}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)]" onclick={() => squareExample(feet!, inches!)}>{feet}×{feet} ft · {inches}″ slabs</button>
+          {/each}
+        </div>
+      {/if}
+      {#if result.grid}
+        <p aria-live="polite"><strong>{result.grid.columns} × {result.grid.rows} = {result.grid.positions} positions</strong> · {result.activeScenario.purchasePavers} pavers with waste</p>
+        <p class="text-xs">Each edge piece counts as a position. The order uses area plus waste and assumes reusable cuts.</p>
+      {/if}
+      <p class="text-xs">{formatMm(result.exposedPerimeterMm, unitSystem)} exposed · {result.edgeRestraintPieces} edging strips · {result.edgeSpikesCount} spikes</p>
+      <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)]" aria-pressed={input.adjacentToHouse} onclick={() => input.adjacentToHouse = !input.adjacentToHouse}>
+        {input.adjacentToHouse ? "Include all four edges" : "Exclude one house-side length"}
+      </button>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
@@ -318,16 +345,8 @@
         </select>
       </label>
 
-      <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-        Joint Gap (mm)
-        <input
-          type="number"
-          min={0}
-          max={20}
-          bind:value={input.jointGapMm}
-          class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
-        />
-      </label>
+      <SmartDimensionInput label="Joint gap" bind:valueMm={input.jointGapMm} {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={0} maxMm={20} />
 
       <SmartDimensionInput
         label="Gravel Base Depth"

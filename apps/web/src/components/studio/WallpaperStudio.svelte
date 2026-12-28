@@ -13,7 +13,7 @@
     createDefaultWallpaperInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_INCH, MM_PER_FOOT,
     getWallpaperPresetsForMarket,
     type MarketStandard,
     type WallpaperInput,
@@ -84,6 +84,13 @@
 
     return { ox, oy, drawW, drawH, drops, repeatPx };
   });
+
+  function accentExample() {
+    selectPreset("us-double");
+    input = { ...input, mode: "accent_wall", roomLengthMm: 12 * MM_PER_FOOT, wallHeightMm: 8 * MM_PER_FOOT,
+      matchType: "straight", patternRepeatMm: 20 * MM_PER_INCH, trimAllowanceMm: 4 * MM_PER_INCH,
+      doorCount: 0, windowCount: 0 };
+  }
 
   function selectPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -392,6 +399,25 @@
         />
       </div>
 
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Wallpaper cutting plan">
+        <h3 class="font-semibold">How many strips per roll?</h3>
+        {#if market === "us"}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)]" onclick={accentExample}>Load 12 × 8 ft wall · 20″ repeat</button>
+        {/if}
+        {#if result.dropsPerRoll}
+          <p aria-live="polite"><strong>{result.dropsPerRoll} strips per roll</strong> · {formatMm(result.dropCutLengthMm, unitSystem)} per strip</p>
+          <div class="flex h-6 overflow-hidden rounded-md bg-[var(--border-structural)]" aria-hidden="true">
+            {#each Array(result.dropsPerRoll) as _, i}
+              <span class="border-r border-black/30" style:width={100 * result.dropCutLengthMm / result.input.rollLengthMm + "%"} style:background={i % 2 ? "#cb905c" : "#dfb98b"}></span>
+            {/each}
+          </div>
+          <p class="text-xs">{formatMm(result.leftoverMm, unitSystem)} left after a full batch. Cut {result.lastRollDrops} strips from the final working roll. Keep reserve rolls sealed.</p>
+          {#if input.matchType === "half_drop"}<p class="text-xs">Conservative estimate with an extra half repeat per strip. Check alternating starts before cutting.</p>{/if}
+        {:else}
+          <p>Roll too short for a full drop. Choose a longer roll.</p>
+        {/if}
+      </section>
+
       <!-- Scope Toggle -->
       <div class="flex flex-wrap gap-1.5">
         {#each ([["room", "Full 4-Wall Room"], ["accent_wall", "Single Accent Wall"]] as Array<[WallpaperScopeMode, string]>) as [mode, label]}
@@ -424,6 +450,8 @@
         </select>
       </div>
 
+      <SmartDimensionInput label="Total trim per strip" bind:valueMm={input.trimAllowanceMm} {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={0} maxMm={250} />
       <!-- Wall Dimensions -->
       <div class="grid grid-cols-2 gap-3">
         <SmartDimensionInput
@@ -467,7 +495,7 @@
 
         {#if input.matchType !== "free"}
           <SmartDimensionInput
-            label="Pattern Repeat Height"
+            label="Pattern Repeat Height" defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={0} maxMm={1500}
             bind:valueMm={input.patternRepeatMm}
             {unitSystem}
           />

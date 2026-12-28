@@ -60,3 +60,15 @@ describe("computeWallpaper", () => {
     expect(res.materials.some((m) => m.id === "wallpaper-kit")).toBe(true);
   });
 });
+
+it("tracks the final roll separately from a full cutting batch", () => {
+  const input = { ...createDefaultWallpaperInput("us", "imperial_frac"), mode: "accent_wall" as const,
+    roomLengthMm: 3657.6, wallHeightMm: 2438.4, doorCount: 0, windowCount: 0,
+    matchType: "straight" as const, patternRepeatMm: 508, trimAllowanceMm: 101.6 };
+  const result = computeWallpaper(input);
+  expect(result.netDrops).toBe(8);
+  expect(result.dropsPerRoll).toBe(3);
+  expect(result.lastRollDrops).toBe(2);
+  expect(result.leftoverMm).toBeCloseTo(input.rollLengthMm - 7620);
+  expect(computeWallpaper({ ...input, rollLengthMm: 2500 }).lastRollDrops).toBe(0);
+});

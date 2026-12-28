@@ -19,7 +19,7 @@
     createDefaultFenceInput,
     decodeShareState,
     FENCE_PRESETS,
-    formatLinear,
+    formatLinear, formatMm, MM_PER_FOOT, MM_PER_INCH,
     SCENARIO_LIST,
     type FenceCalculatorInput,
     type FenceStyle,
@@ -61,6 +61,13 @@
   const result = $derived(computeFence(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  function picketExample(feet: number) {
+    input = { ...input, style: "privacy", gateCount: 0, picketGapMm: MM_PER_INCH / 8,
+      picketWidthMm: 5.5 * MM_PER_INCH, fenceHeightMm: 6 * MM_PER_FOOT, postSpacingMm: 8 * MM_PER_FOOT,
+      runs: [{ id: "picket-run", label: "Straight fence", lengthMm: feet * MM_PER_FOOT }] };
+  }
+  const short = (mm: number) => formatMm(mm, unitSystem, { style: "inches-only", metricUnit: "mm" });
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -164,6 +171,35 @@
   <StudioLinks plan />
   <!-- 2D Fence Bay Elevation Preview or 3D Footing & Rail Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    {#if market === "us" || result.picketSpans.length}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Picket spacing">
+        <h3 class="font-semibold">Fence picket spacing calculator</h3>
+        {#if market === "us"}
+          <p class="text-xs">Try a straight 6 ft fence, no gates, 5½″ boards and ⅛″ gaps.</p>
+          <div class="flex flex-wrap gap-2">
+            {#each [8, 100] as feet}
+              <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)]" onclick={() => picketExample(feet)}>Load {feet} ft fence</button>
+            {/each}
+          </div>
+        {/if}
+        {#if result.picketSpans.length}
+          <strong class="block" aria-live="polite">{result.basePickets} pickets + {result.picketCount - result.basePickets} spare · Buy {result.picketCount}</strong>
+          {#each result.picketSpans as span}
+            <p class="text-xs">{formatMm(span.lengthMm, unitSystem)} · {span.count} boards at {short(result.input.picketGapMm)} gap.
+              {#if span.endWidthMm > 0 && span.endWidthMm < result.input.picketWidthMm - 0.001 && span.count > 1}
+                Trim both ends to {short(span.endWidthMm)} each.
+              {:else if span.endWidthMm <= 0}
+                Reduce the gap or use fewer boards.
+              {/if}
+              {#if span.fullCount > 1 && span.fullCount < span.count}
+                Without ripping, {span.fullCount} full boards need about {unitSystem === "metric" ? span.equalGapMm.toFixed(2) + " mm" : (span.equalGapMm / MM_PER_INCH).toFixed(4) + "″"} between boards.
+              {/if}
+            </p>
+          {/each}
+          <p class="text-xs text-[var(--text-secondary)]">Assumes continuous face mounting and no end gaps. For boards between posts, enter the clear opening.</p>
+        {/if}
+      </section>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-[var(--text-primary)]">
         {diagramTab === "3d-cutaway" ? "3D Footing, Rail & Picket Cutaway" : "2D Typical Bay Elevation (Post + Footing + Rails)"}

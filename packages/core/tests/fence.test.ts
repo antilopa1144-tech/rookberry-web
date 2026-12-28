@@ -43,3 +43,17 @@ describe("computeFence", () => {
     expect(stripped.materials.some((m) => m.id === "fence-gates")).toBe(false);
   });
 });
+
+it("separates fixed-gap rips from the full-width spacing alternative", () => {
+  const input = { ...createDefaultFenceInput("us"), style: "privacy" as const, gateCount: 0,
+    runs: [{ id: "one", label: "Section", lengthMm: 2438.4 }] };
+  const result = computeFence(input);
+  const span = result.picketSpans[0]!;
+  expect(span.count).toBe(18);
+  expect(span.endWidthMm).toBeCloseTo(2.9375 * 25.4);
+  expect(span.fullCount).toBe(17);
+  expect(span.equalGapMm).toBeCloseTo(5 / 32 * 25.4);
+  input.runs[0]!.lengthMm = 30480;
+  expect(computeFence(input).basePickets).toBe(214);
+  expect(computeFence({ ...input, style: "shadowbox" }).picketSpans).toHaveLength(0);
+});

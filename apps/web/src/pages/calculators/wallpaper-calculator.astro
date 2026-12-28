@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/wallpaper-calculator`;
 
 const faqs = [
   {
+    q: "How much wallpaper do I need for one 12 × 8 ft wall?",
+    a: "A 144-inch wall takes eight 20½-inch strips because seven cover just 143½ inches. With 4 inches total trim and a 20-inch straight repeat, cut each strip at 100 inches. Three 33 ft rolls cover the wall before reserve.",
+  },
+  {
+    q: "How many strips of wallpaper are in a roll?",
+    a: "Divide usable roll length by the cut length and round down. A 396-inch roll yields three 100-inch strips with 96 inches left. A larger pattern repeat can reduce that yield even on the same wall.",
+  },
+  {
     q: "Why shouldn't I divide total wall area by roll square footage?",
     a: "Wallpaper is hung in full vertical drops, not stitched together from leftover scraps. A 9 ft wall on a 33 ft roll yields 3 drops (27 ft used), leaving 6 ft of offcut per roll that cannot cover another full drop. Pattern repeats reduce yield even further.",
   },
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Wallpaper Calculator with Pattern Repeat (Straight & Half-Drop) — ${SITE_CONFIG.name}`}
-  description='Calculate exact wallpaper rolls drop-by-drop with straight match, half-drop offset, and free match pattern repeats across US Double/Single rolls and UK/EU 530 mm × 10.05 m rolls.'
+  title={`Wallpaper Calculator with Pattern Repeat & Strip Count — ${SITE_CONFIG.name}`}
+  description='Plan one accent wall or a full room. Compare strips per roll for straight and half-drop matches, set trim and see how much paper remains.'
   canonicalPath="/calculators/wallpaper-calculator"
   discipline="Interior Finishes"
   heading="Wallpaper & Pattern Repeat Calculator"

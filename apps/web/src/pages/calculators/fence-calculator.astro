@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/fence-calculator`;
 
 const faqs = [
   {
+    q: "How many pickets fit in an 8 ft section?",
+    a: "For 96 inches of clear face width, 17 full 5½-inch boards leave 2½ inches across 16 gaps, or 5/32 inch each. For fixed ⅛-inch gaps use 18 boards and rip the two outside boards to 2 15/16 inches each.",
+  },
+  {
+    q: "How many pickets do I need for 100 feet of fence?",
+    a: "For a continuous run without gates, divide 1,200⅛ inches by the 5⅝-inch board pitch and round up to 214 pickets before waste. The extra ⅛ inch in the numerator removes the need for a gap after the last board.",
+  },
+  {
     q: "How many bags of concrete do I need per fence post?",
     a: "Standard 4×4 posts set 24\"–30\" deep typically take 2 bags (60 lb US or 20 kg UK/EU) of fast-setting concrete. Gate hinge posts or deep frost footings use 3 bags per hole.",
   },
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Fence Calculator (Posts, Pickets, Rails & Concrete) — ${SITE_CONFIG.name}`}
-  description='Calculate 4x4 fence posts, 60 lb concrete bags, horizontal rails, privacy or shadowbox pickets, and gate hardware across multiple yard runs.'
+  title={`Fence Picket Spacing Calculator | Posts & Rails — ${SITE_CONFIG.name}`}
+  description='Estimate wood pickets for an 8 ft section or 100 ft fence. Compare equal gaps with trimmed ends, deduct gates and count posts, rails and spare boards.'
   canonicalPath="/calculators/fence-calculator"
   discipline="Perimeter Fencing"
   heading="Fence Post, Picket & Concrete Studio"

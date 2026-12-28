@@ -77,6 +77,7 @@ export interface PaverPatioResult {
   areaM2: number;
   patternWastePercent: number;
   exposedPerimeterMm: number;
+  grid: { columns: number; rows: number; positions: number } | null;
   drainageDropMm: number;
   borderPaverCount: number;
   gravelBaseVolumeM3: number;
@@ -130,10 +131,20 @@ export const PAVER_PRESETS: Record<MarketStandard, PaverPreset[]> = {
       defaultPackPrice: 0,
     },
     {
+      id: "us-slab-12x12", label: '12×12" Square Patio Slab',
+      lengthMm: 12 * MM_PER_INCH, widthMm: 12 * MM_PER_INCH, thicknessMm: 50,
+      paversPerPack: 1, packLabel: "Single slab", defaultPackPrice: 0,
+    },
+    {
+      id: "us-slab-24x24", label: '24×24" Square Patio Slab',
+      lengthMm: 24 * MM_PER_INCH, widthMm: 24 * MM_PER_INCH, thicknessMm: 50,
+      paversPerPack: 1, packLabel: "Single slab", defaultPackPrice: 0,
+    },
+    {
       id: "us-slab-16x16",
-      label: '16×16" Architectural Patio Slab (406×406 mm)',
-      lengthMm: 406,
-      widthMm: 406,
+      label: '16×16" Architectural Patio Slab',
+      lengthMm: 16 * MM_PER_INCH,
+      widthMm: 16 * MM_PER_INCH,
       thicknessMm: 50,
       paversPerPack: 20,
       packLabel: "20-slab pack",
@@ -304,6 +315,10 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
 
   const singleUnitAreaM2 =
     ((paverLengthMm + jointGapMm) * (paverWidthMm + jointGapMm)) / 1_000_000;
+
+  const columns = purchaseCeil((patioLengthMm + jointGapMm) / (paverLengthMm + jointGapMm));
+  const rows = purchaseCeil((patioWidthMm + jointGapMm) / (paverWidthMm + jointGapMm));
+  const grid = raw.pattern === "stack" ? { columns, rows, positions: columns * rows } : null;
 
   const scenarios: PaverScenarioSummary[] = SCENARIO_LIST.map((meta) => {
     const totalWastePercent = patternWastePercent + SCENARIO_EXTRA_WASTE[meta.id];
@@ -539,6 +554,7 @@ export function computePaverPatio(raw: PaverPatioInput): PaverPatioResult {
     areaM2,
     patternWastePercent,
     exposedPerimeterMm,
+    grid,
     drainageDropMm,
     borderPaverCount,
     gravelBaseVolumeM3,

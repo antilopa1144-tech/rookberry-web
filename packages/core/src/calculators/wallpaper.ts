@@ -135,6 +135,8 @@ export interface WallpaperResult {
   netDrops: number;
   dropCutLengthMm: number;
   dropsPerRoll: number;
+  leftoverMm: number;
+  lastRollDrops: number;
   rollTooShortWarning: boolean;
   patternWastePerDropMm: number;
   usableRollPercent: number;
@@ -412,6 +414,8 @@ export function computeWallpaper(raw: WallpaperInput): WallpaperResult {
     netDrops,
     dropCutLengthMm,
     dropsPerRoll,
+    leftoverMm: Math.max(0, rollLengthMm - dropsPerRoll * dropCutLengthMm),
+    lastRollDrops: dropsPerRoll ? (netDrops - 1) % dropsPerRoll + 1 : 0,
     rollTooShortWarning,
     patternWastePerDropMm,
     usableRollPercent,

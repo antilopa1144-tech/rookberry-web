@@ -49,3 +49,16 @@ describe("Paver Patio & Sub-Base Engine", () => {
     expect(res.warnings.some((w) => w.includes("Driveway loads"))).toBe(true);
   });
 });
+
+it.each([[12, 12, 144], [12, 16, 81], [10, 24, 25]] as const)(
+  "counts nominal slab positions on a %i ft square with %i inch slabs", (feet, inches, positions) => {
+    const input = { ...createDefaultPaverPatioInput("us"), pattern: "stack" as const,
+      patioLengthMm: feet * MM_PER_FOOT, patioWidthMm: feet * MM_PER_FOOT, jointGapMm: 0,
+      paverPresetId: `us-slab-${inches}x${inches}`, paverLengthMm: 0, paverWidthMm: 0, adjacentToHouse: false };
+    const result = computePaverPatio(input);
+    expect(result.grid?.positions).toBe(positions);
+    expect(result.activeScenario.purchasePavers).toBe(Math.ceil(positions * 1.1));
+    expect(result.edgeRestraintPieces).toBe(Math.ceil(4 * feet / 8));
+    expect(computePaverPatio({ ...input, adjacentToHouse: true }).edgeRestraintPieces).toBe(Math.ceil(3 * feet / 8));
+  },
+);
