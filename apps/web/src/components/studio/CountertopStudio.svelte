@@ -14,7 +14,7 @@
     decodeShareState,
     formatArea,
     formatLinear,
-    formatMm,
+    formatMm, MM_PER_INCH, MM_PER_FOOT, SQFT_PER_M2,
     getCountertopPresetsForMarket,
     type CountertopEdgeProfile,
     type CountertopInput,
@@ -107,6 +107,12 @@
       sinkH,
     };
   });
+
+  function loadKitchen(corner: boolean) {
+    input = { ...input, layout: corner ? "l_shape" : "straight", mainRunMm: 10 * MM_PER_FOOT,
+      leftWingMm: 8 * MM_PER_FOOT, depthMm: 24 * MM_PER_INCH, includeIsland: false,
+      includeBacksplash: true, backsplashHeightMm: 18 * MM_PER_INCH, backsplashBoxCoverageM2: 10 / SQFT_PER_M2 };
+  }
 
   function selectPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -203,6 +209,29 @@
 
   <!-- Top Stage: 2D Countertop Plan or 3D Kitchen Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    {#if market === "us"}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Kitchen area comparison">
+        <h3 class="font-semibold">Countertop &amp; subway tile</h3>
+        <p class="text-xs">Try a 24″ deep counter with an 18″ backsplash and no island.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadKitchen(false)}>Straight · 10 ft</button>
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadKitchen(true)}>L shape · 10 + 8 ft</button>
+        </div>
+        <p aria-live="polite"><strong>{formatArea(result.countertopAreaM2, unitSystem)} countertop</strong> excluding island. Inside corners count once.</p>
+        {#if result.input.includeBacksplash}
+          <p class="text-xs">{formatLinear(result.backsplashWallRunM, unitSystem)} of wall · {formatArea(result.backsplashAreaM2, unitSystem)} backsplash</p>
+          <p aria-live="polite"><strong>3×6″ tile · {result.subwayTiles.net} before cuts · {result.subwayTiles.order} with 12% extra</strong></p>
+          <p class="text-xs">Nominal coverage is 8 tiles per sq ft without added grout. Check the box label.</p>
+          <div class="flex flex-wrap gap-2">
+            {#each [5,10,12] as area}
+              <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(input.backsplashBoxCoverageM2 * SQFT_PER_M2 - area) < 0.001}
+                onclick={() => input.backsplashBoxCoverageM2 = area / SQFT_PER_M2}>{area} sq ft/box</button>
+            {/each}
+          </div>
+          <strong class="block">Buy {result.backsplashBoxes} {result.backsplashBoxes === 1 ? "box" : "boxes"}</strong>
+        {/if}
+      </section>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">

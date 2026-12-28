@@ -7,12 +7,16 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/gutter-calculator`;
 
 const faqs = [
   {
+    q: "How many gutter hangers do I need for a 40 ft run?",
+    a: "With a 24 inch spacing limit, 480 inches divided by 24 gives 20 intervals. Include both ends for 21 hangers. The estimate adds two per outlet, so the default 40 by 28 ft example with one run and three outlets needs 27 hangers or three packs of ten.",
+  },
+  {
     q: "How many downspouts do I need along a roof eave run?",
     a: "Standard practice places one downspout per 35–40 ft (10–11 m) of gutter run, or more frequently when catchment flow exceeds 1.4 L/s (~22 GPM) for 5-inch K-style profiles.",
   },
   {
     q: "How far apart should hidden gutter hangers be spaced?",
-    a: "Space hidden fascia screw-in hangers every 24 inches (600 mm) on center, plus extra brackets near mitered corners and downspout drop outlets.",
+    a: "Enter the spacing specified for your system and local conditions. The calculator compares counts at several example spacings. The US default is 24 inches (609.6 mm) and the metric market default is 600 mm.",
   },
   {
     q: "When should I upsize from 5-inch K-style to 6-inch K-style gutters?",
@@ -47,12 +51,12 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Gutter, Downspout & Roof Runoff Calculator — ${SITE_CONFIG.name}`}
-  description="Size 5-inch, 6-inch K-style, and half-round gutters, downspout drops from storm flow (L/s), hidden fascia hangers, mitered corners, splash blocks, and leaf guards."
+  title={`Gutter Hanger Spacing & Downspout Calculator — ${SITE_CONFIG.name}`}
+  description="Compare gutter hanger counts at 16, 18 and 24 inch spacing. Include both ends of each run, extra hangers at outlets and full packs of ten."
   canonicalPath="/calculators/gutter-calculator"
   discipline="Roofing & Drainage"
   heading="Gutter & Downspout Drainage Pro"
-  subtitle="Calculate roof catchment runoff flow, recommended gutter profile and downspout count, stock lengths, 600 mm fascia hangers, corners, and leaf guards."
+  subtitle="Calculate roof catchment runoff flow, recommended gutter profile and downspout count, stock lengths, fascia hangers, corners, and leaf guards."
   jsonLd={jsonLd}
 >
   <GutterStudio client:load />
@@ -76,9 +80,9 @@ const jsonLd = [
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
-            <tr><td class="py-2 pr-4 font-sans font-semibold">5" K-Style</td><td class="py-2 pr-4">1.40 L/s (~22 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Standard single-family eaves</td></tr>
-            <tr><td class="py-2 pr-4 font-sans font-semibold">Half-Round</td><td class="py-2 pr-4">1.55 L/s (~25 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Historic / EU zinc &amp; PVC roofs</td></tr>
-            <tr><td class="py-2 pr-4 font-sans font-semibold">6" K-Style</td><td class="py-2 pr-4">2.40 L/s (~38 GPM)</td><td class="py-2 pr-4">600 mm (24")</td><td class="py-2 font-sans">Steep, metal, or heavy-rain roofs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">5" K-Style</td><td class="py-2 pr-4">1.40 L/s (~22 GPM)</td><td class="py-2 pr-4">Per system specification</td><td class="py-2 font-sans">Standard single-family eaves</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">Half-Round</td><td class="py-2 pr-4">1.55 L/s (~25 GPM)</td><td class="py-2 pr-4">Per system specification</td><td class="py-2 font-sans">Historic / EU zinc &amp; PVC roofs</td></tr>
+            <tr><td class="py-2 pr-4 font-sans font-semibold">6" K-Style</td><td class="py-2 pr-4">2.40 L/s (~38 GPM)</td><td class="py-2 pr-4">Per system specification</td><td class="py-2 font-sans">Steep, metal, or heavy-rain roofs</td></tr>
           </tbody>
         </table>
       </div>

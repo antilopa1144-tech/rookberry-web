@@ -18,7 +18,7 @@
     createDefaultGutterInput,
     decodeShareState,
     formatArea,
-    formatLinear,
+    formatLinear, formatMm, MM_PER_INCH, MM_PER_FOOT,
     SCENARIO_LIST,
     type GutterInput,
     type GutterProfile,
@@ -144,6 +144,22 @@
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Gutter hanger spacing">
+      <h3 class="font-semibold">Gutter hanger spacing calculator</h3>
+      <p class="text-xs">Use the spacing specified for your system. These examples compare quantities only.</p>
+      {#if market === "us"}
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => input = { ...input, roofLengthMm: 40 * MM_PER_FOOT,
+          roofSides: 1, hangerSpacingMm: 24 * MM_PER_INCH, outsideCorners: 0, insideCorners: 0 }}>Load one 40 ft run</button>
+      {/if}
+      <div class="flex flex-wrap gap-2">
+        {#each (market === "us" ? [16,18,24].map(n => n * MM_PER_INCH) : [400,500,600]) as gap}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(result.hangerSpacingMm - gap) < 0.001}
+            onclick={() => input.hangerSpacingMm = gap}>{formatMm(gap, unitSystem, { style: "inches-only", metricUnit: "mm" })}</button>
+        {/each}
+      </div>
+      <p class="text-xs">{result.input.roofSides} × {result.hangersPerRun} hangers including both ends + {result.outletHangers} extra at outlets</p>
+      <strong class="block" aria-live="polite">{result.hangersCount} hangers · {Math.ceil(result.hangersCount / 10)} packs of 10</strong>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
@@ -177,9 +193,14 @@
           <rect x="56" y="15" width="528" height="9" rx="2" fill="var(--accent-blueprint)" />
         {/if}
 
+        {#each Array(result.hangersPerRun) as _, i}
+          {@const x = 60 + i * 520 / (result.hangersPerRun - 1)}
+          <path d={`M${x},95v11${result.input.roofSides === 2 ? " M" + x + ",14v11" : ""}`} stroke="#fff" stroke-width="1.5" />
+        {/each}
         <!-- Downspout Drops & Splash Diverters -->
         {#each downspoutMarkers as dx, i (i)}
           <line x1={dx} y1="105" x2={dx} y2="148" stroke="#0F172A" stroke-width="5" stroke-linecap="round" />
+          {#if result.input.roofSides === 2}<circle cx={dx} cy="19" r="4" fill="#F59E0B" />{/if}
           <circle cx={dx} cy="100" r="4" fill="#F59E0B" />
           {#if result.input.includeSplashBlocks}
             <polygon points={`${dx - 8},148 ${dx + 8},148 ${dx + 14},160 ${dx - 14},160`} fill="#64748B" />
@@ -187,7 +208,7 @@
         {/each}
 
         <text x="320" y="176" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
-          Total Eaves: {formatLinear(result.totalGutterRunM, unitSystem)} · {result.gutterPieces} stock lengths · {result.hangersCount} fascia hangers (24" / 600 mm O.C.)
+          Total Eaves: {formatLinear(result.totalGutterRunM, unitSystem)} · {result.gutterPieces} stock lengths · {result.hangersCount} fascia hangers
         </text>
       </svg>
     </div>

@@ -47,6 +47,7 @@ export interface InsulationCalculatorInput {
   application: InsulationApplication;
   method: InsulationMethod;
   specId: string;
+  packageOverride?: { specId: string; coverageM2: number; unit: "roll" | "bag" };
   areaLengthMm: number;
   areaWidthMm: number;
   openingsAreaM2: number;
@@ -415,11 +416,18 @@ export function createDefaultInsulationInput(
 export function computeInsulation(raw: InsulationCalculatorInput): InsulationCalculatorResult {
   const isUs = raw.marketStandard === "us";
   const marketSpecs = INSULATION_SPECS[raw.marketStandard];
-  const spec =
+  const preset =
     marketSpecs.find((s) => s.id === raw.specId) ??
     marketSpecs.find((s) => s.method === raw.method) ??
     marketSpecs[0]!;
 
+  const pack = raw.packageOverride;
+  const spec = pack && pack.specId === preset.id && preset.method !== "rigid_foam" &&
+    (pack.unit === "bag" || (pack.unit === "roll" && preset.method === "batts")) &&
+    Number.isFinite(pack.coverageM2) && pack.coverageM2 > 0 && pack.coverageM2 <= 1000
+    ? { ...preset, packCoverageM2: pack.coverageM2, packUnitLabel: pack.unit,
+        packSizeLabel: `${formatArea(pack.coverageM2, raw.unitSystem)} per ${pack.unit}` }
+    : preset;
   const areaLengthMm = clamp(raw.areaLengthMm, 600, 120_000);
   const areaWidthMm = clamp(raw.areaWidthMm, 600, 60_000);
   const openingsAreaM2 = raw.application === "wall" ? clamp(raw.openingsAreaM2, 0, (areaLengthMm * areaWidthMm) / 1_000_000) : 0;

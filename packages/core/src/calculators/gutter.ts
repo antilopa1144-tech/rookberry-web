@@ -2,7 +2,7 @@ import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import type { MaterialLineItem, MathProofStep } from "./drywall";
-import { formatArea, formatLinear, MM_PER_FOOT } from "../units/dimension";
+import { formatArea, formatLinear, formatMm, MM_PER_INCH, MM_PER_FOOT } from "../units/dimension";
 
 export type GutterProfile = "k5" | "k6" | "half_round";
 
@@ -13,6 +13,7 @@ export interface GutterInput {
   roofLengthMm: number;
   roofSpanMm: number;
   roofSides: 1 | 2;
+  hangerSpacingMm?: number;
   eaveDropHeightMm: number;
   insideCorners: number;
   outsideCorners: number;
@@ -31,6 +32,9 @@ export interface GutterResult {
   recommendedDownspouts: number;
   gutterPieces: number;
   hangersCount: number;
+  hangersPerRun: number;
+  hangerSpacingMm: number;
+  outletHangers: number;
   capacityStatus: "adequate" | "upsize_recommended";
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
@@ -90,8 +94,12 @@ export function computeGutter(raw: GutterInput): GutterResult {
   const stockGutterM = isUs ? 10 * 0.3048 : 3.0;
   const gutterPieces = Math.max(1, purchaseCeil((totalGutterRunM * wasteMult) / stockGutterM));
 
-  // Hidden hangers every 600 mm (24") + 1 extra near corners/outlets
-  const hangersCount = Math.max(4, raw.roofSides * purchaseCeil(roofLengthMm / 600) + recommendedDownspouts * 2);
+  const hangerSpacingMm = clamp(raw.hangerSpacingMm ?? (isUs ? 24 * MM_PER_INCH : 600), 100, 1500);
+  // Count both ends of each independent run, then add the outlet allowance.
+  const hangersPerRun = purchaseCeil(roofLengthMm / hangerSpacingMm) + 1;
+  const outletHangers = recommendedDownspouts * 2;
+  const hangersCount = raw.roofSides * hangersPerRun + outletHangers;
+  const spacingLabel = formatMm(hangerSpacingMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" });
   const downspoutPipeM = recommendedDownspouts * (eaveDropHeightMm / 1000 + 0.6);
   const downspoutSticks = Math.max(recommendedDownspouts, purchaseCeil(downspoutPipeM / stockGutterM));
   const cornersTotal = insideCorners + outsideCorners;
@@ -138,7 +146,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
       id: "gutter-hangers",
       category: "fasteners",
       name: 'Hidden Screw-In Fascia Hangers + Outlets & End Caps',
-      subtitle: 'Spaced 24" (600 mm) O.C. plus miter corners/drop outlets',
+      subtitle: `Spacing ${spacingLabel} · both ends included + ${outletHangers} for outlets`,
       exactQtyLabel: `${hangersCount} hangers`,
       purchaseCount: Math.max(1, purchaseCeil(hangersCount / 10)),
       purchaseUnitLabel: "packs",
@@ -202,7 +210,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
     },
     {
       step: "2. Gutter runs & hidden hangers",
-      formula: `Round each run up at 0.6 m spacing and add 2 hangers per drop (minimum 4)`,
+      formula: `${raw.roofSides} runs × ${hangersPerRun} at ${spacingLabel} spacing including ends + ${outletHangers} outlet allowance`,
       result: `${gutterPieces} lengths · ${hangersCount} hangers`,
     },
     {
@@ -215,6 +223,7 @@ export function computeGutter(raw: GutterInput): GutterResult {
   return {
     input: {
       ...raw,
+      hangerSpacingMm,
       roofLengthMm,
       roofSpanMm,
       eaveDropHeightMm,
@@ -229,6 +238,9 @@ export function computeGutter(raw: GutterInput): GutterResult {
     recommendedDownspouts,
     gutterPieces,
     hangersCount,
+    hangersPerRun,
+    hangerSpacingMm,
+    outletHangers,
     capacityStatus,
     materials,
     mathProof,

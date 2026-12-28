@@ -7,6 +7,18 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/countertop-backsplash-calculator
 
 const faqs = [
   {
+    q: "How do I calculate square footage for an L-shaped countertop?",
+    a: "Measure both full runs along the walls. For a 10 ft run and an 8 ft return at 2 ft depth, subtract the shared corner once. The result is 20 + 16 − 4 = 32 sq ft before adding an island.",
+  },
+  {
+    q: "How many 3×6 subway tiles fit in a square foot?",
+    a: "Each nominal tile covers 18 square inches. Divide 144 by 18 to get eight tiles per square foot without added grout. For a 10 ft wall with an 18 inch backsplash, allow 120 tiles before cuts or 135 with 12% extra.",
+  },
+  {
+    q: "Does the backsplash use the same area as the counter?",
+    a: "No. The 10 ft and 8 ft walls meet at a corner but do not overlap. Multiply all 18 linear feet by 1.5 ft of height for 27 sq ft of backsplash. With 12% extra, 30.24 sq ft requires four boxes covering 10 sq ft each.",
+  },
+  {
     q: "Should I subtract the sink cutout from countertop square footage?",
     a: "No. Quartz, granite, and solid-surface fabricators always charge for gross slab area across sink and cooktop cutouts because the hole comes out of the solid slab and cannot be reused elsewhere.",
   },
@@ -47,8 +59,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Countertop & Backsplash Calculator (Quartz, Granite, Butcher Block & Tile) — ${SITE_CONFIG.name}`}
-  description='Calculate countertop square footage, polished edge length, stone slabs or linear worktops for straight, L-shape, U-shape, and island kitchens plus backsplash tile boxes.'
+  title={`L-Shaped Countertop & Backsplash Tile Calculator — ${SITE_CONFIG.name}`}
+  description="Measure straight or L-shaped counters and kitchen backsplash square footage. Compare 3×6 subway tiles, cutting allowance and boxes by package coverage."
   canonicalPath="/calculators/countertop-backsplash-calculator"
   discipline="Kitchen & Bath"
   heading="Countertop & Backsplash Calculator"

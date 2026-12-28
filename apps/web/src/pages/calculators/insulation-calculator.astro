@@ -7,6 +7,18 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/insulation-calculator`;
 
 const faqs = [
   {
+    q: "How many bags of insulation cover 1,000 square feet?",
+    a: "For a continuous attic layer and a bag labeled 31.25 sq ft, 1,000 sq ft takes 32 bags before waste. With 10% extra, divide 1,100 by 31.25 and round up to 36 bags. Use the coverage at your selected R-value.",
+  },
+  {
+    q: "How many rolls of insulation cover 1,000 square feet?",
+    a: "With a 10% allowance the target is 1,100 sq ft. That takes 28 rolls at 40 sq ft each, 22 at 50 sq ft or 11 at 100 sq ft. Compare like products using their installed coverage.",
+  },
+  {
+    q: "How much insulation for a 24×24 garage attic?",
+    a: "The attic floor covers 576 sq ft. A 10% allowance brings that to 633.6 sq ft. At 31.25 sq ft per bag the order is 21 bags. Estimate the garage walls separately and deduct openings.",
+  },
+  {
     q: "How do US R-values convert to European U-values (W/m²·K)?",
     a: "Divide the US imperial R-value by 5.678 to get metric RSI (m²·K/W), then take the reciprocal (U = 1 / RSI). For example, R-19 equals RSI 3.35 or U = 0.299 W/m²·K.",
   },
@@ -47,8 +59,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Insulation R-Value, Batts & Blown-In Calculator (R / RSI / U-Value) — ${SITE_CONFIG.name}`}
-  description='Calculate fiberglass batts, mineral wool rolls, blown cellulose bags, vapor retarder rolls, and R-Value to metric U-Value conversion for walls, attics, and rafters.'
+  title={`Insulation Calculator | Attic Bags, Rolls & Garage — ${SITE_CONFIG.name}`}
+  description="Estimate insulation bags or rolls for a 1,000 sq ft attic or a garage attic. Compare package coverage, waste and whole packs for your area."
   canonicalPath="/calculators/insulation-calculator"
   discipline="Thermal Envelope"
   heading="Insulation R-Value & Batts Studio"

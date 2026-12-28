@@ -19,7 +19,7 @@
     createDefaultInsulationInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_FOOT, SQFT_PER_M2,
     INSULATION_ROOM_PRESETS,
     INSULATION_SPECS,
     SCENARIO_LIST,
@@ -73,6 +73,13 @@
     return { fill: "#FDE2E8", stroke: "#C2410C", label: market === "us" ? "Fiberglass Batts" : "Mineral Wool Batts" };
   });
 
+  function loadArea(garage: boolean) {
+    input = { ...input, application: "attic_floor", method: "batts", specId: "us-batt-r30",
+      areaLengthMm: (garage ? 24 : 40) * MM_PER_FOOT, areaWidthMm: (garage ? 24 : 25) * MM_PER_FOOT,
+      cavityDepthMm: 241, openingsAreaM2: 0, packageOverride: undefined, includeVaporBarrier: false,
+      includeBaffles: true, includeWireSupports: false };
+  }
+
   function applyRoomPreset(id: string) {
     const p = presets.find((item) => item.id === id);
     if (!p) return;
@@ -93,7 +100,7 @@
     input = {
       ...input,
       method: nextMethod,
-      specId: matching?.id ?? input.specId,
+      specId: matching?.id ?? input.specId, packageOverride: undefined,
     };
   }
 
@@ -169,6 +176,28 @@
 <div class="studio-workbench">
   <StudioLinks />
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Insulation inputs">
+    {#if market === "us"}
+      <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Insulation package comparison">
+        <h3 class="font-semibold">Insulation bags &amp; rolls</h3>
+        <p class="text-xs">Load a horizontal area with no openings using the R-30 batt example.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadArea(false)}>1,000 sq ft attic</button>
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadArea(true)}>24×24 ft garage attic</button>
+        </div>
+        {#if result.spec.method === "batts"}
+          <p class="text-xs">Compare example coverage per package. Match the area and R-value on your product label.</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={!input.packageOverride} onclick={() => input.packageOverride = undefined}>Preset bag</button>
+            {#each [40,50,100] as area}
+              <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={input.packageOverride?.coverageM2 === area / SQFT_PER_M2}
+                onclick={() => input.packageOverride = { specId: result.spec.id, coverageM2: area / SQFT_PER_M2, unit: "roll" }}>{area} sq ft roll</button>
+            {/each}
+          </div>
+        {/if}
+        <p class="text-xs">{formatArea(result.effectiveAreaM2, unitSystem)} to cover + {result.activeScenario.wastePercent}% waste · {result.spec.packSizeLabel}</p>
+        <strong class="block" aria-live="polite">Buy {result.activeScenario.purchasePacks} {result.spec.packUnitLabel}{result.activeScenario.purchasePacks === 1 ? "" : "s"}</strong>
+      </section>
+    {/if}
     <div class="border-b border-[var(--border-structural)] pb-3">
       <h2 class="text-base font-semibold text-[var(--text-primary)]">Assembly, R-Value &amp; Cavity</h2>
       <p class="text-xs text-[var(--text-secondary)]">
@@ -228,7 +257,7 @@
         onchange={(e) => {
           const nextId = (e.currentTarget as HTMLSelectElement).value;
           const found = specs.find((s) => s.id === nextId);
-          if (found) input = { ...input, specId: found.id, method: found.method };
+          if (found) input = { ...input, specId: found.id, method: found.method, packageOverride: undefined };
         }}
         class="field-input px-2.5 py-2 text-sm text-[var(--text-primary)]"
       >

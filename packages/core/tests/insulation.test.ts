@@ -70,3 +70,16 @@ describe("Insulation R-Value, Batts & Blown-In Engine", () => {
     expect(res.materials.some((m) => m.id === "insul-baffles")).toBe(true);
   });
 });
+
+it("keeps package coverage tied to its product when changing insulation", () => {
+  const input = { ...createDefaultInsulationInput("us"), areaLengthMm: 40 * MM_PER_FOOT, areaWidthMm: 25 * MM_PER_FOOT,
+    application: "attic_floor" as const, method: "batts" as const, specId: "us-batt-r30" };
+  expect(computeInsulation(input).activeScenario.purchasePacks).toBe(36);
+  for (const [area,count] of [[40,28],[50,22],[100,11]] as const) {
+    const packageOverride = { specId: input.specId, coverageM2: area * 0.09290304, unit: "roll" as const };
+    const plan = computeInsulation({ ...input, packageOverride });
+    expect(plan.activeScenario.purchasePacks).toBe(count);
+    expect(plan.materials[0]!.purchaseUnitLabel).toBe("rolls");
+    expect(computeInsulation({ ...input, packageOverride, specId: "us-batt-r13" }).spec.packUnitLabel).toBe("bag");
+  }
+});

@@ -56,3 +56,16 @@ describe("computeCountertop", () => {
     expect(res.materials.some((m) => m.id === "countertop-sealer")).toBe(true);
   });
 });
+
+it.each([["straight",20,15,120,135,2],["l_shape",32,27,216,242,4]] as const)(
+  "separates wall tile and counter overlap in a %s kitchen", (layout,area,wall,net,order,boxes) => {
+    const input = { ...createDefaultCountertopInput("us", "imperial_frac"), layout, mainRunMm: 3048,
+      leftWingMm: 2438.4, depthMm: 609.6, includeIsland: false, includeBacksplash: true };
+    const plan = computeCountertop(input);
+    expect(plan.countertopAreaM2 / 0.09290304).toBeCloseTo(area);
+    expect(plan.backsplashAreaM2 / 0.09290304).toBeCloseTo(wall);
+    expect(plan.subwayTiles).toEqual({ net, order });
+    expect(plan.backsplashBoxes).toBe(boxes);
+    expect(computeCountertop({ ...input, includeBacksplash: false }).subwayTiles.order).toBe(0);
+  },
+);

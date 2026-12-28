@@ -1,7 +1,7 @@
 import { purchaseCeil } from "../engine/packaging";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
-import { formatArea, formatLinear, formatMm } from "../units/dimension";
+import { formatArea, formatLinear, formatMm, MM_PER_INCH, SQFT_PER_M2 } from "../units/dimension";
 
 export type CountertopLayout = "straight" | "l_shape" | "u_shape";
 export type CountertopMaterialType = "quartz" | "granite" | "butcher_block" | "laminate";
@@ -188,6 +188,7 @@ export interface CountertopResult {
   backsplashWallRunM: number;
   backsplashAreaM2: number;
   backsplashBoxes: number;
+  subwayTiles: { net: number; order: number };
   siliconeTubes: number;
   seamCount: number;
   substrateSheets: number;
@@ -229,8 +230,8 @@ export function createDefaultCountertopInput(
     sinkCutouts: 1,
     cooktopCutouts: 0,
     includeBacksplash: true,
-    backsplashHeightMm: market === "us" ? 457 : 450, // 18" or 450 mm
-    backsplashBoxCoverageM2: market === "us" ? 0.929 : 1.0, // 10 sq ft or 1.0 m²
+    backsplashHeightMm: market === "us" ? 18 * MM_PER_INCH : 450, // 18" or 450 mm
+    backsplashBoxCoverageM2: market === "us" ? 10 / SQFT_PER_M2 : 1.0, // 10 sq ft or 1.0 m²
     wasteMode: "recommended",
     edgeProfile: "eased",
     includeFabricationFees: !preset.isLinearWorktop,
@@ -387,8 +388,14 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
   const slabsToOrder = activeScenario.slabsNeeded;
 
   // Backsplash tile boxes (with +12% cut waste around outlets & cabinets)
+  const tileOrderAreaM2 = backsplashAreaM2 * 1.12;
+  const subwayFaceM2 = 3 * 6 * MM_PER_INCH ** 2 / 1e6;
+  const subwayTiles = {
+    net: purchaseCeil(backsplashAreaM2 / subwayFaceM2),
+    order: purchaseCeil(tileOrderAreaM2 / subwayFaceM2),
+  };
   const backsplashBoxes = input.includeBacksplash
-    ? Math.max(1, purchaseCeil((backsplashAreaM2 * 1.12) / backsplashBoxCoverageM2))
+    ? Math.max(1, purchaseCeil(tileOrderAreaM2 / backsplashBoxCoverageM2))
     : 0;
 
   const siliconeTubes = Math.max(1, purchaseCeil((backsplashWallRunM + sinkCutouts * 2.5) / 8));
@@ -576,6 +583,7 @@ export function computeCountertop(raw: CountertopInput): CountertopResult {
     backsplashWallRunM,
     backsplashAreaM2,
     backsplashBoxes,
+    subwayTiles,
     siliconeTubes,
     seamCount,
     substrateSheets,
