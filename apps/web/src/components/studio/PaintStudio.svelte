@@ -17,7 +17,7 @@
     createDefaultPaintInput,
     decodeShareState,
     formatArea,
-    formatLiquid,
+    formatLiquid, MM_PER_FOOT, SQFT_PER_M2, GAL_US_IN_LITERS,
     formatMm,
     PAINT_PRESETS,
     SCENARIO_LIST,
@@ -63,6 +63,17 @@
   const result = $derived(computePaint(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  const coatOptions = $derived(([1, 2, 3] as const).map(coats => ({
+    coats, liters: computePaint({ ...effectiveInput, coats }).wallPaintLiters,
+  })));
+  const coverageFactor = SQFT_PER_M2 * GAL_US_IN_LITERS;
+  function loadRoom(length: number, width: number) {
+    input = { ...input, measuredRoom: undefined, roomLengthMm: length * MM_PER_FOOT,
+      roomWidthMm: width * MM_PER_FOOT, wallHeightMm: 8 * MM_PER_FOOT,
+      doorCount: 0, windowCount: 0, includeCeiling: false, accentWall: false, includeTrimPaint: false,
+      coats: 2, surfaceTexture: "smooth", finishCoverageM2PerL: 350 / coverageFactor };
+  }
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -175,6 +186,35 @@
   <StudioLinks plan />
   <!-- Unfolded Room Surface Elevation Blueprint or 3D Paint Room -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Compare wall paint">
+      <h3 class="font-semibold">Paint by room size</h3>
+      {#if market === "us"}
+        <p class="text-xs">Load four smooth 8 ft walls, two coats, no openings or ceiling. Primer is separate.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each [[10,12],[12,14],[20,20]] as size}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadRoom(size[0]!, size[1]!)}>{size[0]}×{size[1]} ft</button>
+          {/each}
+        </div>
+      {/if}
+      <p class="text-xs">Finish coverage per coat · {market === "us" ? Math.round(result.input.finishCoverageM2PerL! * coverageFactor) + " sq ft/gal" : result.input.finishCoverageM2PerL!.toFixed(1) + " m²/L"}</p>
+      <div class="flex flex-wrap gap-2">
+        {#each (market === "us" ? [300,350,400] : [8,10,12]) as coverage}
+          {@const rate = market === "us" ? coverage / coverageFactor : coverage}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(result.input.finishCoverageM2PerL! - rate) < 0.001}
+            onclick={() => input.finishCoverageM2PerL = rate}>{coverage} {market === "us" ? "sq ft/gal" : "m²/L"}</button>
+        {/each}
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => input.finishCoverageM2PerL = undefined}>Default</button>
+      </div>
+      <p class="text-xs">Main walls · {formatArea(result.netWallAreaM2 - result.accentWallAreaM2, unitSystem)} · includes {input.scenario} waste</p>
+      <div class="grid grid-cols-3 gap-1" aria-live="polite">
+        {#each coatOptions as option}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={option.coats === input.coats} onclick={() => input.coats = option.coats}>
+            {option.coats} {option.coats === 1 ? "coat" : "coats"}<strong class="block">{formatLiquid(option.liters, market)}</strong>
+          </button>
+        {/each}
+      </div>
+      <p class="text-xs">Buy {result.wallPaintPlan.displayName} for the main walls. Accent and ceiling paint are counted separately.</p>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

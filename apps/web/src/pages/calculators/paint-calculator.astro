@@ -7,12 +7,20 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/paint-calculator`;
 
 const faqs = [
   {
+    q: "How much paint do I need for a 10×12 room?",
+    a: "With 8 ft walls, the perimeter is 44 ft and the wall area is 352 sq ft. Two coats at 350 sq ft per gallon plus 10% reserve need about 2.21 gallons. This example excludes the ceiling and deducts no openings.",
+  },
+  {
+    q: "How does a 12×14 room compare with a 20×20 room?",
+    a: "At 8 ft high, the walls cover 416 and 640 sq ft respectively. With two coats at 350 sq ft per gallon and a 10% reserve, allow about 2.61 and 4.02 gallons before rounding to cans. Choose a room above to change the assumptions.",
+  },
+  {
     q: "How many square feet does 1 US gallon of paint cover?",
     a: "One US gallon covers roughly 350 to 400 sq ft (32–37 m²) per coat on smooth primed drywall. Textured or porous walls absorb 15%–30% more paint.",
   },
   {
-    q: "How does smart paint container packaging save money?",
-    a: "Instead of telling you \"Buy 1.21 gallons\" (which forces buying 2 full gallons), our packaging engine picks the cheapest low-waste combination like 1 × 1 gal + 1 × 1 qt (or 2.5 L + 1 L in UK/EU).",
+    q: "How are US paint cans selected?",
+    a: "The calculator rounds up to the nearest quart, then groups quarts into gallons and 5-gallon pails. For 2.21 gallons it suggests two gallons and one quart. Compare shelf prices before choosing cans.",
   },
   {
     q: "Should I apply primer before two finish coats?",
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Paint & Primer Calculator (Gallons, Quarts & Litres) — ${SITE_CONFIG.name}`}
-  description='Calculate exact paint cans (quarts, 1 gal, 5 gal or 1L/2.5L/5L/10L) for walls, ceilings, accent walls, and textured surfaces with smart container sizing.'
+  title={`Room Paint Calculator | Compare Coats & Gallons — ${SITE_CONFIG.name}`}
+  description="Compare paint for 10×12, 12×14 and 20×20 rooms. Adjust coverage, coats and openings, then see the gallon and quart combination for your walls."
   canonicalPath="/calculators/paint-calculator"
   discipline="Interior Coatings"
   heading="Paint & Primer Studio"
@@ -62,7 +70,7 @@ const jsonLd = [
       <div class="space-y-2">
         <h2 class="text-lg font-bold text-[var(--text-primary)]">Surface Texture Multipliers &amp; Container Sizes</h2>
         <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
-          Interior paint volume scales with net painted surface area (<span class="font-mono-num text-[var(--text-primary)]">Walls − Openings + Optional Ceiling</span>), number of coats (1–3), and wall porosity before our container packer selects the lowest-leftover combination of store cans.
+          Interior paint volume scales with net painted surface area (<span class="font-mono-num text-[var(--text-primary)]">Walls − Openings + Optional Ceiling</span>), number of coats (1–3), and wall porosity before our container packer suggests a combination of available cans.
         </p>
       </div>
       <div class="overflow-x-auto">

@@ -20,8 +20,10 @@ export function computeBoardFeet(rows: readonly LumberRow[], centsPerBf: number)
   }
   const lines = rows.map(row => ({
     ...row,
+    linearFeet: row.lengthMm * row.count / MM_PER_FOOT,
     bfEach: row.thicknessMm * row.widthMm * row.lengthMm / BOARD_FOOT_MM3,
   }));
+  const netLinearFeet = lines.reduce((sum, line) => sum + line.linearFeet, 0);
   const netBf = lines.reduce((sum, line) => sum + line.bfEach * line.count, 0);
   const scenarios = SCENARIO_LIST.map(scenario => {
     const quantities = lines.map(line => purchaseCeil(line.count * (100 + scenario.wastePercent) / 100));
@@ -34,7 +36,7 @@ export function computeBoardFeet(rows: readonly LumberRow[], centsPerBf: number)
     };
   });
   if (scenarios.some(s => !Number.isSafeInteger(s.priceCents))) return null;
-  return { lines, netBf, scenarios };
+  return { lines, netBf, netLinearFeet, scenarios };
 }
 
 export type LumberSpecies = "pine" | "oak" | "walnut" | "maple" | "cedar";

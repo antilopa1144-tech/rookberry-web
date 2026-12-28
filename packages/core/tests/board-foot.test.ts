@@ -34,3 +34,9 @@ describe("board foot tally", () => {
     expect(s4s.totalWeightLbs).toBeGreaterThan(rough.totalWeightLbs);
   });
 });
+
+it("converts each billed cross section separately before summing linear footage", () => {
+  const result = computeBoardFeet([{ ...board, count: 1 }, { ...board, thicknessMm: 50.8, count: 2 }], 0)!;
+  expect(result.netLinearFeet).toBeCloseTo(24);
+  expect(result.netBf).toBeCloseTo(20);
+});

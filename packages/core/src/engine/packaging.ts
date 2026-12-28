@@ -31,6 +31,7 @@ export interface ContainerPackagingResult {
 export function pickOptimalContainers(
   neededVolume: number,
   containers: ContainerOption[],
+  policy: "fewest" | "nested-sizes" = "fewest",
 ): ContainerPackagingResult {
   if (!Number.isFinite(neededVolume) || neededVolume <= 0 || containers.length === 0) {
     return {
@@ -48,6 +49,24 @@ export function pickOptimalContainers(
 
   if (sorted.length === 0) {
     return { totalContainers: 0, breakdown: [], totalVolume: 0, leftover: 0, displayName: "" };
+  }
+
+  // Paint cans sold in exact multiples of the next smaller size (20, 4 and 1 quarts).
+  // Round once at the smallest sale unit, then consolidate without adding volume.
+  if (policy === "nested-sizes") {
+    const unit = sorted[0]!.size;
+    const multiples = sorted.map(c => Math.round(c.size / unit));
+    if (multiples.every((m, i) => m > 0 && Math.abs(sorted[i]!.size / unit - m) < 1e-10 &&
+        (i === 0 || m % multiples[i - 1]! === 0))) {
+      let remaining = purchaseCeil(neededVolume / unit);
+      const breakdown: ContainerBreakdownItem[] = [];
+      for (let i = sorted.length - 1; i >= 0; i--) {
+        const count = Math.floor(remaining / multiples[i]!);
+        breakdown.push({ ...sorted[i]!, count });
+        remaining -= count * multiples[i]!;
+      }
+      return buildContainerResult(breakdown, neededVolume);
+    }
   }
 
   const singleFit = sorted.find((c) => purchaseCeil(neededVolume / c.size) <= 1);

@@ -26,3 +26,12 @@ describe("computeLandscape", () => {
     expect(res.materials.some((m) => m.id === "landscape-edging")).toBe(true);
   });
 });
+
+it.each([[100,13,16],[200,25,31],[500,63,76]])("keeps the %i sq ft mulch layer separate from order allowances", (area,layer,order) => {
+  const result = computeLandscape({ ...createDefaultLandscapeInput("us"), materialId: "mulch", compactionPercent: 10,
+    scenario: "recommended", beds: [{ id: "bed", label: "Bed", shape: "rectangle", diameterMm: 500,
+      lengthMm: area / 10 * 304.8, widthMm: 3048, depthMm: 76.2 }] });
+  expect(result.layerVolumeM3).toBeCloseTo(area * 0.25 * 0.028316846592, 9);
+  expect(result.layerBags).toBe(layer);
+  expect(result.activeScenario.bagsCount).toBe(order);
+});

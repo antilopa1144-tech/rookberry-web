@@ -21,7 +21,7 @@
     decodeShareState,
     formatArea,
     formatMm,
-    formatWeight,
+    formatWeight, formatVolume, MM_PER_INCH, MM_PER_FOOT, CUBIC_FT_PER_M3,
     LANDSCAPE_MATERIALS,
     LANDSCAPE_PRESETS,
     SCENARIO_LIST,
@@ -66,6 +66,16 @@
   const result = $derived(computeLandscape(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  function loadLayer(area: number, materialId: "mulch" | "gravel") {
+    input = { ...input, materialId, supplyMode: "bags", compactionPercent: materialId === "mulch" ? 10 : 15,
+      beds: [{ id: "area", label: materialId === "mulch" ? "Mulch bed" : "Gravel pad", shape: "rectangle",
+        lengthMm: (area / 10) * MM_PER_FOOT, widthMm: 10 * MM_PER_FOOT, diameterMm: MM_PER_FOOT, depthMm: 3 * MM_PER_INCH }] };
+  }
+  const depthOptions = $derived(input.beds.length === 1 ?
+    (unitSystem === "metric" ? [50,75,100] : [2,3,4].map(v => v * MM_PER_INCH)).map(depthMm => ({
+      depthMm, bags: computeLandscape({ ...effectiveInput, beds: [{ ...input.beds[0]!, depthMm }] }).activeScenario.bagsCount,
+    })) : []);
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -187,6 +197,31 @@
   <StudioLinks plan />
   <!-- Cross-Section Depth & Density Blueprint or 3D Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Landscape bag comparison">
+      <h3 class="font-semibold">Bags by area and depth</h3>
+      {#if market === "us"}
+        <p class="text-xs">Replace the bed list with one 3″ layer.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each [100,200,500] as area}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadLayer(area, "mulch")}>Mulch · {area} sq ft</button>
+          {/each}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadLayer(100, "gravel")}>Gravel · 10×10 ft</button>
+        </div>
+      {/if}
+      <p class="text-xs">{formatArea(result.totalAreaM2, unitSystem)} · {market === "us" ? result.materialSpec.usBagLabel : result.materialSpec.euBagLabel}</p>
+      <p class="text-xs">Layer only · {unitSystem === "metric" ? formatVolume(result.layerVolumeM3, unitSystem) : (result.layerVolumeM3 * CUBIC_FT_PER_M3).toFixed(2) + " cu ft"} · {result.layerBags} bags</p>
+      <strong class="block" aria-live="polite">With {result.input.compactionPercent}% settling and {result.activeScenario.wastePercent}% waste · {result.activeScenario.bagsCount} bags or {formatVolume(result.activeScenario.volumeM3, unitSystem)}</strong>
+      {#if depthOptions.length}
+        <div class="flex flex-wrap gap-2">
+          {#each depthOptions as opt}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(input.beds[0]!.depthMm - opt.depthMm) < 0.001}
+              onclick={() => input.beds[0]!.depthMm = opt.depthMm}>
+              {formatMm(opt.depthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} · {opt.bags} bags
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

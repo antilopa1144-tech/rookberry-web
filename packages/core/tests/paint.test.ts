@@ -54,3 +54,17 @@ describe("computePaint", () => {
     expect(res.materials.some((m) => m.id === "paint-trim")).toBe(true);
   });
 });
+
+it.each([[10,12,352],[12,14,416],[20,20,640]])("compares label coverage on %i by %i ft walls", (l,w,area) => {
+  const input = { ...createDefaultPaintInput("us"), roomLengthMm: l * 304.8, roomWidthMm: w * 304.8,
+    wallHeightMm: 2438.4, doorCount: 0, windowCount: 0, accentWall: false, surfaceTexture: "smooth" as const,
+    scenario: "recommended" as const, finishCoverageM2PerL: 350 * 0.09290304 / 3.785411784 };
+  for (const coats of [1,2,3] as const) {
+    const res = computePaint({ ...input, coats });
+    const expected = area * coats * 1.1 / 350 * 3.785411784;
+    expect(res.wallPaintLiters).toBeCloseTo(expected, 10);
+    expect(res.wallPaintPlan.totalVolume).toBeCloseTo(Math.ceil(expected / 0.946352946) * 0.946352946, 10);
+    if (area === 352 && coats === 2) expect(res.wallPaintPlan.displayName).toBe("2 × 1 gal + 1 qt");
+    expect(res.wallPaintPlan.totalVolume).toBeGreaterThanOrEqual(expected - 1e-8);
+  }
+});

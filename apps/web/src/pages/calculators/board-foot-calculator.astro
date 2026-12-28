@@ -6,6 +6,14 @@ import BoardFootStudio from "../../components/studio/BoardFootStudio.svelte";
 
 const faqs = [
   {
+    q: "How do I convert linear feet to board feet?",
+    a: "Multiply the total linear feet by the billed thickness and width in inches, then divide by 12. Calculate each size separately before adding volumes. For example, 8 ft of 1×6 is 4 BF, while 8 ft of 2×6 is 8 BF.",
+  },
+  {
+    q: "How many board feet are in a 2×6×8 or 2×6×12?",
+    a: "At nominal dimensions a 2×6 contains one board foot per linear foot. The 8 ft piece is 8 BF and the 12 ft piece is 12 BF. If the supplier bills a surfaced size, use those dimensions instead.",
+  },
+  {
     q: "How many board feet are in a board?",
     a: "One board foot (BF) is 144 cubic inches. Multiply thickness and width in inches by length in feet, then divide by 12. Multiply by the number of boards.",
   },
@@ -25,8 +33,8 @@ const faqs = [
 const path = "/calculators/board-foot-calculator";
 ---
 <WorkspaceLayout
-  title={`Board Foot Calculator — Lumber Volume & Cost | ${SITE_CONFIG.name}`}
-  description="Calculate board feet and lumber cost for multiple board sizes in inches, feet or millimeters. Compare 5%, 10% and 15% allowances and see whole boards to buy."
+  title={`Board Foot Calculator | Linear Feet, Lumber & Cost — ${SITE_CONFIG.name}`}
+  description="Convert linear feet to board feet by thickness and width. Try 2×6×8, 2×6×12 or 1×6×8 lumber and compare net volume with whole-board purchases."
   canonicalPath={path}
   discipline="Woodworking"
   heading="Board Foot Calculator"

@@ -6,7 +6,7 @@
     computeBoardFeet,
     computeBoardFootSpeciesWeight,
     encodeShareState,
-    formatMm,
+    formatMm, MM_PER_INCH, MM_PER_FOOT,
     LINEAR_STOCK_PRESETS,
     type LumberGrade,
     type LumberSpecies,
@@ -37,6 +37,11 @@
   const order = $derived(result?.scenarios.find(s => s.id === selected));
   const bf = (value: number) => value > 0 && value < 0.005 ? "<0.01" :
     value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const examples = [[2,6,8], [2,6,12], [1,6,8]] as const;
+  function loadBoard(thickness: number, width: number, feet: number) {
+    rows[0] = { id: nextId++, thicknessMm: thickness * MM_PER_INCH, widthMm: width * MM_PER_INCH,
+      lengthMm: feet * MM_PER_FOOT, count: 1 };
+  }
   const dimensions = [
     { key: "thicknessMm", label: "Thickness" },
     { key: "widthMm", label: "Width" },
@@ -118,6 +123,20 @@
       {units === "metric" ? "Bare numbers are millimeters." : "Use inches for thickness and width, feet for length."}
       Use the dimensions your supplier bills. Add units to override the defaults.
     </p>
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Board foot examples">
+      <h3 class="font-semibold">Linear feet to board feet</h3>
+      <p class="text-xs">Replace size 1 with one nominal board. Enter measured dimensions for actual volume.</p>
+      <div class="flex flex-wrap gap-2">
+        {#each examples as [t,w,l]}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => loadBoard(t,w,l)}>{t}×{w}×{l} ft</button>
+        {/each}
+      </div>
+      {#if result}
+        {@const line = result.lines[0]!}
+        <p class="text-xs">Size 1 · {bf(line.thicknessMm / MM_PER_INCH)}″ × {bf(line.widthMm / MM_PER_INCH)}″ × {bf(line.linearFeet)} linear ft ÷ 12 = {bf(line.bfEach * line.count)} BF</p>
+        <strong class="block" aria-live="polite">All sizes · {bf(result.netLinearFeet)} linear ft · {bf(result.netBf)} BF before spares</strong>
+      {/if}
+    </section>
     {#each rows as row, i (row.id)}
       <fieldset class="mt-5 min-w-0 border-t border-[var(--border-structural)] pt-3">
         <legend class="pr-2 text-xs font-semibold">Size {i + 1}</legend>

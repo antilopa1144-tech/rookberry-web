@@ -153,6 +153,8 @@ export interface LandscapeCalculatorResult {
   input: LandscapeCalculatorInput;
   materialSpec: LandscapeMaterialSpec;
   totalAreaM2: number;
+  layerVolumeM3: number;
+  layerBags: number;
   exactVolumeM3: number;
   exactWeightKg: number;
   perimeterM: number;
@@ -336,7 +338,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
   }));
 
   let totalAreaM2 = 0;
-  let exactVolumeM3 = 0;
+  let layerVolumeM3 = 0;
   let perimeterM = 0;
 
   for (const bed of beds) {
@@ -349,10 +351,11 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
         ? Math.PI * bed.diameterMm
         : 2 * (bed.lengthMm + bed.widthMm);
     totalAreaM2 += areaM2;
-    exactVolumeM3 += areaM2 * (bed.depthMm / 1000) * (1 + compactionPercent / 100);
+    layerVolumeM3 += areaM2 * (bed.depthMm / 1000);
     perimeterM += perimMm / 1000;
   }
 
+  const exactVolumeM3 = layerVolumeM3 * (1 + compactionPercent / 100);
   const exactWeightKg = exactVolumeM3 * spec.densityKgPerM3;
   const isUs = raw.marketStandard === "us";
   const bagVolM3 = isUs ? spec.usBagVolumeM3 : spec.euBagVolumeM3;
@@ -456,7 +459,7 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
     },
     {
       step: "2. Multiply area by bed depth",
-      formula: `${formatArea(totalAreaM2, raw.unitSystem)} × depth (${(exactVolumeM3 * CUBIC_FT_PER_M3).toFixed(1)} cu ft / ${exactVolumeM3.toFixed(2)} m³)`,
+      formula: `${formatArea(totalAreaM2, raw.unitSystem)} × depth × (1 + ${compactionPercent}% settling) (${(exactVolumeM3 * CUBIC_FT_PER_M3).toFixed(1)} cu ft / ${exactVolumeM3.toFixed(2)} m³)`,
       result: formatVolume(exactVolumeM3, raw.unitSystem),
     },
     {
@@ -477,6 +480,8 @@ export function computeLandscape(raw: LandscapeCalculatorInput): LandscapeCalcul
     input: { ...raw, beds, compactionPercent, includeEdging },
     materialSpec: spec,
     totalAreaM2: round(totalAreaM2, 2),
+    layerVolumeM3,
+    layerBags: purchaseCeil(layerVolumeM3 / bagVolM3),
     exactVolumeM3: round(exactVolumeM3, 3),
     exactWeightKg: Math.round(exactWeightKg),
     perimeterM: round(perimeterM, 2),

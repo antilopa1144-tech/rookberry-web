@@ -20,6 +20,7 @@ export interface PaintCalculatorInput {
   windowCount: number;
   surfaceTexture: SurfaceTexture;
   coats: 1 | 2 | 3;
+  finishCoverageM2PerL?: number;
   includePrimer: boolean;
   includeSupplies: boolean;
   scenario: ScenarioId;
@@ -144,11 +145,12 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   const textureMultiplier =
     raw.surfaceTexture === "porous" ? 1.3 : raw.surfaceTexture === "textured" ? 1.15 : 1.0;
   const wasteMult = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
-  const coverageM2PerL = 9.3; // ~380 sq ft / US gal
+  const coverageM2PerL = Number.isFinite(raw.finishCoverageM2PerL)
+    ? clamp(raw.finishCoverageM2PerL!, 1, 30) : 9.3;
   const containers = getContainers(raw.marketStandard);
 
   const wallPaintLiters = ((mainWallAreaM2 * raw.coats) / coverageM2PerL) * textureMultiplier * wasteMult;
-  const wallPaintPlan = pickOptimalContainers(wallPaintLiters, containers);
+  const wallPaintPlan = pickOptimalContainers(wallPaintLiters, containers, isUs ? "nested-sizes" : "fewest");
 
   const materials: MaterialLineItem[] = [
     {
@@ -167,7 +169,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
 
   if (raw.accentWall && accentWallAreaM2 > 0) {
     const accentL = ((accentWallAreaM2 * raw.coats) / coverageM2PerL) * textureMultiplier * wasteMult;
-    const accentPlan = pickOptimalContainers(accentL, containers);
+    const accentPlan = pickOptimalContainers(accentL, containers, isUs ? "nested-sizes" : "fewest");
     materials.push({
       id: "paint-accent",
       category: "finishing",
@@ -185,7 +187,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   let ceilingPaintLiters = 0;
   if (raw.includeCeiling && ceilingAreaM2 > 0) {
     ceilingPaintLiters = ((ceilingAreaM2 * 2) / coverageM2PerL) * wasteMult;
-    const ceilPlan = pickOptimalContainers(ceilingPaintLiters, containers);
+    const ceilPlan = pickOptimalContainers(ceilingPaintLiters, containers, isUs ? "nested-sizes" : "fewest");
     materials.push({
       id: "paint-ceiling",
       category: "finishing",
@@ -204,7 +206,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   if (raw.includePrimer) {
     const primeArea = totalNetWallsM2 + ceilingAreaM2;
     primerLiters = (primeArea / 8.6) * textureMultiplier * wasteMult;
-    const primePlan = pickOptimalContainers(primerLiters, containers);
+    const primePlan = pickOptimalContainers(primerLiters, containers, isUs ? "nested-sizes" : "fewest");
     const primerLabel =
       primerType === "stain_blocking"
         ? "Stain-Blocking Shellac / Oil Primer"
@@ -284,7 +286,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     },
     {
       step: "2. Apply coats, surface porosity & buffer",
-      formula: `${mainWallAreaM2.toFixed(3)} m² × ${raw.coats} coats × ${textureMultiplier.toFixed(2)} texture × ${wasteMult.toFixed(2)} ÷ 9.3 m²/L`,
+      formula: `${mainWallAreaM2.toFixed(3)} m² × ${raw.coats} coats × ${textureMultiplier.toFixed(2)} texture × ${wasteMult.toFixed(2)} ÷ ${coverageM2PerL.toFixed(3)} m²/L`,
       result: `${formatLiquid(wallPaintLiters, raw.marketStandard)} (${wallPaintPlan.displayName})`,
     },
   ];
@@ -292,6 +294,7 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
   return {
     input: {
       ...raw,
+      finishCoverageM2PerL: coverageM2PerL,
       roomLengthMm,
       roomWidthMm,
       wallHeightMm,
@@ -304,10 +307,10 @@ export function computePaint(raw: PaintCalculatorInput): PaintCalculatorResult {
     netWallAreaM2: Math.round(totalNetWallsM2 * 100) / 100,
     accentWallAreaM2: Math.round(accentWallAreaM2 * 100) / 100,
     ceilingAreaM2: Math.round(ceilingAreaM2 * 100) / 100,
-    wallPaintLiters: Math.round(wallPaintLiters * 100) / 100,
+    wallPaintLiters,
     wallPaintPlan,
-    ceilingPaintLiters: Math.round(ceilingPaintLiters * 100) / 100,
-    primerLiters: Math.round(primerLiters * 100) / 100,
+    ceilingPaintLiters,
+    primerLiters,
     materials: materials.filter(m => m.purchaseCount > 0),
     mathProof,
   };
