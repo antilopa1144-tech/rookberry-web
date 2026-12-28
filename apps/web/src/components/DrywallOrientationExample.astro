@@ -1,0 +1,33 @@
+---
+import { computeDrywall, createDefaultDrywallInput, encodeShareState, MM_PER_FOOT } from "@kerfkit/core";
+
+const examples = (["horizontal", "vertical"] as const).map(orientation => {
+  const input = {
+    ...createDefaultDrywallInput("us", "imperial_frac"),
+    scope: "room-walls" as const, orientation, sheetPresetId: "us-4x8",
+    wallLengthMm: 12 * MM_PER_FOOT, roomWidthMm: 12 * MM_PER_FOOT,
+    wallHeightMm: 8 * MM_PER_FOOT, openings: [],
+  };
+  const result = computeDrywall(input);
+  return {
+    label: orientation === "horizontal" ? "Horizontal" : "Vertical",
+    cuts: result.primarySheetLayout.cutPieces,
+    order: result.scenarios.recommended.purchaseSheets,
+    href: `/calculators/drywall-calculator?s=${encodeShareState({ v: 1, input })}`,
+  };
+});
+---
+<p>Four 12 × 8 ft walls cover 384 sq ft. That equals twelve 4 × 8 ft sheets before waste. This example excludes the ceiling, doors and windows.</p>
+<table>
+  <thead><tr><th>Editable plan</th><th>Cut pieces per wall</th><th>Room order with reserve</th></tr></thead>
+  <tbody>
+    {examples.map(example => (
+      <tr>
+        <td><a href={example.href}>{example.label}</a></td>
+        <td>{example.cuts}</td><td>{example.order} sheets</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+<p>Three upright sheets span each wall with two vertical seams. A horizontal plan uses two 4 ft courses, each with a long sheet and a short end. The preview allows 2 mm between sheets, so even a small edge trim counts as a cut piece. Check seam locations against the framing.</p>
+<p>Choose either plan to edit the room. You can switch layouts under <strong>Advanced Sheet &amp; Framing Specs</strong>.</p>

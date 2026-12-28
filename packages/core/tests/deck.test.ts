@@ -64,3 +64,13 @@ describe("computeDeck", () => {
     expect(withRail.warnings.some((w) => w.includes("IRC R312.1"))).toBe(false);
   });
 });
+
+it("fits only the gaps between rows across a ten-foot deck", () => {
+  const deck = { ...createDefaultDeckInput("us"), deckLengthMm: 3657.6, deckWidthMm: 3048,
+    boardLengthMm: 3657.6, boardWidthMm: 139.7 };
+  const narrow = computeDeck({ ...deck, gapMm: 3.175 });
+  const wide = computeDeck({ ...deck, gapMm: 6.35 });
+  expect(narrow.rows).toBe(22);
+  expect(wide.rows).toBe(21);
+  expect(wide.activeScenario.purchaseBoards).toBe(wide.baseBoards + wide.activeScenario.reserveBoards);
+});

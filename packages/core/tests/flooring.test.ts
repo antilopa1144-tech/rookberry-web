@@ -65,3 +65,54 @@ describe("computeFlooring", () => {
     expect(res.materials.find((m) => m.id === "flooring-stair-nosings")?.purchaseCount).toBe(5);
   });
 });
+
+describe("floor plan coverage", () => {
+  const room = {
+    ...createDefaultFlooringInput("us", "metric"), roomLengthMm: 3010, roomWidthMm: 1050,
+    plankLengthMm: 1000, plankWidthMm: 200, expansionGapMm: 5, pattern: "half" as const,
+  };
+  it("balances both borders without changing coverage in either direction", () => {
+    expect(computeFlooring(room).lastRowWidthMm).toBeCloseTo(40);
+    for (const layDirection of ["lengthwise", "widthwise"] as const) {
+      const result = computeFlooring({ ...room, balanceEdges: true, layDirection,
+        ...(layDirection === "widthwise" ? { roomLengthMm: 1050, roomWidthMm: 3010 } : {}) });
+      expect(result.pieces[0]!.widthMm).toBeCloseTo(120);
+      expect(result.pieces.at(-1)!.widthMm).toBeCloseTo(120);
+      expect(result.pieces.reduce((a,p) => a + p.widthMm * p.lengthMm, 0)).toBeCloseTo(3000 * 1040);
+    }
+  });
+  it("keeps a ten millimeter strip and flags capped previews", () => {
+    expect(computeFlooring({ ...room, roomWidthMm: 1020 }).pieces.at(-1)!.widthMm).toBeCloseTo(10);
+    const large = computeFlooring({ ...room, roomLengthMm: 30000, roomWidthMm: 30000 });
+    expect(large.previewTruncated).toBe(true);
+    expect(large.pieces).toHaveLength(2400);
+  });
+  for (const pattern of ["diagonal", "herringbone"] as const) {
+    it(`covers the room once with ${pattern} planks`, () => {
+      const { pieces } = computeFlooring({ ...room, pattern });
+      for (let x = 5.37; x < 3005; x += 53) {
+        for (let y = 5.71; y < 1045; y += 37) {
+          expect(pieces.filter(p => {
+            const c = Math.cos(p.rotationRad), s = Math.sin(p.rotationRad);
+            const dx = x - p.cxMm, dy = y - p.cyMm;
+            return Math.abs(dx*c + dy*s) < 500 && Math.abs(dy*c - dx*s) < 100;
+          })).toHaveLength(1);
+        }
+      }
+    });
+  }
+});
+
+it("avoids nearly aligned running joints on a 16-foot run", () => {
+  const { pieces } = computeFlooring({ ...createDefaultFlooringInput("us", "imperial_frac"),
+    roomLengthMm: 4876.8, plankLengthMm: 1219.2, expansionGapMm: 9.525 });
+  const ends = new Map<number, number>();
+  for (const piece of pieces) {
+    if (!ends.has(piece.rowIndex)) ends.set(piece.rowIndex, piece.lengthMm);
+  }
+  for (const [i, end] of ends) {
+    if (!i) continue;
+    const diff = Math.abs(end - ends.get(i - 1)!);
+    expect(Math.min(diff, 1219.2 - diff)).toBeGreaterThanOrEqual(299.99);
+  }
+});

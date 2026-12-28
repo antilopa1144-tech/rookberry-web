@@ -1,4 +1,5 @@
 import { purchaseCeil } from "../engine/packaging";
+import { angledFit } from "../layouts/angled-surface";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
 import { formatArea, formatMm } from "../units/dimension";
@@ -235,6 +236,7 @@ export interface FlooringInput {
   pattern: FlooringPattern;
   layDirection: FlooringDirection;
   expansionGapMm: number;
+  balanceEdges?: boolean;
   includeUnderlayment: boolean;
   includeQuarterRound: boolean;
   doorwayCount: number;
@@ -264,6 +266,7 @@ export interface FlooringResult {
   lastRowWidthMm: number;
   narrowRipWarning: boolean;
   pieces: FlooringPiece[];
+  previewTruncated: boolean;
   wholePiecesCount: number;
   cutPiecesCount: number;
   scenarios: Record<ScenarioId, FlooringScenario>;
@@ -283,8 +286,9 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
-  const MAX_PIECES = 2400;
+const PREVIEW_LIMIT = 2400;
+function generateFlooringPieces(input: FlooringInput, firstRowWidthMm: number): FlooringPiece[] {
+  const MAX_PIECES = PREVIEW_LIMIT + 1;
   const gap = Math.max(0, input.expansionGapMm);
   const L = input.roomLengthMm;
   const W = input.roomWidthMm;
@@ -294,110 +298,42 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
   const maxY = Math.max(minY + 100, W - gap);
 
   const isL = input.roomShape === "l_shape" && input.cutoutLengthMm > 0 && input.cutoutWidthMm > 0;
-  const cutX = L - input.cutoutLengthMm;
-  const cutY = W - input.cutoutWidthMm;
-
-  const insideRoom = (x: number, y: number): boolean => {
-    if (x < minX - 0.5 || x > maxX + 0.5 || y < minY - 0.5 || y > maxY + 0.5) return false;
-    if (isL && x > cutX + 0.5 && y > cutY + 0.5) return false;
-    return true;
-  };
+  const cutX = maxX - input.cutoutLengthMm;
+  const cutY = maxY - input.cutoutWidthMm;
 
   const pieces: FlooringPiece[] = [];
   let id = 0;
 
   if (input.pattern === "diagonal" || input.pattern === "herringbone") {
-    const pLen = input.pattern === "herringbone" ? Math.min(input.plankLengthMm, 620) : input.plankLengthMm;
-    const pWid = input.pattern === "herringbone" ? Math.min(input.plankWidthMm, 130) : input.plankWidthMm;
-    const diagSpan = Math.hypot(L, W);
-    const cx0 = L / 2;
-    const cy0 = W / 2;
-    const angle45 = Math.PI / 4;
-    const cosA = Math.cos(angle45);
-    const sinA = Math.sin(angle45);
-
+    const len = input.plankLengthMm;
+    const wid = input.plankWidthMm;
+    const add = (cxMm: number, cyMm: number, rowIndex: number, across = false) => {
+      const fit = angledFit(cxMm, cyMm, across ? wid : len, across ? len : wid,
+        L, W, gap, input.cutoutLengthMm, input.cutoutWidthMm);
+      if (fit === "outside" || pieces.length >= MAX_PIECES) return;
+      pieces.push({
+        id: id++, cxMm, cyMm, lengthMm: len, widthMm: wid,
+        rotationRad: across ? -Math.PI / 4 : Math.PI / 4, whole: fit === "whole", rowIndex,
+      });
+    };
     if (input.pattern === "diagonal") {
-      let row = 0;
-      for (let v = -diagSpan / 2; v <= diagSpan / 2 && pieces.length < MAX_PIECES; v += pWid) {
-        const stagger = ((row * 37) % 100) / 100 * pLen;
-        for (let u = -diagSpan / 2 - stagger; u <= diagSpan / 2 && pieces.length < MAX_PIECES; u += pLen) {
-          const uMid = u + pLen / 2;
-          const vMid = v + pWid / 2;
-          const rx = cx0 + uMid * cosA - vMid * sinA;
-          const ry = cy0 + uMid * sinA + vMid * cosA;
-          if (!insideRoom(rx, ry)) continue;
-          // Check all 4 corners to classify whole vs cut
-          const corners = [
-            [u, v],
-            [u + pLen, v],
-            [u + pLen, v + pWid],
-            [u, v + pWid],
-          ];
-          const allInside = corners.every(([cu, cv]) =>
-            insideRoom(cx0 + cu! * cosA - cv! * sinA, cy0 + cu! * sinA + cv! * cosA),
-          );
-          pieces.push({
-            id: id++,
-            cxMm: rx,
-            cyMm: ry,
-            lengthMm: pLen,
-            widthMm: pWid,
-            rotationRad: angle45,
-            whole: allInside,
-            rowIndex: row,
-          });
+      // Project the room onto the along-board and across-board axes.
+      for (let row = 0, v = -L * Math.SQRT1_2; v < W * Math.SQRT1_2 && pieces.length < MAX_PIECES; row++, v += wid) {
+        const shift = ((row * 37) % 100) / 100 * len;
+        for (let u = -shift; u < (L + W) * Math.SQRT1_2; u += len) {
+          add((u + len / 2 - v - wid / 2) * Math.SQRT1_2,
+              (u + len / 2 + v + wid / 2) * Math.SQRT1_2, row);
         }
-        row += 1;
       }
-      return pieces;
-    }
-
-    // Classic 90-degree interlocking Herringbone rotated 45 degrees in room space
-    const step = pWid;
-    const ratio = Math.max(3, Math.round(pLen / pWid));
-    const effLen = ratio * step;
-    const cols = purchaseCeil(diagSpan / step) + 2;
-    for (let i = -Math.floor(cols / 2); i <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; i += 1) {
-      for (let j = -Math.floor(cols / 2); j <= Math.floor(cols / 2) && pieces.length < MAX_PIECES; j += ratio) {
-        // Horizontal block A in local herringbone grid
-        const uA = (j + (i % ratio)) * step + effLen / 2;
-        const vA = i * step + step / 2;
-        const rxA = cx0 + uA * cosA - vA * sinA;
-        const ryA = cy0 + uA * sinA + vA * cosA;
-        if (insideRoom(rxA, ryA)) {
-          const whole =
-            insideRoom(rxA - (effLen * 0.45) * cosA, ryA - (effLen * 0.45) * sinA) &&
-            insideRoom(rxA + (effLen * 0.45) * cosA, ryA + (effLen * 0.45) * sinA);
-          pieces.push({
-            id: id++,
-            cxMm: rxA,
-            cyMm: ryA,
-            lengthMm: effLen,
-            widthMm: step,
-            rotationRad: angle45,
-            whole,
-            rowIndex: i,
-          });
-        }
-        // Perpendicular block B
-        const uB = (j + (i % ratio)) * step + step / 2;
-        const vB = (i + 1) * step + effLen / 2;
-        const rxB = cx0 + uB * cosA - vB * sinA;
-        const ryB = cy0 + uB * sinA + vB * cosA;
-        if (insideRoom(rxB, ryB) && pieces.length < MAX_PIECES) {
-          const whole =
-            insideRoom(rxB + (effLen * 0.45) * sinA, ryB - (effLen * 0.45) * cosA) &&
-            insideRoom(rxB - (effLen * 0.45) * sinA, ryB + (effLen * 0.45) * cosA);
-          pieces.push({
-            id: id++,
-            cxMm: rxB,
-            cyMm: ryB,
-            lengthMm: effLen,
-            widthMm: step,
-            rotationRad: -angle45,
-            whole,
-            rowIndex: i,
-          });
+    } else {
+      // One interlocking A/B pair repeats every √2 widths across and √2 lengths down.
+      const dx = Math.SQRT2 * wid;
+      const dy = Math.SQRT2 * len;
+      const reach = (len + wid) * Math.SQRT1_2 / 2;
+      for (let row = 0, y = -dy; y < W + reach && pieces.length < MAX_PIECES; row++, y += dy) {
+        for (let x = -reach; x < L + reach; x += dx) {
+          add(x, y, row);
+          add(x + dx / 2, y + dy / 2, row, true);
         }
       }
     }
@@ -416,10 +352,11 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
   let rowIdx = 0;
   let runningOffset = 0;
 
-  for (let a0 = acrossStart; a0 < acrossEnd - 0.5 && pieces.length < MAX_PIECES; a0 += pWid) {
-    const a1 = Math.min(acrossEnd, a0 + pWid);
+  let a0 = acrossStart;
+  while (a0 < acrossEnd - 1e-7 && pieces.length < MAX_PIECES) {
+    const a1 = Math.min(acrossEnd, a0 + (rowIdx === 0 ? firstRowWidthMm : pWid));
     const segW = a1 - a0;
-    const widthClipped = segW < pWid - 1.5;
+    const widthClipped = segW < pWid - 1e-7;
 
     let stagger = 0;
     if (input.pattern === "half") {
@@ -427,18 +364,28 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
     } else if (input.pattern === "third") {
       stagger = (rowIdx % 3) * (pLen / 3);
     } else {
-      // Realistic installer running-offcut stagger keeping end joints >= 300 mm apart
-      stagger = runningOffset;
-      const remainder = (runEnd - runStart + stagger) % pLen;
-      runningOffset = remainder >= 300 && remainder <= pLen - 300
-        ? remainder
-        : ((rowIdx + 1) * 387) % Math.max(300, Math.round(pLen - 250));
+      // Prefer an offcut only if it leaves useful ends and separates adjacent joints.
+      const run = runEnd - runStart;
+      const previous = runningOffset;
+      const target = Math.min(300, pLen / 4);
+      let best = -1;
+      const reuse = (run + previous) % pLen;
+      for (let k = 0; k <= 32; k++) {
+        const shift = k === 0 ? (rowIdx ? reuse : 0) : ((k * 17 + rowIdx * 11) % 32) * pLen / 32;
+        const diff = Math.abs(previous - shift);
+        const separation = rowIdx ? Math.min(diff, pLen - diff) : pLen;
+        const tail = (run + shift) % pLen;
+        const score = Math.min(pLen - shift, tail < 1e-7 ? pLen : tail, separation);
+        if (score > best) { best = score; stagger = shift; }
+        if (best >= target) break;
+      }
+      runningOffset = stagger;
     }
 
-    for (let r0 = runStart - stagger; r0 < runEnd - 0.5 && pieces.length < MAX_PIECES; r0 += pLen) {
+    for (let r0 = runStart - stagger; r0 < runEnd - 1e-7 && pieces.length < MAX_PIECES; r0 += pLen) {
       const clippedR0 = Math.max(runStart, r0);
       const clippedR1 = Math.min(runEnd, r0 + pLen);
-      if (clippedR1 - clippedR0 < 15) continue;
+      if (clippedR1 - clippedR0 < 1e-7) continue;
 
       const x0 = lengthwise ? clippedR0 : a0;
       const x1 = lengthwise ? clippedR1 : a1;
@@ -452,7 +399,7 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
         const subY1 = x0 >= cutX ? Math.min(y1, cutY) : y1;
         const finalW = subX1 - x0;
         const finalH = subY1 - y0;
-        if (finalW < 15 || finalH < 15) continue;
+        if (finalW < 1e-7 || finalH < 1e-7) continue;
         pieces.push({
           id: id++,
           cxMm: (x0 + subX1) / 2,
@@ -467,7 +414,7 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
       }
 
       const segLen = clippedR1 - clippedR0;
-      const lenClipped = segLen < pLen - 1.5;
+      const lenClipped = segLen < pLen - 1e-7;
       pieces.push({
         id: id++,
         cxMm: (x0 + x1) / 2,
@@ -479,6 +426,7 @@ function generateFlooringPieces(input: FlooringInput): FlooringPiece[] {
         rowIndex: rowIdx,
       });
     }
+    a0 = a1;
     rowIdx += 1;
   }
 
@@ -569,9 +517,11 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
   const effectiveSpanMm = Math.max(plankWidthMm, spanAcrossMm);
   const exactCourses = effectiveSpanMm / plankWidthMm;
   const coursesCount = purchaseCeil(exactCourses);
-  const remainderMm = effectiveSpanMm - Math.floor(exactCourses) * plankWidthMm;
-  const lastRowWidthMm = remainderMm < 0.5 ? plankWidthMm : remainderMm;
-  const narrowRipWarning = lastRowWidthMm < 50 && input.pattern !== "diagonal" && input.pattern !== "herringbone";
+  const straight = input.pattern !== "diagonal" && input.pattern !== "herringbone";
+  const remainderMm = Math.min(plankWidthMm, effectiveSpanMm - (coursesCount - 1) * plankWidthMm);
+  const balanced = input.balanceEdges && straight && coursesCount > 1;
+  const lastRowWidthMm = balanced ? (plankWidthMm + remainderMm) / 2 : remainderMm;
+  const narrowRipWarning = straight && lastRowWidthMm < 50;
 
   const wCfg = FLOORING_PATTERN_WASTE[input.pattern];
   const makeScenario = (
@@ -750,12 +700,14 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     } = ${formatArea(netAreaM2, input.unitSystem)}.`,
     `Pattern Waste (${wCfg.label}, ${activeScenario.label} +${activeScenario.wastePercent}%): ${formatArea(netAreaM2, input.unitSystem)} × ${(1 + activeScenario.wastePercent / 100).toFixed(2)} = ${formatArea(activeScenario.exactQuantity, input.unitSystem)}.`,
     `Carton Rounding: ceil(${activeScenario.exactQuantity.toFixed(2)} m² ÷ ${boxCoverageM2.toFixed(3)} m²/${isUs ? "box" : "pack"}) = ${boxesToOrder} ${boxUnit} (${formatArea(totalCoverageM2, input.unitSystem)} delivered).`,
-    `Row Layout: ${coursesCount} plank rows across ${formatMm(effectiveSpanMm, input.unitSystem)} net span (after 2 × ${expansionGapMm} mm expansion gap); final row width = ${formatMm(lastRowWidthMm, input.unitSystem)}${
+    straight ? `Row Layout: ${coursesCount} plank rows across ${formatMm(effectiveSpanMm, input.unitSystem)} net span (after 2 × ${expansionGapMm} mm expansion gap); final row width = ${formatMm(lastRowWidthMm, input.unitSystem)}${
       narrowRipWarning ? " — rip first row narrower to balance border width." : "."
-    }`,
+    }` : `Angled layout with a ${formatMm(expansionGapMm, input.unitSystem)} perimeter gap. Check border cuts on site.`,
   ];
 
-  const pieces = generateFlooringPieces(input);
+  const pieces = generateFlooringPieces(input, balanced ? lastRowWidthMm : plankWidthMm);
+  const previewTruncated = pieces.length > PREVIEW_LIMIT;
+  if (previewTruncated) pieces.pop();
   const wholePiecesCount = pieces.filter((p) => p.whole).length;
   const cutPiecesCount = pieces.length - wholePiecesCount;
 
@@ -768,6 +720,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
     lastRowWidthMm,
     narrowRipWarning,
     pieces,
+    previewTruncated,
     wholePiecesCount,
     cutPiecesCount,
     scenarios,

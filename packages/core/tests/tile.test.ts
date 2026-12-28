@@ -52,3 +52,28 @@ describe("computeTile", () => {
     expect(ids.has("tile-silicone")).toBe(true);
   });
 });
+
+it("centers a straight grid with grout only between columns", () => {
+  const grid = computeTile({ ...createDefaultTileInput("us"), pattern: "straight", startMode: "center",
+    roomLengthMm: 1000, tileLengthMm: 300, groutWidthMm: 3 });
+  const first = grid.previewCells.filter(cell => cell.rowIndex === 0);
+  expect(first).toHaveLength(4);
+  expect(first[0]!.widthMm).toBeCloseTo(195.5);
+  expect(first.at(-1)!.widthMm).toBeCloseTo(195.5);
+  expect(first[1]!.xMm).toBeCloseTo(198.5);
+});
+
+it("retains two distinct diagonal pitches on rectangular tile", () => {
+  const grid = computeTile({ ...createDefaultTileInput("us"), pattern: "diagonal",
+    roomLengthMm: 3000, roomWidthMm: 2000, tileLengthMm: 600, tileWidthMm: 200, groutWidthMm: 3 });
+  const cells = grid.diagonalPreview!.cells;
+  expect(cells).toHaveLength(grid.wholeTiles + grid.cutTiles);
+  for (const sign of [-1, 1]) {
+    const pitch = sign === 1 ? 603 : 203;
+    const offsets = cells.map(c => (c.cx + sign * c.cy) * Math.SQRT1_2);
+    for (const v of offsets) {
+      const steps = (v - offsets[0]!) / pitch;
+      expect(steps).toBeCloseTo(Math.round(steps));
+    }
+  }
+});

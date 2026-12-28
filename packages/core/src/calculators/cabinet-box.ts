@@ -86,6 +86,7 @@ export interface CabinetBoxResult {
   hardwareMaterials: MaterialLineItem[];
   /** Direct URL into /tools/sheet-cut-optimizer with all carcass parts preloaded */
   sheetOptimizerHref: string;
+  backOptimizerHref: string | null;
 }
 
 export interface CabinetPreset {
@@ -549,27 +550,31 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     })),
   });
 
-  const sharePayload = {
-    v: 1,
-    market: input.marketStandard,
-    stockPresetId: stockPreset.id,
-    stockWidthMm: stockPreset.widthMm,
-    stockHeightMm: stockPreset.heightMm,
-    kerfMm: stockPreset.kerfMm,
-    edgeTrimMm: 0,
-    minReusableOffcutMm: stockPreset.minReusableOffcutMm,
-    allowRotation: true,
-    parts: carcassParts.map((p) => ({
-      id: p.id,
-      label: p.label,
-      widthMm: p.widthMm,
-      heightMm: p.heightMm,
-      quantity: p.quantity,
-      canRotate: p.canRotate,
-      edgeBanding: p.edgeBanding,
-    })),
+  const optimizerHref = (parts: typeof carcassParts) => {
+    const sharePayload = {
+      v: 1,
+      market: input.marketStandard,
+      stockPresetId: stockPreset.id,
+      stockWidthMm: stockPreset.widthMm,
+      stockHeightMm: stockPreset.heightMm,
+      kerfMm: stockPreset.kerfMm,
+      edgeTrimMm: 0,
+      minReusableOffcutMm: stockPreset.minReusableOffcutMm,
+      allowRotation: true,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        canRotate: p.canRotate,
+        edgeBanding: p.edgeBanding,
+      })),
+    };
+    return `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
   };
-  const sheetOptimizerHref = `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
+  const sheetOptimizerHref = optimizerHref(carcassParts);
+  const backOptimizerHref = backParts.length ? optimizerHref(backParts) : null;
 
   const hingeStyle: CabinetHingeStyle = input.hingeStyle ?? "soft_close";
   const doorsCount = input.includeDoors ? Math.max(1, Math.min(4, Math.round(input.doorCount))) : 0;
@@ -696,5 +701,6 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     hardware,
     hardwareMaterials,
     sheetOptimizerHref,
+    backOptimizerHref,
   };
 }

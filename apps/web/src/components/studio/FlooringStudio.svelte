@@ -29,6 +29,7 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import SurfacePlan from "./SurfacePlan.svelte";
   import FloorCutaway3D from "./FloorCutaway3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
@@ -53,80 +54,7 @@
 
   const result = $derived(computeFlooring(effectiveInput));
 
-  // Scaled 2D plank floor plan SVG geometry
-  const floorSvg = $derived.by(() => {
-    const L = Math.max(1200, result.input.roomLengthMm);
-    const W = Math.max(1200, result.input.roomWidthMm);
-    const scale = Math.min(420 / L, 165 / W);
-    const drawW = L * scale;
-    const drawH = W * scale;
-    const ox = (540 - drawW) / 2;
-    const oy = (210 - drawH) / 2;
-
-    const isL =
-      result.input.roomShape === "l_shape" &&
-      result.input.cutoutLengthMm > 0 &&
-      result.input.cutoutWidthMm > 0;
-    const cW = isL ? result.input.cutoutLengthMm * scale : 0;
-    const cH = isL ? result.input.cutoutWidthMm * scale : 0;
-
-    const clipPoints = isL
-      ? `${ox},${oy} ${ox + drawW},${oy} ${ox + drawW},${oy + drawH - cH} ${ox + drawW - cW},${oy + drawH - cH} ${ox + drawW - cW},${oy + drawH} ${ox},${oy + drawH}`
-      : `${ox},${oy} ${ox + drawW},${oy} ${ox + drawW},${oy + drawH} ${ox},${oy + drawH}`;
-
-    // Build stylized plank joints inside room bounding box
-    const pw = Math.max(6, result.input.plankWidthMm * scale);
-    const pl = Math.max(26, result.input.plankLengthMm * scale);
-    const lengthwise = result.input.layDirection === "lengthwise";
-    const rowLines: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
-    const jointLines: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
-
-    if (result.input.pattern === "diagonal" || result.input.pattern === "herringbone") {
-      const step = Math.max(12, pw * 1.4);
-      for (let d = -drawH; d <= drawW + drawH; d += step) {
-        rowLines.push({ x1: ox + d, y1: oy, x2: ox + d - drawH, y2: oy + drawH });
-        if (result.input.pattern === "herringbone") {
-          jointLines.push({ x1: ox + d, y1: oy, x2: ox + d + drawH, y2: oy + drawH });
-        }
-      }
-    } else if (lengthwise) {
-      let rowIndex = 0;
-      for (let y = oy + pw; y < oy + drawH; y += pw) {
-        rowLines.push({ x1: ox, y1: y, x2: ox + drawW, y2: y });
-        const stagger =
-          result.input.pattern === "half"
-            ? (rowIndex % 2) * (pl * 0.5)
-            : result.input.pattern === "third"
-              ? (rowIndex % 3) * (pl / 3)
-              : ((rowIndex * 37) % 100) / 100 * pl;
-        for (let x = ox + stagger; x < ox + drawW; x += pl) {
-          if (x > ox + 2) {
-            jointLines.push({ x1: x, y1: y - pw, x2: x, y2: y });
-          }
-        }
-        rowIndex += 1;
-      }
-    } else {
-      let colIndex = 0;
-      for (let x = ox + pw; x < ox + drawW; x += pw) {
-        rowLines.push({ x1: x, y1: oy, x2: x, y2: oy + drawH });
-        const stagger =
-          result.input.pattern === "half"
-            ? (colIndex % 2) * (pl * 0.5)
-            : result.input.pattern === "third"
-              ? (colIndex % 3) * (pl / 3)
-              : ((colIndex * 37) % 100) / 100 * pl;
-        for (let y = oy + stagger; y < oy + drawH; y += pl) {
-          if (y > oy + 2) {
-            jointLines.push({ x1: x - pw, y1: y, x2: x, y2: y });
-          }
-        }
-        colIndex += 1;
-      }
-    }
-
-    return { ox, oy, drawW, drawH, isL, cW, cH, clipPoints, rowLines, jointLines };
-  });
+  const angled = $derived(input.pattern === "diagonal" || input.pattern === "herringbone");
 
   function selectPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -215,26 +143,22 @@
   });
 </script>
 
-<div class="studio-workbench">
-  {#if !embed}
-    <StudioLinks />
-  {/if}
-
-  <!-- Left Column: Live Floor Plank Diagram & Scenarios -->
-  <section id="estimate" class="studio-output space-y-5">
-      <div class="studio-canvas surface-card overflow-hidden">
+<div class="studio-workbench has-plan">
+  {#if !embed}<StudioLinks plan />{/if}
+  <section id="plan" class="studio-canvas">
+      <div class="surface-card overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
           <div>
             <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
               {viewMode === "3d" ? "3D Architectural Floor Cutaway" : "2D Plank Layout Preview"}
             </div>
             <div class="text-sm font-semibold text-[var(--text-primary)]">
-              {result.preset.shortLabel} · {FLOORING_PATTERN_WASTE[result.input.pattern].label}
+              {formatMm(result.input.plankLengthMm, unitSystem)} × {formatMm(result.input.plankWidthMm, unitSystem)} · {FLOORING_PATTERN_WASTE[result.input.pattern].label}
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-mono-num text-xs text-[var(--text-secondary)]">
-              {formatArea(result.netAreaM2, unitSystem)} · {result.wholePiecesCount} full / {result.cutPiecesCount} cut
+              {formatArea(result.netAreaM2, unitSystem)} · {result.previewTruncated ? "Preview: " : ""}{result.wholePiecesCount} full / {result.cutPiecesCount} cut
             </span>
             <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 text-xs font-semibold">
               <button
@@ -261,6 +185,41 @@
           </div>
         </div>
 
+      <!-- Stagger Pattern & Direction -->
+      <div class="space-y-2 px-4 pt-3">
+        <div>
+          <label for="floor-pattern" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
+            Stagger / Lay Pattern
+          </label>
+          <select
+            id="floor-pattern"
+            bind:value={input.pattern}
+            class="field-input w-full px-3 py-2 text-sm"
+          >
+            {#each PATTERN_OPTIONS as pat}
+              <option value={pat}>
+                {FLOORING_PATTERN_WASTE[pat].label} (+{FLOORING_PATTERN_WASTE[pat].recommended}%)
+              </option>
+            {/each}
+          </select>
+        </div>
+
+        {#if !angled}
+        <div class="flex flex-wrap gap-1.5">
+          {#each ([["lengthwise", "Run Lengthwise"], ["widthwise", "Run Widthwise"]] as Array<[FlooringDirection, string]>) as [dir, label]}
+            <button
+              type="button"
+              aria-pressed={input.layDirection === dir} onclick={() => (input.layDirection = dir)}
+              class="rounded-lg border px-3 py-1.5 text-xs font-semibold {input.layDirection === dir
+                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
+                : 'border-[var(--border-structural)] text-[var(--text-secondary)]'}"
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+        {/if}
+      </div>
         {#if viewMode === "3d"}
           <div class="p-3">
             <FloorCutaway3D
@@ -271,7 +230,7 @@
               cutoutLengthMm={result.input.cutoutLengthMm}
               cutoutWidthMm={result.input.cutoutWidthMm}
               pieces={result.pieces}
-              jointGapMm={1.8}
+              jointGapMm={1.8} perimeterGapMm={result.input.expansionGapMm}
               finishThicknessMm={result.preset.material === "lvp"
                 ? 7.5
                 : result.preset.material === "hardwood"
@@ -281,95 +240,33 @@
             />
           </div>
         {:else}
-          <div class="bg-[var(--bg-subtle)]/40 p-4">
-          <svg
-            viewBox="0 0 540 220"
-            class="h-auto w-full"
-            role="img"
-            aria-label="Flooring plank layout preview"
-          >
-            <defs>
-              <clipPath id="flooring-room-clip">
-                <polygon points={floorSvg.clipPoints} />
-              </clipPath>
-            </defs>
-
-            <!-- Room Fill -->
-            <polygon
-              points={floorSvg.clipPoints}
-              fill="var(--bg-surface)"
-              stroke="var(--text-primary)"
-              stroke-width="2"
-            />
-
-            <!-- Plank courses & staggered end joints -->
-            <g clip-path="url(#flooring-room-clip)">
-              {#each floorSvg.rowLines as line}
-                <line
-                  x1={line.x1}
-                  y1={line.y1}
-                  x2={line.x2}
-                  y2={line.y2}
-                  stroke="var(--accent-brass)"
-                  stroke-opacity="0.38"
-                  stroke-width="0.9"
-                />
-              {/each}
-              {#each floorSvg.jointLines as j}
-                <line
-                  x1={j.x1}
-                  y1={j.y1}
-                  x2={j.x2}
-                  y2={j.y2}
-                  stroke="var(--accent-brass)"
-                  stroke-opacity="0.55"
-                  stroke-width="1"
-                />
-              {/each}
-            </g>
-
-            <!-- Dimension callouts -->
-            <text
-              x={floorSvg.ox + floorSvg.drawW / 2}
-              y={floorSvg.oy - 8}
-              text-anchor="middle"
-              class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
-            >
-              {formatMm(result.input.roomLengthMm, unitSystem)}
-            </text>
-            <text
-              x={floorSvg.ox - 10}
-              y={floorSvg.oy + floorSvg.drawH / 2}
-              text-anchor="end"
-              dominant-baseline="middle"
-              class="fill-[var(--text-primary)] font-mono-num text-[11px] font-semibold"
-            >
-              {formatMm(result.input.roomWidthMm, unitSystem)}
-            </text>
-
-            <!-- Lay direction indicator -->
-            <text
-              x={floorSvg.ox + floorSvg.drawW / 2}
-              y={floorSvg.oy + floorSvg.drawH + 16}
-              text-anchor="middle"
-              class="fill-[var(--text-secondary)] font-mono-num text-[10px]"
-            >
-              {result.input.layDirection === "lengthwise" ? "← Planks run lengthwise →" : "↑ Planks run widthwise ↓"} · {result.input.expansionGapMm} mm perimeter gap
-            </text>
-          </svg>
-        </div>
+          <div class="p-4">
+            <SurfacePlan wood pieces={result.pieces} length={result.input.roomLengthMm} width={result.input.roomWidthMm}
+              units={unitSystem} vertical={result.input.layDirection === "widthwise"} {angled} gap={result.input.expansionGapMm}
+              notchLength={result.input.cutoutLengthMm} notchWidth={result.input.cutoutWidthMm} truncated={result.previewTruncated} />
+          </div>
         {/if}
-
+        {#if !angled}
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-structural)] px-4 py-2 text-xs">
+            Last row {formatMm(result.lastRowWidthMm, unitSystem)} · Gap {formatMm(result.input.expansionGapMm, unitSystem)}
+            <button type="button" class="rounded-lg border px-3 py-2 font-semibold" aria-pressed={!!input.balanceEdges}
+              onclick={() => input.balanceEdges = !input.balanceEdges}>
+              {input.balanceEdges ? "Start with full width" : "Balance edges"}
+            </button>
+          </div>
+        {/if}
         {#if result.narrowRipWarning}
           <div class="flex items-start gap-2 border-t border-[var(--border-structural)] bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
             <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              Final row width is narrow ({formatMm(result.lastRowWidthMm, unitSystem)}). Rip the first starter row down so both opposite walls stay wider than 2" (50 mm).
+              Final row width is narrow ({formatMm(result.lastRowWidthMm, unitSystem)}). Check the minimum strip width for your flooring.
             </span>
           </div>
         {/if}
       </div>
 
+  </section>
+  <section id="estimate" class="studio-output space-y-5">
       <!-- 3-Scenario Comparison -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {#each WASTE_OPTIONS as mode}
@@ -533,39 +430,15 @@
         {/if}
       </div>
 
-      <!-- Stagger Pattern & Direction -->
-      <div class="space-y-3">
-        <div>
-          <label for="floor-pattern" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
-            Stagger / Lay Pattern
-          </label>
-          <select
-            id="floor-pattern"
-            bind:value={input.pattern}
-            class="field-input w-full px-3 py-2 text-sm"
-          >
-            {#each PATTERN_OPTIONS as pat}
-              <option value={pat}>
-                {FLOORING_PATTERN_WASTE[pat].label} (+{FLOORING_PATTERN_WASTE[pat].recommended}%)
-              </option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="flex flex-wrap gap-1.5">
-          {#each ([["lengthwise", "Run Lengthwise"], ["widthwise", "Run Widthwise"]] as Array<[FlooringDirection, string]>) as [dir, label]}
-            <button
-              type="button"
-              onclick={() => (input.layDirection = dir)}
-              class="rounded-lg border px-3 py-1.5 text-xs font-semibold {input.layDirection === dir
-                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)]'
-                : 'border-[var(--border-structural)] text-[var(--text-secondary)]'}"
-            >
-              {label}
-            </button>
-          {/each}
-        </div>
+      <div class="grid grid-cols-2 gap-3">
+        <SmartDimensionInput label="Plank length" bind:valueMm={input.plankLengthMm} {unitSystem}
+          style="inches-only" metricUnit="mm" defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} minMm={300} maxMm={3000} />
+        <SmartDimensionInput label="Plank width" bind:valueMm={input.plankWidthMm} {unitSystem}
+          style="inches-only" metricUnit="mm" defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} minMm={50} maxMm={400} />
       </div>
+      <SmartDimensionInput label="Perimeter gap" bind:valueMm={input.expansionGapMm} {unitSystem}
+        style="inches-only" metricUnit="mm" defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} minMm={0} maxMm={20} />
+      <p class="text-xs text-[var(--text-secondary)]">If you change plank sizes, check the coverage printed on your carton.</p>
 
       <!-- Carton Coverage & Accessories -->
       <div class="grid grid-cols-2 gap-3">

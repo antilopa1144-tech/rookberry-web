@@ -22,6 +22,7 @@
     formatArea,
     formatLinear,
     formatMm,
+    MM_PER_INCH,
     getUiStrings,
     SCENARIO_LIST,
     type DeckCalculatorInput,
@@ -228,6 +229,21 @@
           </button>
         </div>
       </div>
+    </div>
+
+    <div class="space-y-2 rounded-xl bg-[var(--bg-subtle)] p-3 text-sm">
+      <strong>{formatMm(result.input.deckLengthMm, unitSystem)} × {formatMm(result.input.deckWidthMm, unitSystem)} · {result.rows} rows · Buy {result.activeScenario.purchaseBoards} boards</strong>
+      <p class="text-xs">{formatMm(result.input.boardLengthMm, unitSystem)} stock · {result.baseBoards} for cuts + {result.activeScenario.reserveBoards} spare · Final row {formatMm(result.lastRowWidthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}</p>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        Gap {formatMm(result.input.gapMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+        {#each (market === "us" ? [1/8, 3/16, 1/4].map(v => v * MM_PER_INCH) : [3, 5, 6]) as gap}
+          <button type="button" class="rounded-lg border px-3 py-2 aria-pressed:bg-[var(--accent-brass-soft)]"
+            aria-pressed={Math.abs(result.input.gapMm - gap) < 0.001} onclick={() => input.gapMm = gap}>
+            {formatMm(gap, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+          </button>
+        {/each}
+      </div>
+      <p class="text-xs text-[var(--text-secondary)]">Compare gaps here. Use the spacing specified for your decking.</p>
     </div>
 
     {#if diagramTab === "3d-cutaway"}

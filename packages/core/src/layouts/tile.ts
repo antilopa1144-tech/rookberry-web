@@ -1,3 +1,4 @@
+import { angledFit } from "./angled-surface";
 import { purchaseCeil } from "../engine/packaging";
 import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/region";
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
@@ -243,6 +244,7 @@ export interface TileCalculatorInput {
 }
 
 export interface TilePreviewCell {
+  rowIndex: number;
   id: string;
   xMm: number;
   yMm: number;
@@ -335,22 +337,24 @@ function axisSegments(
   const step = tileSize + gap;
   let offset = (rowShiftFraction * step) % step;
   if (startMode === "center") {
-    const centerShift = ((total / 2) % step) - step / 2;
+    // Center the fewest tiles that span the room, with grout only between tiles.
+    const count = purchaseCeil((total + gap) / step);
+    const centerShift = (total + gap - count * step) / 2;
     offset = (centerShift + rowShiftFraction * step) % step;
   }
 
   let cursor = offset;
-  while (cursor > 0.01) cursor -= step;
+  while (cursor > 1e-7) cursor -= step;
 
   const segs: Array<{ start: number; size: number; whole: boolean }> = [];
   let guard = 0;
-  while (cursor < total - 0.05 && guard < 2000) {
+  while (cursor < total - 1e-7 && guard < 2000) {
     const s = Math.max(0, cursor);
     const e = Math.min(total, cursor + tileSize);
-    if (e - s > 0.5) {
+    if (e - s > 1e-7) {
       const size = e - s;
-      const whole = Math.abs(size - tileSize) < 0.8;
-      segs.push({ start: round(s, 1), size: round(size, 1), whole });
+      const whole = Math.abs(size - tileSize) < 1e-7;
+      segs.push({ start: s, size, whole });
     }
     cursor += step;
     guard += 1;
@@ -420,45 +424,30 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
   let bottomEdgeMin = tileWidthMm;
 
   if (raw.pattern === "diagonal") {
-    // 45-degree rotated grid (for square/near-square preview; exact tile count uses geometric area + diagonal waste)
-    const diagStep = (Math.max(tileLengthMm, tileWidthMm) + groutWidthMm) / Math.SQRT2;
-    const cols = purchaseCeil(roomLengthMm / diagStep) + 2;
-    const rows = purchaseCeil(roomWidthMm / diagStep) + 2;
+    // Rotate the two independent pitches. A rectangular tile remains rectangular.
+    const pitchU = tileLengthMm + groutWidthMm;
+    const pitchV = tileWidthMm + groutWidthMm;
     const cells: DiagonalPreviewCell[] = [];
-
-    for (let r = -1; r <= rows; r += 1) {
-      for (let c = -1; c <= cols; c += 1) {
-        if ((r + c) % 2 !== 0) continue;
-        const cx = c * diagStep;
-        const cy = r * diagStep;
-        const insideAll =
-          cx - diagStep >= -0.5 &&
-          cx + diagStep <= roomLengthMm + 0.5 &&
-          cy - diagStep >= -0.5 &&
-          cy + diagStep <= roomWidthMm + 0.5;
-        const overlaps =
-          cx + diagStep > 0.5 &&
-          cx - diagStep < roomLengthMm - 0.5 &&
-          cy + diagStep > 0.5 &&
-          cy - diagStep < roomWidthMm - 0.5;
-
-        if (!overlaps) continue;
-        if (insideAll) wholeTiles += 1;
-        else cutTiles += 1;
-
-        if (cells.length < 700) {
-          cells.push({ id: `d-${r}-${c}`, cx: round(cx, 1), cy: round(cy, 1), whole: insideAll });
-        } else {
-          previewTruncated = true;
-        }
+    const first = Math.floor(-roomLengthMm * Math.SQRT1_2 / pitchV);
+    const last = Math.ceil(roomWidthMm * Math.SQRT1_2 / pitchV);
+    const cols = Math.ceil((roomLengthMm + roomWidthMm) * Math.SQRT1_2 / pitchU);
+    for (let r = first; r <= last; r++) {
+      for (let c = 0; c <= cols; c++) {
+        const cx = (c * pitchU - r * pitchV) * Math.SQRT1_2;
+        const cy = (c * pitchU + r * pitchV) * Math.SQRT1_2;
+        const fit = angledFit(cx, cy, tileLengthMm, tileWidthMm, roomLengthMm, roomWidthMm);
+        if (fit === "outside") continue;
+        const whole = fit === "whole";
+        if (whole) wholeTiles++;
+        else cutTiles++;
+        if (cells.length < 700) cells.push({ id: `d-${r}-${c}`, cx, cy, whole });
+        else previewTruncated = true;
       }
     }
-    diagonalPreview = { halfDiagMm: round(diagStep, 1), cells };
+    diagonalPreview = { halfDiagMm: Math.hypot(tileLengthMm, tileWidthMm) / 2, cells };
     baseTiles = purchaseCeil((roomAreaM2 / singleTileAreaM2) * 1.05);
-    leftEdgeMin = round(diagStep * 0.5, 1);
-    rightEdgeMin = leftEdgeMin;
-    topEdgeMin = leftEdgeMin;
-    bottomEdgeMin = leftEdgeMin;
+    // Angled cuts have no common straight border width.
+    leftEdgeMin = rightEdgeMin = topEdgeMin = bottomEdgeMin = 0;
   } else {
     const rowSegs = axisSegments(roomWidthMm, tileWidthMm, groutWidthMm, raw.startMode, 0);
     if (rowSegs.length > 0) {
@@ -491,6 +480,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
         if (previewCells.length < 900) {
           previewCells.push({
             id: `t-${rIdx}-${cIdx}`,
+            rowIndex: rIdx,
             xMm: colSeg.start,
             yMm: rowSeg.start,
             widthMm: colSeg.size,
@@ -696,7 +686,9 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     },
     {
       step: "2. Layout grid & cut pieces",
-      formula: `${wholeTiles} whole + ${cutTiles} cut tiles (${raw.pattern}, ${raw.startMode} start)`,
+      formula: raw.pattern === "diagonal"
+        ? `${wholeTiles} whole and ${cutTiles} cut pieces at 45°. Base estimate = ceil(room area ÷ tile area × 1.05) before scenario waste.`
+        : `${wholeTiles} whole + ${cutTiles} cut pieces (${raw.pattern}, ${raw.startMode} start). Base allows for offcut reuse.`,
       result: `${baseTiles} base tiles`,
     },
     {

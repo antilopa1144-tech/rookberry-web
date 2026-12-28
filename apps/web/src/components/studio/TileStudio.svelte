@@ -36,6 +36,7 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import SurfacePlan from "./SurfacePlan.svelte";
   import FloorCutaway3D, { type FloorCutawayPiece } from "./FloorCutaway3D.svelte";
 
   let { embed = false, initialMarket = undefined }: { embed?: boolean; initialMarket?: MarketStandard } = $props();
@@ -158,14 +159,13 @@
     }
   });
 
-  const tile3dPieces = $derived.by<FloorCutawayPiece[]>(() => {
+  const tilePieces = $derived.by<Array<FloorCutawayPiece & { rowIndex?: number }>>(() => {
     if (result.diagonalPreview) {
-      const sideMm = result.diagonalPreview.halfDiagMm * Math.SQRT2;
       return result.diagonalPreview.cells.map((d) => ({
         cxMm: d.cx,
         cyMm: d.cy,
-        lengthMm: sideMm,
-        widthMm: sideMm,
+        lengthMm: result.input.tileLengthMm,
+        widthMm: result.input.tileWidthMm,
         rotationRad: Math.PI / 4,
         whole: d.whole,
       }));
@@ -176,7 +176,7 @@
       lengthMm: c.widthMm,
       widthMm: c.heightMm,
       rotationRad: 0,
-      whole: c.whole,
+      whole: c.whole, rowIndex: c.rowIndex,
     }));
   });
 
@@ -198,8 +198,7 @@
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">Tile Cut &amp; Pattern Blueprint</h3>
         <p class="font-mono-num text-xs text-[var(--text-secondary)]">
-          {result.wholeTiles} whole · {result.cutTiles} cut ·
-          Edge cuts L/R: {formatMm(result.cutEdges.leftMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} / {formatMm(result.cutEdges.rightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
+          {result.wholeTiles} whole · {result.cutTiles} cut · {result.activeScenario.purchaseBoxes} boxes
         </p>
       </div>
 
@@ -225,87 +224,64 @@
       </div>
     </div>
 
+    <!-- Pattern Selector -->
+    <div class="space-y-1.5">
+      <span class="block text-xs font-medium text-[var(--text-secondary)]">Laying Pattern</span>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        {#each [
+          { id: "straight", label: "Straight Grid" },
+          { id: "offset-half", label: "1/2 Brick Offset" },
+          { id: "offset-third", label: "1/3 Plank Stagger" },
+          { id: "diagonal", label: "45° Diagonal" },
+        ] as opt (opt.id)}
+          <button
+            type="button"
+            aria-pressed={input.pattern === opt.id} onclick={() => (input.pattern = opt.id as TilePattern)}
+            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.pattern === opt.id
+              ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] text-[var(--accent-blueprint)] font-semibold'
+              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+          >
+            {opt.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    {#if input.pattern !== "diagonal"}
+      <div class="space-y-1.5">
+        <span class="block text-xs font-medium text-[var(--text-secondary)]">Start Alignment</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          {#each [
+            { id: "center", label: "Balanced Center" },
+            { id: "edge", label: "Corner / Edge Start" },
+          ] as opt (opt.id)}
+            <button
+              type="button"
+              aria-pressed={input.startMode === opt.id} onclick={() => (input.startMode = opt.id as TileStartMode)}
+              class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.startMode === opt.id
+                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] font-semibold'
+                : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            >
+              {opt.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
     {#if viewMode === "iso"}
       <FloorCutaway3D
         surfaceMode="tile"
-        roomLengthMm={input.roomLengthMm}
-        roomWidthMm={input.roomWidthMm}
-        pieces={tile3dPieces}
+        roomLengthMm={result.input.roomLengthMm}
+        roomWidthMm={result.input.roomWidthMm}
+        pieces={tilePieces}
         jointGapMm={input.groutWidthMm}
         finishThicknessMm={result.tilePreset.tileThicknessMm}
         includeUnderlayment={true}
       />
     {:else}
-    <div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)]/95 p-4">
-      <div>
-        {#if result.diagonalPreview}
-          <svg
-            viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
-            class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
-            role="img"
-            aria-label="45-degree diagonal tile layout"
-          >
-            <defs>
-              <clipPath id="room-clip">
-                <rect x="0" y="0" width={input.roomLengthMm} height={input.roomWidthMm} />
-              </clipPath>
-            </defs>
-            <g clip-path="url(#room-clip)">
-              {#each result.diagonalPreview.cells as d (d.id)}
-                {@const hd = result.diagonalPreview.halfDiagMm}
-                <polygon
-                  points={`${d.cx},${d.cy - hd} ${d.cx + hd},${d.cy} ${d.cx},${d.cy + hd} ${d.cx - hd},${d.cy}`}
-                  stroke-width={Math.max(4, input.groutWidthMm * 1.4)}
-                  class={d.whole
-                    ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                    : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
-                />
-              {/each}
-            </g>
-          </svg>
-        {:else}
-          <svg
-            viewBox={`0 0 ${input.roomLengthMm} ${input.roomWidthMm}`}
-            class="max-h-72 w-full rounded border border-[var(--border-strong)] bg-[var(--bg-subtle)]"
-            role="img"
-            aria-label="2D tile grid layout"
-          >
-            {#each result.previewCells as cell (cell.id)}
-              <rect
-                x={cell.xMm}
-                y={cell.yMm}
-                width={cell.widthMm}
-                height={cell.heightMm}
-                stroke-width={Math.max(4, input.roomLengthMm * 0.002)}
-                class={cell.whole
-                  ? "fill-[var(--accent-blueprint-soft)] stroke-[var(--accent-blueprint)]"
-                  : "fill-[var(--accent-brass-soft)] stroke-[var(--accent-brass)]"}
-              >
-                <title>
-                  {cell.whole ? "Whole Tile" : "Cut Tile"}: {formatMm(cell.widthMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(cell.heightMm, unitSystem, { style: "inches-only", metricUnit: "mm" })}
-                </title>
-              </rect>
-            {/each}
-          </svg>
-        {/if}
-      </div>
-
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center gap-1">
-            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)]"></span>
-            Whole tile
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <span class="inline-block h-2.5 w-2.5 rounded-xs border border-[var(--accent-brass)] bg-[var(--accent-brass-soft)]"></span>
-            Cut border
-          </span>
-        </div>
-        {#if result.previewTruncated}
-          <span>Preview capped for performance; counts reflect full room.</span>
-        {/if}
-      </div>
-    </div>
+      <SurfacePlan pieces={tilePieces} length={result.input.roomLengthMm} width={result.input.roomWidthMm}
+        units={unitSystem} angled={!!result.diagonalPreview} truncated={result.previewTruncated} />
     {/if}
   </div>
   <section id="dimensions" class="studio-controls space-y-5" aria-label="Tile calculator inputs">
@@ -406,51 +382,6 @@
         />
       </label>
     </div>
-
-    <!-- Pattern Selector -->
-    <div class="space-y-1.5">
-      <span class="block text-xs font-medium text-[var(--text-secondary)]">Laying Pattern</span>
-      <div class="grid grid-cols-2 gap-1.5">
-        {#each [
-          { id: "straight", label: "Straight Grid" },
-          { id: "offset-half", label: "1/2 Brick Offset" },
-          { id: "offset-third", label: "1/3 Plank Stagger" },
-          { id: "diagonal", label: "45° Diagonal" },
-        ] as opt (opt.id)}
-          <button
-            type="button"
-            onclick={() => (input.pattern = opt.id as TilePattern)}
-            class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.pattern === opt.id
-              ? 'border-[var(--accent-blueprint)] bg-[var(--accent-blueprint-soft)] text-[var(--accent-blueprint)] font-semibold'
-              : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    {#if input.pattern !== "diagonal"}
-      <div class="space-y-1.5">
-        <span class="block text-xs font-medium text-[var(--text-secondary)]">Start Alignment</span>
-        <div class="grid grid-cols-2 gap-1.5">
-          {#each [
-            { id: "center", label: "Balanced Center" },
-            { id: "edge", label: "Corner / Edge Start" },
-          ] as opt (opt.id)}
-            <button
-              type="button"
-              onclick={() => (input.startMode = opt.id as TileStartMode)}
-              class="rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors {input.startMode === opt.id
-                ? 'border-[var(--accent-brass)] bg-[var(--accent-brass-soft)] text-[var(--accent-brass)] font-semibold'
-                : 'border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-            >
-              {opt.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-    {/if}
 
     <div class="space-y-2 border-t border-[var(--border-structural)] pt-3">
       <span class="block text-xs font-medium text-[var(--text-secondary)]">Setting Materials, Membrane &amp; Trim</span>

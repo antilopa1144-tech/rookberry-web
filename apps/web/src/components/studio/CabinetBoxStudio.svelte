@@ -650,13 +650,24 @@
         </div>
       </div>
 
+      {#if result.backOptimizerHref && result.backParts[0]}
+        {@const back = result.backParts[0]}
+        <div class="space-y-1 rounded-xl bg-[var(--bg-subtle)] p-3 text-sm">
+          <strong>Separate back sheet · {formatMm(result.input.backThicknessMm, unitSystem)} thick</strong>
+          <p>Cut {formatMm(back.widthMm, unitSystem)} × {formatMm(back.heightMm, unitSystem)} from the back sheet. Check the sheet size and saw kerf in the optimizer.</p>
+          <a class="inline-flex items-center gap-1 py-2 font-semibold underline" href={result.backOptimizerHref}>
+            Open back panel cut map <ArrowRight size={15} />
+          </a>
+        </div>
+      {/if}
+
       <!-- Primary & Secondary Actions -->
       <div class="flex flex-wrap items-center gap-2">
         <a
           href={result.sheetOptimizerHref}
           class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blueprint)] px-4 py-2 text-xs font-bold text-[var(--accent-blueprint-fg)] shadow-xs transition-colors hover:bg-[var(--accent-blueprint-hover)]"
         >
-          Open Full 2D Cut Map, DXF &amp; Labels
+          Open carcass cut map ({result.totalCarcassPieces} pieces)
           <ArrowRight class="h-3.5 w-3.5" />
         </a>
 

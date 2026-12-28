@@ -1,5 +1,6 @@
+import { decodeShareState } from "../src/share/codec";
 import { describe, expect, it } from "vitest";
-import { computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
+import { CABINET_BOX_PRESETS, computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
 
 describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
   it("computes accurate butt-joint US bookshelf carcass, shelves, toe-kick & rabbet back", () => {
@@ -76,4 +77,18 @@ describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
     expect(tall.hardware.euroHinges).toBe(8);
     expect(tall.hardware.shelfPins).toBe(20);
   });
+});
+
+it("sends a 30-inch base cabinet and its back to separate optimizer jobs", () => {
+  const input = { ...createDefaultCabinetBoxInput("us", "imperial_frac"),
+    ...CABINET_BOX_PRESETS.us.find(p => p.id === "us-base-30")!.patch };
+  const res = computeCabinetBox(input);
+  for (const [href, parts] of [[res.sheetOptimizerHref, res.carcassParts], [res.backOptimizerHref, res.backParts]] as const) {
+    const token = new URL(href!, "https://example.com").searchParams.get("s")!;
+    expect(decodeShareState(token)).toEqual(expect.objectContaining({
+      market: "us", v: 1, parts: parts.map(({ id, label, widthMm, heightMm, quantity, canRotate, edgeBanding }) =>
+        ({ id, label, widthMm, heightMm, quantity, canRotate, edgeBanding })),
+    }));
+  }
+  expect(computeCabinetBox({ ...input, backStyle: "none" }).backOptimizerHref).toBeNull();
 });

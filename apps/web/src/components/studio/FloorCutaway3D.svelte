@@ -27,6 +27,7 @@
     cutoutLengthMm = 0,
     cutoutWidthMm = 0,
     pieces = [],
+    perimeterGapMm = 0,
     jointGapMm = 1.8,
     finishThicknessMm = 10,
     includeUnderlayment = true,
@@ -38,6 +39,7 @@
     cutoutLengthMm?: number;
     cutoutWidthMm?: number;
     pieces: FloorCutawayPiece[];
+    perimeterGapMm?: number;
     jointGapMm?: number;
     finishThicknessMm?: number;
     includeUnderlayment?: boolean;
@@ -69,6 +71,7 @@
   let camera: import("three").PerspectiveCamera | null = null;
   let controls: import("three/examples/jsm/controls/OrbitControls.js").OrbitControls | null = null;
   let dioramaRoot: import("three").Group | null = null;
+  let borderMaterial: import("three").MeshStandardMaterial | null = null;
   let pieceInstancedMesh: import("three").InstancedMesh | null = null;
   let pieceMetaList: Array<{ whole: boolean; seed: number }> = [];
   let wallEntries: Array<{
@@ -542,12 +545,10 @@
 
   function clearDiorama() {
     if (!dioramaRoot || !threeMod) return;
-    while (dioramaRoot.children.length > 0) {
-      const child = dioramaRoot.children[0]!;
-      dioramaRoot.remove(child);
-    }
+
     dioramaRoot.traverse((obj) => {
       const mesh = obj as import("three").Mesh;
+      if (mesh instanceof threeMod!.InstancedMesh) mesh.dispose();
       if (mesh.geometry) mesh.geometry.dispose();
       if (mesh.material) {
         if (Array.isArray(mesh.material)) {
@@ -557,6 +558,8 @@
         }
       }
     });
+    dioramaRoot.clear();
+    borderMaterial = null;
     for (const tex of cachedTextures) {
       tex.dispose();
     }
@@ -572,6 +575,7 @@
     const col = new THREE.Color();
     const mat = pieceInstancedMesh.material as import("three").MeshStandardMaterial;
 
+    borderMaterial?.color.setHex(visualMode === "cutmap" ? 0xe56824 : 0xffffff);
     if (visualMode === "cutmap") {
       mat.roughness = 0.82;
       for (let i = 0; i < pieceMetaList.length; i++) {
@@ -608,8 +612,8 @@
     const THREE = threeMod;
     clearDiorama();
 
-    const L = Math.max(0.9, roomLengthMm / 1000);
-    const W = Math.max(0.9, roomWidthMm / 1000);
+    const L = Math.max(0.001, roomLengthMm / 1000);
+    const W = Math.max(0.001, roomWidthMm / 1000);
     const isL = roomShape === "l_shape" && cutoutLengthMm > 200 && cutoutWidthMm > 200;
     const cutL = isL ? cutoutLengthMm / 1000 : 0;
     const cutW = isL ? cutoutWidthMm / 1000 : 0;
@@ -617,7 +621,7 @@
     const slabH = 0.09; // 90 mm porous concrete screed
     const midH = surfaceMode === "tile" ? 0.0055 : includeUnderlayment ? 0.0045 : 0;
     const finH = Math.max(0.007, finishThicknessMm / 1000);
-    const gapM = Math.max(0.0012, jointGapMm / 1000);
+    const gapM = surfaceMode === "tile" ? 0 : Math.max(0.0012, jointGapMm / 1000);
 
     const minDim = Math.min(L, W);
     const underlayChamfer = cutawayEnabled ? Math.min(0.68, minDim * 0.2) : 0;
@@ -752,6 +756,10 @@
       instMesh.receiveShadow = true;
 
       const dummy = new THREE.Object3D();
+      // Clip angled cuts and inside corners before extrusion so exported meshes fit too.
+      const border: import("three").Shape[] = [];
+      const edgeX = L / 2 - perimeterGapMm / 1000;
+      const edgeZ = W / 2 - perimeterGapMm / 1000;
       const topBaseY = slabH + midH + finH / 2;
       pieceMetaList = [];
 
@@ -759,8 +767,35 @@
         const p = filteredPieces[i]!;
         const px = p.cxMm / 1000 - L / 2;
         const pz = p.cyMm / 1000 - W / 2;
-        const sx = Math.max(0.015, p.lengthMm / 1000 - gapM);
-        const sz = Math.max(0.015, p.widthMm / 1000 - gapM);
+        const sx = Math.max(p.lengthMm * 0.0009, p.lengthMm / 1000 - gapM);
+        const sz = Math.max(p.widthMm * 0.0009, p.widthMm / 1000 - gapM);
+        if (!p.whole && (isL || Math.abs(Math.sin(2 * p.rotationRad)) > 0.01)) {
+          const corners = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z]) =>
+            new THREE.Vector2(x! * sx / 2, z! * sz / 2)
+              .rotateAround(new THREE.Vector2(), p.rotationRad).add(new THREE.Vector2(px, pz)));
+          const clip = (right: number, top: number, bottom: number) => {
+            let poly = corners;
+            for (const [axis, limit, sign] of [
+              ["x", -edgeX, -1], ["x", right, 1], ["y", top, -1], ["y", bottom, 1]
+            ] as const) {
+              poly = poly.flatMap((a, j) => {
+                const b = poly[(j + 1) % poly.length]!;
+                const inside = (a[axis] - limit) * sign <= 0;
+                const points = inside ? [a] : [];
+                if (inside !== ((b[axis] - limit) * sign <= 0)) {
+                  points.push(a.clone().lerp(b, (limit - a[axis]) / (b[axis] - a[axis])));
+                }
+                return points;
+              });
+            }
+            if (poly.length >= 3 && Math.abs(THREE.ShapeUtils.area(poly)) > 1e-12) {
+              border.push(new THREE.Shape(poly.map(v => new THREE.Vector2(v.x, -v.y))));
+            }
+          };
+          clip(edgeX, -edgeZ, edgeZ - cutW);
+          if (isL) clip(edgeX - cutL, edgeZ - cutW, edgeZ);
+          continue;
+        }
 
         dummy.position.set(px, topBaseY, pz);
         // Subtle ±0.12° micro-tilt per board so specular light shimmers naturally across planks
@@ -770,8 +805,18 @@
         dummy.rotation.set(tiltX, -p.rotationRad + flip180, tiltZ);
         dummy.scale.set(sx, finH, sz);
         dummy.updateMatrix();
-        instMesh.setMatrixAt(i, dummy.matrix);
+        instMesh.setMatrixAt(pieceMetaList.length, dummy.matrix);
         pieceMetaList.push({ whole: p.whole, seed: i + 1 });
+      }
+      instMesh.count = pieceMetaList.length;
+      if (border.length) {
+        borderMaterial = finMat.clone();
+        const geometry = new THREE.ExtrudeGeometry(border, { depth: finH, bevelEnabled: false });
+        geometry.rotateX(-Math.PI / 2);
+        const trim = new THREE.Mesh(geometry, borderMaterial);
+        trim.position.y = slabH + midH;
+        trim.receiveShadow = true;
+        dioramaRoot.add(trim);
       }
       instMesh.instanceMatrix.needsUpdate = true;
       pieceInstancedMesh = instMesh;
@@ -968,8 +1013,8 @@
     instant = instant || prefersReducedMotion();
     if (!camera || !controls || !threeMod) return;
     const THREE = threeMod;
-    const L = Math.max(0.9, roomLengthMm / 1000);
-    const W = Math.max(0.9, roomWidthMm / 1000);
+    const L = Math.max(0.001, roomLengthMm / 1000);
+    const W = Math.max(0.001, roomWidthMm / 1000);
     const aspect = Math.max(1.0, camera.aspect || 1.6);
 
     let goalPos: import("three").Vector3;
@@ -1171,6 +1216,7 @@
     void cutoutLengthMm;
     void cutoutWidthMm;
     void pieces;
+    void perimeterGapMm;
     void jointGapMm;
     void finishThicknessMm;
     void includeUnderlayment;
