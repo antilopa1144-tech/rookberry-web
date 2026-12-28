@@ -17,7 +17,7 @@
     createDefaultMasonryInput,
     decodeShareState,
     formatArea,
-    formatMm,
+    formatMm, MM_PER_FOOT, SQFT_PER_M2,
     formatVolume,
     MASONRY_UNIT_PRESETS,
     SCENARIO_LIST,
@@ -63,11 +63,17 @@
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
 
-  // Scaled 2D elevation brick/block pattern metrics
-  const elevationCourses = $derived.by(() => {
-    const count = Math.min(12, Math.max(4, result.courses));
-    return Array.from({ length: count }, (_, i) => i);
-  });
+  const patternId = $props.id();
+  const pitch = $derived(result.unit.lengthMm + result.unit.jointMm);
+  const rise = $derived(result.unit.heightMm + result.unit.jointMm);
+  const header = $derived(result.unit.widthMm + result.unit.jointMm);
+  const repeat = $derived(input.bondPattern === "flemish" ? pitch + header : pitch);
+  const rate = $derived(unitSystem === "metric" ? result.unitsPerM2 : result.unitsPerM2 / SQFT_PER_M2);
+
+  function hundredFeet(unitId: MasonryUnitId) {
+    input = { ...input, unitId, wallLengthMm: 10 * MM_PER_FOOT, wallHeightMm: 10 * MM_PER_FOOT,
+      bondPattern: "running", doubleWythe: false, openingCount: 0 };
+  }
 
   async function copyShareUrl() {
     await copyShareStateUrl({
@@ -145,6 +151,18 @@
 <div class="studio-workbench has-plan">
   <StudioLinks plan />
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Masonry coverage">
+      <h3 class="font-semibold">Units per {unitSystem === "metric" ? "square meter" : "square foot"}</h3>
+      {#if market === "us"}
+        <p class="text-xs">Try 100 sq ft of running bond on a 10×10 ft wall, one layer without openings.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => hundredFeet("us-cmu-8in")}>8×8×16 block</button>
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => hundredFeet("us-modular-brick")}>Modular brick</button>
+        </div>
+      {/if}
+      <p class="text-xs">{formatMm(pitch, unitSystem, { style: "inches-only", metricUnit: "mm" })} × {formatMm(rise, unitSystem, { style: "inches-only", metricUnit: "mm" })} face including joints · {result.wythes} {result.wythes === 1 ? "layer" : "layers"}</p>
+      <p aria-live="polite"><strong>{rate.toFixed(3)} / {unitSystem === "metric" ? "m²" : "sq ft"}</strong> · {result.unitsExact} before allowances · Buy {result.unitsPurchase}</p>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
@@ -190,50 +208,32 @@
       />
     {:else}
       <div class="blueprint-grid rounded-xl border border-[var(--border-structural)] p-3 sm:p-4">
-        <svg viewBox="0 0 640 190" class="w-full" role="img" aria-label="2D masonry wall elevation showing courses, lintel, and strip footing">
-          <!-- Courses -->
-          {#each elevationCourses as row (row)}
-            {@const yPos = 132 - row * 10}
-            {@const offset = input.bondPattern === "running" && row % 2 === 1 ? 18 : input.bondPattern === "flemish" ? (row % 2 === 1 ? 14 : 4) : 0}
-            {#each [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as col (col)}
-              {@const wUnit = input.bondPattern === "flemish" && (col + row) % 2 === 1 ? 20 : 38}
-              {@const xPos = 42 + col * 40 + (offset % 18)}
-              {#if xPos + wUnit <= 596}
-                <rect
-                  x={xPos}
-                  y={yPos}
-                  width={wUnit}
-                  height="8"
-                  rx="1"
-                  fill={result.unit.isBlock ? "#94A3B8" : "#B4533F"}
-                  stroke="#F1ECE1"
-                  stroke-width="1"
-                />
-              {/if}
-            {/each}
-          {/each}
-
-          <!-- Window cutout + steel lintel when openings > 0 -->
-          {#if input.openingCount > 0}
-            <rect x="246" y="54" width="136" height="8" fill="#334155" />
-            <rect x="260" y="62" width="108" height="62" fill="#E2E8F0" stroke="var(--accent-blueprint)" stroke-width="1.5" />
-            <text x="314" y="96" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="600" class="font-mono-num">
-              Opening ({input.openingCount}×)
-            </text>
-          {/if}
-
-          <!-- Footing -->
-          {#if input.includeFooting}
-            <rect x="28" y="142" width="584" height="22" rx="2" fill="#CBD5E1" stroke="#475569" stroke-width="1.2" />
-            <text x="320" y="157" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700" class="font-mono-num">
-              Concrete Frost Footing · {result.footingConcreteBags} premix bags
-            </text>
-          {/if}
-
-          <text x="320" y="180" text-anchor="middle" fill="var(--text-secondary)" font-size="10" class="font-mono-num">
-            {formatMm(result.input.wallLengthMm, unitSystem)} L × {formatMm(result.input.wallHeightMm, unitSystem)} H · {result.unitsPurchase.toLocaleString("en-US")} {result.unit.isBlock ? "blocks" : "bricks"} · {result.mortarBags} mortar bags
-          </text>
+        <svg viewBox={`0 0 ${result.input.wallLengthMm} ${result.input.wallHeightMm}`} class="mx-auto max-h-80 w-full" role="img" aria-label="Masonry bond across the gross wall face">
+          <defs>
+            <pattern id={patternId} patternUnits="userSpaceOnUse" width={repeat} height={2 * rise}>
+              <rect width={repeat} height={2 * rise} fill="#ebe5da" />
+              <g fill={result.unit.isBlock ? "#8394a7" : "#b56241"}>
+                <rect width={result.unit.lengthMm} height={result.unit.heightMm} />
+                {#if input.bondPattern === "english"}
+                  {#each [0, pitch / 2] as x}
+                    <rect {x} y={rise} width={pitch / 2 - result.unit.jointMm} height={result.unit.heightMm} fill-opacity=".85" />
+                  {/each}
+                {:else if input.bondPattern === "flemish"}
+                  <rect x={pitch} width={result.unit.widthMm} height={result.unit.heightMm} fill-opacity=".8" />
+                  <rect x={header} y={rise} width={result.unit.lengthMm} height={result.unit.heightMm} />
+                  <rect y={rise} width={result.unit.widthMm} height={result.unit.heightMm} fill-opacity=".8" />
+                {:else}
+                  {#each [-pitch / 2, pitch / 2] as x}
+                    <rect {x} y={rise} width={result.unit.lengthMm} height={result.unit.heightMm} fill-opacity=".9" />
+                  {/each}
+                {/if}
+              </g>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill={`url(#${patternId})`} transform={`translate(0 ${result.input.wallHeightMm}) scale(1 -1)`} />
         </svg>
+        <p class="mt-2 text-xs">{formatMm(result.input.wallLengthMm, unitSystem)} × {formatMm(result.input.wallHeightMm, unitSystem)} · {result.courses} courses · {result.mortarBags} mortar bags</p>
+        <p class="text-xs text-[var(--text-secondary)]">Bond preview of the full face. Opening deductions affect the estimate only. {input.includeFooting ? `Footing estimate: ${result.footingConcreteBags} bags.` : ""}</p>
       </div>
     {/if}
   </div>

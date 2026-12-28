@@ -19,7 +19,7 @@
     createDefaultBaseboardTrimInput,
     decodeShareState,
     formatLinear,
-    formatMm,
+    formatMm, MM_PER_INCH, MM_PER_FOOT,
     SCENARIO_LIST,
     type BaseboardTrimInput,
     type MarketStandard,
@@ -62,6 +62,16 @@
   const result = $derived(computeBaseboardTrim(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  const stockPlans = $derived(stockChoices.map(({lengthMm}) => {
+    const plan = computeBaseboardTrim({ ...effectiveInput, stockLengthMm: lengthMm });
+    return { lengthMm, buy: plan.trimSticks, cut: plan.cutList.stockCount };
+  }));
+
+  function loadBaseboard() {
+    input = { ...input, profileType: "baseboard", roomShape: "rect", roomLengthMm: 12 * MM_PER_FOOT,
+      roomWidthMm: 10 * MM_PER_FOOT, doorCount: 1, doorWidthMm: 36 * MM_PER_INCH, extraOutsideCorners: 0 };
+  }
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -156,6 +166,23 @@
   <StudioLinks plan />
   <!-- 2D Perimeter + 1D Cut Strips or 3D Corner Molding -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Trim length comparison">
+      <h3 class="font-semibold">Linear feet &amp; stock lengths</h3>
+      {#if market === "us"}
+        <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={loadBaseboard}>Load 10×12 ft baseboard · one 36″ door</button>
+      {/if}
+      <p class="text-xs" aria-live="polite">{formatLinear(result.grossPerimeterM, unitSystem)} perimeter − {formatLinear(result.doorDeductionM, unitSystem)} openings = <strong>{formatLinear(result.netLinearM, unitSystem)} net</strong></p>
+      <p class="text-xs">Compare cut lists and orders with reserve. Full lengths assume usable factory ends.</p>
+      <div class="flex flex-wrap gap-2">
+        {#each stockPlans as plan}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(plan.lengthMm - input.stockLengthMm) < 0.01}
+            onclick={() => input.stockLengthMm = plan.lengthMm}>
+            {formatMm(plan.lengthMm, unitSystem, { metricUnit: "m" })}
+            <strong class="block">{plan.cut} needed · Buy {plan.buy}</strong>
+          </button>
+        {/each}
+      </div>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

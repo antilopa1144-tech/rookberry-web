@@ -64,6 +64,7 @@ export interface FramingCalculatorResult {
   blockingPieces: number;
   headerSummaryLabel: string;
   netCavityAreaM2: number;
+  baseStudSticks: number;
   totalStudSticks: number;
   totalBoardFeet: number;
   sheathingSheets: number;
@@ -576,6 +577,7 @@ export function computeFraming(raw: FramingCalculatorInput): FramingCalculatorRe
     blockingPieces,
     headerSummaryLabel,
     netCavityAreaM2: round(netCavityAreaM2, 2),
+    baseStudSticks,
     totalStudSticks,
     totalBoardFeet,
     sheathingSheets,

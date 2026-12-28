@@ -67,3 +67,16 @@ describe("computeFraming", () => {
     expect(ids.has("frame-insulation")).toBe(true);
   });
 });
+
+it.each([[8,7,5],[10,9,6],[12,10,7],[16,13,9],[20,16,11]])(
+  "counts both ends on a plain %i foot wall", (feet, standard, wide) => {
+    const input = { ...createDefaultFramingInput("us"), openings: [], cornerCount: 0 as const,
+      includeBlocking: false, wallLengthMm: feet * 304.8 };
+    for (const [studSpacingMm,count] of [[406.4,standard],[609.6,wide]] as const) {
+      const wall = computeFraming({ ...input, studSpacingMm });
+      expect(wall.fullStudCount).toBe(count);
+      expect(wall.baseStudSticks).toBe(count);
+      expect(wall.totalStudSticks).toBe(Math.ceil(count * 1.1));
+    }
+  },
+);

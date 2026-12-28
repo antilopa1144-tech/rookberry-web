@@ -19,7 +19,7 @@
     computeFraming,
     createDefaultFramingInput,
     decodeShareState,
-    formatMm,
+    formatMm, MM_PER_INCH, MM_PER_FOOT,
     FRAMING_PRESETS,
     SCENARIO_LIST,
     type FramingCalculatorInput,
@@ -64,6 +64,16 @@
   const result = $derived(computeFraming(effectiveInput));
 
   const pricing = $derived(priceSummary(result.materials, customPrices, currencySymbol));
+
+  const spacingOptions = $derived((market === "us" ? [16,24].map(n => n * MM_PER_INCH) : [400,600])
+    .map(studSpacingMm => ({
+      studSpacingMm, count: computeFraming({ ...effectiveInput, studSpacingMm }).fullStudCount,
+    })));
+
+  function plainWall(feet: number) {
+    input = { ...input, wallLengthMm: feet * MM_PER_FOOT, wallHeightMm: 8 * MM_PER_FOOT,
+      studSpacingMm: 16 * MM_PER_INCH, openings: [], cornerCount: 0, includeBlocking: false };
+  }
 
   function applyPreset(id: string) {
     const p = presets.find((item) => item.id === id);
@@ -188,6 +198,28 @@
   <StudioLinks plan />
   <!-- 2D Framing Elevation & 3D Architectural Cutaway -->
   <div id="plan" class="studio-canvas space-y-3 p-4 sm:p-5">
+    <section class="space-y-2 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-3 text-sm" aria-label="Stud spacing comparison">
+      <h3 class="font-semibold">Studs by wall length</h3>
+      {#if market === "us"}
+        <p class="text-xs">Load an 8 ft high wall at 16″ on center. This clears openings, corner backing and blocking.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each [8,10,12,16,20] as feet}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" onclick={() => plainWall(feet)}>{feet} ft</button>
+          {/each}
+        </div>
+      {/if}
+      <p class="text-xs">Compare regular studs including both ends. Use the spacing on your plans.</p>
+      <div class="grid grid-cols-2 gap-2">
+        {#each spacingOptions as opt}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-brass-soft)] aria-pressed:bg-[var(--accent-brass-soft)]" aria-pressed={Math.abs(opt.studSpacingMm - input.studSpacingMm) < 0.01}
+            onclick={() => input.studSpacingMm = opt.studSpacingMm}>
+            {formatMm(opt.studSpacingMm, unitSystem, { style: "inches-only", metricUnit: "mm" })} OC
+            <strong class="block text-base">{opt.count} studs</strong>
+          </button>
+        {/each}
+      </div>
+      <p class="text-xs" aria-live="polite">{result.fullStudCount} regular + {result.baseStudSticks - result.fullStudCount} additional stock + {result.totalStudSticks - result.baseStudSticks} spare · <strong>{result.totalStudSticks} sticks</strong></p>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">

@@ -86,3 +86,14 @@ describe("computeBaseboardTrim", () => {
     expect(res.materials.some((m) => m.id === "trim-shoe")).toBe(true);
   });
 });
+
+it.each([8,12,16])("compares %i ft sticks after deducting a 36 inch opening", feet => {
+  const plan = computeBaseboardTrim({ ...createDefaultBaseboardTrimInput("us"), profileType: "baseboard",
+    roomShape: "rect", roomWidthMm: 10 * MM_PER_FOOT, roomLengthMm: 12 * MM_PER_FOOT,
+    doorCount: 1, doorWidthMm: 36 * MM_PER_INCH, stockLengthMm: feet * MM_PER_FOOT });
+  expect(plan.netLinearM).toBeCloseTo(41 * 0.3048, 8);
+  expect(plan.cutList.stockCount).toBe(feet === 8 ? 6 : 4);
+  expect(plan.cutList.exactLengthM).toBeCloseTo(41 * 0.3048, 2);
+  expect(plan.trimSticks).toBe(Math.max(plan.cutList.stockCount, Math.ceil(45.1 / feet)));
+  expect(plan.materials.find(m => m.id === "trim-sticks")?.purchaseCount).toBe(plan.trimSticks);
+});

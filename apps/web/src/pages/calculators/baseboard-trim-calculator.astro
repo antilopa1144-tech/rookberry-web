@@ -7,6 +7,10 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/baseboard-trim-calculator`;
 
 const faqs = [
   {
+    q: "How many linear feet of baseboard do I need for a 10×12 room?",
+    a: "Two 10 ft walls and two 12 ft walls total 44 linear feet. Subtract a 36 inch opening for 41 linear feet of baseboard. With a 10% reserve, allow 45.1 linear feet before rounding to stock lengths. Compare the cut lists because shorter pieces can require more joints.",
+  },
+  {
     q: "Should doorway openings be subtracted for baseboard and crown molding?",
     a: "For baseboard and quarter-round shoe molding, doorway widths are subtracted because trim stops at door casings. For crown molding and ceiling coving, doorways are not subtracted since crown runs continuously around the upper perimeter.",
   },
@@ -47,8 +51,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Baseboard, Crown Molding & Skirting Trim Calculator — ${SITE_CONFIG.name}`}
-  description="Calculate baseboard, skirting, crown molding, door casing, caulk, brad nails, and an optimized 1D cut list for rectangular or L-shaped rooms."
+  title={`Baseboard Linear Feet Calculator | Cut List & Trim — ${SITE_CONFIG.name}`}
+  description="Subtract door openings and compare 8, 12 and 16 ft trim sticks for your baseboard cut list. Check crown molding, casing and shoe molding separately."
   canonicalPath="/calculators/baseboard-trim-calculator"
   discipline="Trim & Millwork"
   heading="Baseboard, Crown Molding & Trim Studio"

@@ -30,10 +30,10 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     id: "us-modular-brick",
     market: "us",
     label: 'US Modular Clay Brick (7-5/8" × 3-5/8" × 2-1/4")',
-    lengthMm: 194,
-    widthMm: 92,
-    heightMm: 57,
-    jointMm: 10,
+    lengthMm: 7.625 * MM_PER_INCH,
+    widthMm: 3.625 * MM_PER_INCH,
+    heightMm: 2.25 * MM_PER_INCH,
+    jointMm: 0.375 * MM_PER_INCH,
     isBlock: false,
     mortarFactorM3PerUnit: 0.00048,
     unitPrice: 0,
@@ -42,10 +42,10 @@ export const MASONRY_UNIT_PRESETS: MasonryUnitPreset[] = [
     id: "us-cmu-8in",
     market: "us",
     label: '8" Hollow CMU Block (15-5/8" × 7-5/8" × 7-5/8")',
-    lengthMm: 397,
-    widthMm: 194,
-    heightMm: 194,
-    jointMm: 10,
+    lengthMm: 15.625 * MM_PER_INCH,
+    widthMm: 7.625 * MM_PER_INCH,
+    heightMm: 7.625 * MM_PER_INCH,
+    jointMm: 0.375 * MM_PER_INCH,
     isBlock: true,
     mortarFactorM3PerUnit: 0.0014,
     unitPrice: 0,
@@ -100,6 +100,7 @@ export interface MasonryResult {
   netAreaM2: number;
   wythes: number;
   courses: number;
+  unitsPerM2: number;
   unitsExact: number;
   unitsPurchase: number;
   mortarBags: number;
@@ -193,7 +194,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
       id: "masonry-mortar",
       category: "finishing",
       name: isUs ? "Type N / Type S Premix Mortar Mix (80 lb Bag)" : "Pre-Blended Building Mortar Bag (25 kg)",
-      subtitle: `10 mm bed & head joints (+15% trowel drop)`,
+      subtitle: `${unit.jointMm} mm bed & head joints (+15% trowel drop)`,
       exactQtyLabel: formatVolume(mortarVolM3, raw.unitSystem),
       purchaseCount: mortarBags,
       purchaseUnitLabel: mortarBags === 1 ? "bag" : "bags",
@@ -287,6 +288,7 @@ export function computeMasonry(raw: MasonryInput): MasonryResult {
     netAreaM2: Number(netAreaM2.toFixed(2)),
     wythes,
     courses,
+    unitsPerM2: wythes / unitFaceM2,
     unitsExact,
     unitsPurchase,
     mortarBags,

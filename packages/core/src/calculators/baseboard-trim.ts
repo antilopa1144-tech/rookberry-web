@@ -56,6 +56,7 @@ export interface BaseboardTrimResult {
   netLinearM: number;
   insideCorners: number;
   outsideCorners: number;
+  trimSticks: number;
   cutList: LinearCutLayoutResult;
   materials: MaterialLineItem[];
   mathProof: MathProofStep[];
@@ -219,15 +220,22 @@ function splitWallRunIfLong(
   idPrefix: string,
   runMm: number,
   stockLengthMm: number,
+  balanced = false,
 ): LinearCutPartInput[] {
-  if (runMm <= 50) return [];
-  const maxPiece = Math.max(300, stockLengthMm - 10);
-  if (runMm <= maxPiece) {
-    return [{ id: idPrefix, label, lengthMm: round(runMm, 1), quantity: 1 }];
+  if (runMm < 1) return [];
+  const chunks = purchaseCeil(runMm / stockLengthMm);
+  if (chunks === 1) {
+    return [{ id: idPrefix, label, lengthMm: Math.min(runMm, stockLengthMm), quantity: 1 }];
   }
-  const chunks = purchaseCeil(runMm / maxPiece);
-  const eachMm = purchaseCeil(runMm / chunks * 10) / 10;
-  return [{ id: idPrefix, label: `${label} (scarf)`, lengthMm: eachMm, quantity: chunks }];
+  // An uncut stick has no saw loss. Pack the short ends from multiple walls together.
+  const tail = Math.min(stockLengthMm, runMm - (chunks - 1) * stockLengthMm);
+  if (balanced || tail < 300) {
+    return [{ id: idPrefix, label: `${label} (scarf)`, lengthMm: runMm / chunks, quantity: chunks }];
+  }
+  return [
+    { id: idPrefix, label: `${label} (scarf)`, lengthMm: stockLengthMm, quantity: chunks - 1 },
+    { id: `${idPrefix}-end`, label: `${label} (end)`, lengthMm: tail, quantity: 1 },
+  ];
 }
 
 export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResult {
@@ -305,16 +313,16 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
     }
   }
 
-  const cutParts: LinearCutPartInput[] = segments.flatMap((seg, idx) =>
-    splitWallRunIfLong(seg.label, `wall-${idx + 1}`, seg.lengthMm, stockLengthMm),
-  );
-
-  const cutList = calculateLinearCutLayout({
+  const pack = (balanced: boolean) => calculateLinearCutLayout({
     stockLengthMm,
     sawKerfMm: kerfMm,
     reusableOffcutMm: isUs ? 304.8 : 300,
-    parts: cutParts,
+    parts: segments.flatMap((seg, idx) =>
+      splitWallRunIfLong(seg.label, `wall-${idx + 1}`, seg.lengthMm, stockLengthMm, balanced)),
   });
+  const fullFirst = pack(false);
+  const equalCuts = segments.some(seg => seg.lengthMm > stockLengthMm) ? pack(true) : fullFirst;
+  const cutList = equalCuts.stockCount < fullFirst.stockCount ? equalCuts : fullFirst;
 
   const wasteFactor = 1 + SCENARIOS[raw.scenario].wastePercent / 100;
   const stockPrice =
@@ -483,11 +491,12 @@ export function computeBaseboardTrim(raw: BaseboardTrimInput): BaseboardTrimResu
       includeAdhesive,
       includeCaulkAndFiller,
     },
-    grossPerimeterM: round(grossPerimeterMm / 1000, 2),
-    doorDeductionM: round(doorDeductionMm / 1000, 2),
-    netLinearM: round(netLinearMm / 1000, 2),
+    grossPerimeterM: grossPerimeterMm / 1000,
+    doorDeductionM: doorDeductionMm / 1000,
+    netLinearM: netLinearMm / 1000,
     insideCorners,
     outsideCorners,
+    trimSticks,
     cutList,
     materials,
     mathProof,

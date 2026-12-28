@@ -8,7 +8,11 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/wall-framing-calculator`;
 const faqs = [
   {
     q: "How many wall studs do I need at 16\" OC?",
-    a: "Divide the wall length in feet by 1.333 (16\" spacing) and add 1 end stud, plus 2 king studs and 2 jack studs for every door or window opening, plus header and cripple framing.",
+    a: "For a plain 12 ft wall at 16 inches on center, divide 144 inches by 16 and add the end stud. That gives 10 regular studs. At 24 inches on center the same wall takes 7. Corner backing, openings and spare stock change the order.",
+  },
+  {
+    q: "How many studs for an 8, 10, 16 or 20 foot wall?",
+    a: "At 16 inches on center the plain walls take 7, 9, 13 and 16 regular studs respectively. At 24 inches they take 5, 6, 9 and 11. Both ends are included. Load a length above to see the layout and adjust openings.",
   },
   {
     q: "What is a board foot (BF) in US framing lumber?",
@@ -16,7 +20,7 @@ const faqs = [
   },
   {
     q: "Should I frame exterior walls at 16\" OC or 24\" OC?",
-    a: "16\" OC (400 mm) is the standard spacing for load-bearing walls and thinner drywall. 24\" OC (600 mm) reduces lumber and thermal bridging on non-bearing partitions or engineered 2×6 advanced framing walls when code allows.",
+    a: "Use the spacing specified for your wall assembly. Compare quantities here using 16 inches (406.4 mm) or 24 inches (609.6 mm) on center. Metric layouts at 400 and 600 mm use different spacing.",
   },
   {
     q: "Does the takeoff count double top plates, bottom plates, and OSB sheathing?",
@@ -48,7 +52,7 @@ const jsonLd = [
 
 <WorkspaceLayout
   title={`Wall Framing & Stud Calculator (16" / 24" OC + Board Feet) — ${SITE_CONFIG.name}`}
-  description='Calculate 2x4 or 2x6 framing studs, king/jack studs, headers, cripples, plates, OSB sheathing, and board feet with a live 2D wall framing elevation.'
+  description="Compare stud counts for 8, 10, 12, 16 and 20 ft walls at 16 or 24 inches on center. See regular studs, opening stock and spare boards separately."
   canonicalPath="/calculators/wall-framing-calculator"
   discipline="Structural Framing"
   heading="Wall Framing & Board Feet Studio"
@@ -71,8 +75,8 @@ const jsonLd = [
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)] font-mono-num text-[var(--text-primary)]">
-            <tr><td class="py-2 pr-4">16" OC</td><td class="py-2 pr-4">400 mm</td><td class="py-2 pr-4">10 studs (excl. openings)</td><td class="py-2">2×4: 5.33 BF · 2×6: 8.00 BF</td></tr>
-            <tr><td class="py-2 pr-4">24" OC</td><td class="py-2 pr-4">600 mm</td><td class="py-2 pr-4">7 studs (excl. openings)</td><td class="py-2">2×4: 5.33 BF · 2×6: 8.00 BF</td></tr>
+            <tr><td class="py-2 pr-4">16" OC</td><td class="py-2 pr-4">406.4 mm</td><td class="py-2 pr-4">10 studs (excl. openings)</td><td class="py-2">2×4: 5.33 BF · 2×6: 8.00 BF</td></tr>
+            <tr><td class="py-2 pr-4">24" OC</td><td class="py-2 pr-4">609.6 mm</td><td class="py-2 pr-4">7 studs (excl. openings)</td><td class="py-2">2×4: 5.33 BF · 2×6: 8.00 BF</td></tr>
           </tbody>
         </table>
       </div>
