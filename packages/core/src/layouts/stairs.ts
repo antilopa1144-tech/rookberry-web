@@ -178,6 +178,7 @@ export interface StairCalculatorResult {
   recommendedStockLengthMm: number;
   throatDepthMm: number;
   stringerCount: number;
+  layoutIntervalMm: number;
   comfortValueMm: number;
   handrailLengthMm: number;
   landingPadBags: number;
@@ -307,7 +308,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   const treadRunMm = clamp(raw.treadRunMm, 180, 450);
   const treadThicknessMm = clamp(raw.treadThicknessMm, 15, 75);
   const stringerStockWidthMm = clamp(raw.stringerStockWidthMm, 180, 360);
-  const stringerSpacingMm = clamp(raw.stringerSpacingMm || std.defaultStringerSpacingMm, 250, 650);
+  const stringerSpacingMm = clamp(raw.stringerSpacingMm || std.defaultStringerSpacingMm, 150, 650);
   const includeHandrail = raw.includeHandrail ?? true;
   const handrailSides = (raw.handrailSides === 1 ? 1 : 2) as 1 | 2;
   const includeLandingPad = raw.includeLandingPad ?? true;
@@ -373,6 +374,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
   const stockFits = stringerLengthMm <= recommendedStockLengthMm && stairWidthMm <= std.treadBoardLengthMm;
   const allCodesPassed = stockFits && codeChecks.every((c) => c.passed);
   const stringerCount = Math.max(3, purchaseCeil(stairWidthMm / stringerSpacingMm) + 1);
+  const layoutIntervalMm = stairWidthMm / (stringerCount - 1);
   const extraStringer = raw.scenario === "safe" ? 1 : 0;
   const boardsPerStringer = Math.max(1, purchaseCeil(stringerLengthMm / recommendedStockLengthMm));
   const totalStringerBoards = (stringerCount + extraStringer) * boardsPerStringer;
@@ -393,7 +395,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
       id: "stair-stringers",
       category: "framing",
       name: `${std.stringerStockLabel} (${formatMm(recommendedStockLengthMm, raw.unitSystem, { metricUnit: "m" })})`,
-      subtitle: `${stringerCount} stringers at ${formatMm(stringerSpacingMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} spacing`,
+      subtitle: `${stringerCount} stringers across full width, ${formatMm(stringerSpacingMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} spacing limit`,
       exactQtyLabel: `${stringerCount} stringers (${formatMm(stringerLengthMm, raw.unitSystem)} each)`,
       purchaseCount: totalStringerBoards,
       purchaseUnitLabel: totalStringerBoards === 1 ? "board" : "boards",
@@ -514,8 +516,13 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     },
     {
       step: "3. Stringer diagonal & throat check",
-      formula: `√(Rise² + Run²) · Throat = Stock ${formatMm(stringerStockWidthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} - Notch`,
+      formula: `${treadCount} × √(Riser² + Tread²) + 250 mm allowance · Throat = Stock ${formatMm(stringerStockWidthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} - Notch`,
       result: `${formatMm(stringerLengthMm, raw.unitSystem)} (${formatMm(throatDepthMm, raw.unitSystem, { style: "inches-only", metricUnit: "mm" })} throat)`,
+    },
+    {
+      step: "4. Stringers across the full stair width",
+      formula: `max(3, ceil(${formatMm(stairWidthMm, raw.unitSystem)} ÷ ${formatMm(stringerSpacingMm, raw.unitSystem)}) + 1)`,
+      result: `${stringerCount} stringers including both ends, ${stringerCount - 1} equal intervals`,
     },
   ];
 
@@ -561,6 +568,7 @@ export function computeStairs(raw: StairCalculatorInput): StairCalculatorResult 
     recommendedStockLengthMm,
     throatDepthMm: round(throatDepthMm, 1),
     stringerCount,
+    layoutIntervalMm,
     comfortValueMm: round(comfortValueMm, 1),
     handrailLengthMm,
     landingPadBags,

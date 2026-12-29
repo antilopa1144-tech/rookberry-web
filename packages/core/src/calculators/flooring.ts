@@ -2,7 +2,7 @@ import { purchaseCeil } from "../engine/packaging";
 import { angledFit } from "../layouts/angled-surface";
 import type { MarketStandard, UnitSystem } from "../types/region";
 import type { ScenarioId } from "../engine/scenarios";
-import { formatArea, formatMm } from "../units/dimension";
+import { formatArea, formatMm, MM_PER_FOOT, SQFT_PER_M2 } from "../units/dimension";
 
 export interface FlooringScenario {
   mode: ScenarioId;
@@ -24,6 +24,12 @@ export interface FlooringMaterialItem {
   packSizeLabel: string;
   defaultUnitPrice: number;
 }
+
+export const US_FLOOR_ROOMS = ([[10, 10], [10, 12], [12, 12], [12, 16], [15, 15]] as const).map(([width, length]) => ({
+  label: `${width}×${length} ft`,
+  roomWidthMm: width * MM_PER_FOOT,
+  roomLengthMm: length * MM_PER_FOOT,
+}));
 
 export type FlooringMaterialType = "lvp" | "laminate" | "hardwood" | "engineered";
 export type FlooringPattern = "random" | "third" | "half" | "diagonal" | "herringbone";
@@ -54,7 +60,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     shortLabel: '7"×48" LVP (20 ft²)',
     plankWidthMm: 178,
     plankLengthMm: 1219,
-    boxCoverageM2: 1.858,
+    boxCoverageM2: 20 / SQFT_PER_M2,
     planksPerBox: 8,
     defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: false,
@@ -67,7 +73,7 @@ export const FLOORING_PRESETS: FlooringPreset[] = [
     shortLabel: '7.5"×48" Laminate',
     plankWidthMm: 190,
     plankLengthMm: 1219,
-    boxCoverageM2: 1.849,
+    boxCoverageM2: 19.9 / SQFT_PER_M2,
     planksPerBox: 8,
     defaultPricePerBox: 0,
     defaultUnderlaymentIncluded: true,
@@ -447,8 +453,8 @@ export function createDefaultFlooringInput(
     unitSystem,
     presetId: preset.id,
     roomShape: "rect",
-    roomLengthMm: market === "us" ? 4877 : 5000, // 16 ft or 5.0 m
-    roomWidthMm: market === "us" ? 3658 : 3800, // 12 ft or 3.8 m
+    roomLengthMm: market === "us" ? 16 * MM_PER_FOOT : 5000, // 16 ft or 5.0 m
+    roomWidthMm: market === "us" ? 12 * MM_PER_FOOT : 3800, // 12 ft or 3.8 m
     cutoutLengthMm: market === "us" ? 1524 : 1600,
     cutoutWidthMm: market === "us" ? 1219 : 1200,
     plankWidthMm: preset.plankWidthMm,
@@ -536,7 +542,7 @@ export function computeFlooring(raw: FlooringInput): FlooringResult {
       mode,
       label,
       wastePercent,
-      exactQuantity: Number(grossWithWasteM2.toFixed(2)),
+      exactQuantity: grossWithWasteM2,
       purchaseQuantity: boxes,
       unitLabel: raw.marketStandard === "us" ? "boxes" : "packs",
       assumption,

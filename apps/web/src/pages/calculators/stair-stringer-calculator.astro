@@ -1,11 +1,24 @@
 ---
-import { SITE_CONFIG } from "@kerfkit/core";
+import { SITE_CONFIG, computeStairs, createDefaultStairInput, MM_PER_INCH } from "@kerfkit/core";
 import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
 import StairStudio from "../../components/studio/StairStudio.svelte";
 
 const pageUrl = `${SITE_CONFIG.url}/calculators/stair-stringer-calculator`;
 
+const examples = [30, 36, 48, 84, 96, 120].map(inches => ({
+  inches,
+  plan: computeStairs({ ...createDefaultStairInput("us"), totalRiseMm: inches * MM_PER_INCH }),
+}));
+
 const faqs = [
+  {
+    q: "How do I calculate stair risers and treads?",
+    a: "Divide the finished rise by your target riser height and round to a whole count. Divide the rise again by that count to get equal risers. Check the resulting height against local requirements. With the landing as the final step, subtract one for the tread count.",
+  },
+  {
+    q: "How many steps for a 4 foot rise?",
+    a: "At a 7.25 inch target, 48 inches gives seven risers of about 6.86 inches. Six treads at 10.5 inches take up 63 inches of horizontal space when the landing is the last step.",
+  },
   {
     q: "What are the US IRC stair rise and run limits?",
     a: "Under IRC R311.7, residential stairs must have a maximum riser height of 7-3/4\" (196.85 mm), a minimum tread depth of 10\" (254 mm), minimum clear width of 36\" (914 mm), minimum headroom of 6' 8\" (2032 mm), and step uniformity within 3/8\" variation.",
@@ -19,8 +32,8 @@ const faqs = [
     a: "After notching a 2×12 (11-1/4\" actual width), at least 3-1/2\" (89 mm) of solid uncut wood (the throat) should remain along the bottom edge for structural strength — some jurisdictions require 5\" for exterior deck stringers.",
   },
   {
-    q: "How far apart should deck stair stringers be spaced?",
-    a: "For 2×6 pressure-treated wood treads, stringers are commonly spaced at 16\" OC (at least 3 stringers for a 36\" wide stair). For composite decking treads, manufacturers typically require 12\" OC (4 stringers for a 36\" stair) to prevent flex.",
+    q: "How many stringers for 36 or 48 inch wide stairs?",
+    a: "Using the full stair width, divide by the spacing limit, round up and add one end support. With a 16 inch limit, both widths give four stringers. With a 12 inch limit, the counts are four and five respectively. Verify the limit for your tread product and framing.",
   },
   {
     q: "How do I lay out stair stringers with a framing square?",
@@ -51,8 +64,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Stair Stringer Calculator & 2D Blueprint (US IRC / UK / EU) — ${SITE_CONFIG.name}`}
-  description='Calculate stair risers, treads, stringer length, bottom-riser tread deduction, and US IRC / England Part K / metric reference geometry checks with a live 2D stringer diagram.'
+  title={`Stair Stringer Spacing Calculator | Risers, Treads & 3D Plan — ${SITE_CONFIG.name}`}
+  description="Compare stringer counts for 36 and 48 inch stairs. Calculate risers, treads, total run and stock length from floor-to-floor rise with 2D and 3D views."
   canonicalPath="/calculators/stair-stringer-calculator"
   discipline="Structural Stairs"
   heading="Stair Stringer Blueprint Studio"
@@ -63,6 +76,22 @@ const jsonLd = [
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
     <div class="surface-card space-y-5 p-6 lg:col-span-7">
+      <div class="space-y-3">
+        <h2 class="text-lg font-bold">How many steps do I need for my rise?</h2>
+        <p class="text-sm">These examples use a 7.25 inch target riser, 10.5 inch tread run and the upper landing as the last step. Measure between finished surfaces. Ceiling height alone leaves out the floor assembly.</p>
+        <table class="w-full text-left text-xs">
+          <thead><tr><th>Rise</th><th>Risers</th><th>Treads</th><th>Run</th></tr></thead>
+          <tbody>
+            {examples.map(({ inches, plan }) => (
+              <tr class="border-t border-[var(--border-structural)]">
+                <th scope="row" class="py-2">{inches >= 48 ? inches / 12 + " ft" : inches + " in"}</th>
+                <td>{plan.riserCount}</td><td>{plan.treadCount}</td><td>{Number((plan.totalRunMm / MM_PER_INCH).toFixed(2))} in</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="text-xs">The 10 ft example exceeds the longest preset stringer board. Check stock availability and framing before ordering.</p>
+      </div>
       <div>
         <h2 class="text-lg font-bold text-[var(--text-primary)]">
           Stair Geometry Reference (US IRC vs. England Part K vs. Metric preset)
@@ -92,10 +121,10 @@ const jsonLd = [
           Worked Deck Stair Example (36" Total Rise, Standard Top-Flush Mount)
         </h3>
         <ol class="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <li><strong class="text-[var(--text-primary)]">Find Risers:</strong> 36" ÷ 7.25" target = <span class="font-mono-num text-[var(--text-primary)]">5 risers</span> at exact <span class="font-mono-num text-[var(--text-primary)]">7-3/16" (7.20")</span> each.</li>
-          <li><strong class="text-[var(--text-primary)]">Find Treads &amp; Total Run:</strong> With standard mount (deck is top step), 4 treads × 10-1/2" = <span class="font-mono-num text-[var(--text-primary)]">42" total run</span>.</li>
-          <li><strong class="text-[var(--text-primary)]">Bottom-Riser Drop Cut:</strong> Using 1-1/2" (5/4 or 2×6) treads, trim the bottom riser from 7-3/16" down to <span class="font-mono-num text-[var(--text-primary)]">5-11/16"</span> so the finished bottom step matches every upper step.</li>
-          <li><strong class="text-[var(--text-primary)]">Stringer Stock:</strong> Hypotenuse ≈ 55.3" — a single 8 ft 2×12 cuts one full stringer with ~5.3" solid throat depth remaining.</li>
+          <li>Divide 36 inches into five equal risers of 7.2 inches each.</li>
+          <li>Four 10.5 inch treads give a total run of 42 inches.</li>
+          <li>The 1 inch tread example leaves a bottom rise of 6.2 inches before the tread is installed.</li>
+          <li>The stringer estimate includes a 250 mm end allowance. The first matching preset board is 8 ft long.</li>
         </ol>
       </div>
 

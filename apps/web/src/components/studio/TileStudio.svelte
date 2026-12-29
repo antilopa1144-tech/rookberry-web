@@ -18,6 +18,7 @@
     createDefaultTileInput,
     decodeShareState,
     formatArea,
+    SQFT_PER_M2,
     formatMm,
     getUiStrings,
     SCENARIO_LIST,
@@ -52,6 +53,7 @@
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let hydratedFromShare = $state(false);
 
+  const factor = $derived(regionStore.unitSystem === "metric" ? 1 : SQFT_PER_M2);
   const market = $derived(regionStore.marketStandard);
   const unitSystem = $derived(regionStore.unitSystem);
   const std = $derived(TILE_STANDARDS[market]);
@@ -276,7 +278,7 @@
         roomWidthMm={result.input.roomWidthMm}
         pieces={tilePieces}
         jointGapMm={input.groutWidthMm}
-        finishThicknessMm={result.tilePreset.tileThicknessMm}
+        finishThicknessMm={result.input.tileThicknessMm}
         includeUnderlayment={true}
       />
     {:else}
@@ -291,6 +293,26 @@
         Preview balanced vs. edge start cuts, eliminate narrow border slivers, and compute grout &amp; thinset.
       </p>
     </div>
+
+    {#if market === "us"}
+      <section aria-label="Tile size comparison" class="space-y-2 text-xs">
+        <h3 class="text-sm font-bold">Compare tile sizes in this room</h3>
+        <p>Each size loads an example joint and carton. Check your box label.</p>
+        <div class="flex flex-wrap gap-2">
+          {#each ["12x24", "18x18", "8x8", "6x24", "4x4"] as size}
+            {@const preset = std.tiles.find(t => t.id === "us-" + size)}
+            <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 font-semibold hover:border-[var(--accent-blueprint)] aria-pressed:bg-[var(--accent-blueprint)] aria-pressed:text-[var(--accent-blueprint-fg)]"
+              aria-pressed={input.tilePresetId === preset?.id && input.tileLengthMm === preset?.tileLengthMm && input.tileWidthMm === preset?.tileWidthMm}
+              onclick={() => selectTilePreset("us-" + size)}>{size.replace("x", "×")} in</button>
+          {/each}
+        </div>
+        <div aria-live="polite" class="space-y-1">
+          <p>{Number((1 / (result.singleTileAreaM2 * (unitSystem === "metric" ? 1 : SQFT_PER_M2))).toFixed(3))} tiles per {unitSystem === "metric" ? "m²" : "sq ft"} by area, before joints or cuts.</p>
+          <p>{result.baseTiles} base tiles + {result.activeScenario.effectiveWastePercent}% waste → {result.activeScenario.purchaseTiles} tiles</p>
+          <strong>Buy {result.activeScenario.purchaseBoxes} boxes at {formatArea(result.input.boxCoverageM2, unitSystem)} per box</strong>
+        </div>
+      </section>
+    {/if}
 
     <div class="space-y-1.5">
       <span class="block text-xs font-medium text-[var(--text-secondary)]">Room Presets</span>
@@ -371,13 +393,18 @@
         maxMm={20}
       />
       <label class="flex flex-col gap-1 text-xs font-medium text-[var(--text-secondary)]">
-        Box Coverage (m²)
+        Box Coverage ({unitSystem === "metric" ? "m²" : "sq ft"})
         <input
           type="number"
-          step="0.05"
-          min={0.1}
-          max={20}
-          bind:value={input.boxCoverageM2}
+          step="any"
+          min={0.1 * factor}
+          max={20 * factor}
+          value={Number((input.boxCoverageM2 * factor).toFixed(3))}
+          onchange={(e) => {
+            const field = e.currentTarget;
+            if (field.value && field.validity.valid) input.boxCoverageM2 = field.valueAsNumber / factor;
+            else field.value = String(Number((input.boxCoverageM2 * factor).toFixed(3)));
+          }}
           class="field-input font-mono-num px-3 py-2 text-sm text-[var(--text-primary)]"
         />
       </label>

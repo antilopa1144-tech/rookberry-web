@@ -4,7 +4,7 @@ import { REGION_PRESETS, type MarketStandard, type UnitSystem } from "../types/r
 import { SCENARIOS, type ScenarioId } from "../engine/scenarios";
 import { pickOptimalSinglePack } from "../engine/packaging";
 import type { MaterialLineItem, MathProofStep } from "../calculators/drywall";
-import { formatArea, formatMass, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
+import { SQFT_PER_M2, formatArea, formatMass, formatMm, MM_PER_FOOT, MM_PER_INCH } from "../units/dimension";
 
 export type TilePattern = "straight" | "offset-half" | "offset-third" | "diagonal";
 export type TileStartMode = "center" | "edge";
@@ -46,7 +46,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileWidthMm: 12 * MM_PER_INCH,
         tileThicknessMm: 9.5,
         defaultGroutMm: 0.125 * MM_PER_INCH, // 1/8"
-        boxCoverageM2: 1.44, // 15.5 sq ft
+        boxCoverageM2: 15.5 / SQFT_PER_M2,
         pricePerBox: 0,
       },
       {
@@ -56,7 +56,47 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileWidthMm: 12 * MM_PER_INCH,
         tileThicknessMm: 8,
         defaultGroutMm: 0.1875 * MM_PER_INCH, // 3/16"
-        boxCoverageM2: 1.394, // 15 sq ft
+        boxCoverageM2: 15 / SQFT_PER_M2,
+        pricePerBox: 0,
+      },
+      {
+        id: "us-18x18",
+        label: '18" × 18" Square Tile (6/box)',
+        tileLengthMm: 18 * MM_PER_INCH,
+        tileWidthMm: 18 * MM_PER_INCH,
+        tileThicknessMm: 8,
+        defaultGroutMm: 0.125 * MM_PER_INCH,
+        boxCoverageM2: 13.5 / SQFT_PER_M2,
+        pricePerBox: 0,
+      },
+      {
+        id: "us-8x8",
+        label: '8" × 8" Square Tile (27/box)',
+        tileLengthMm: 8 * MM_PER_INCH,
+        tileWidthMm: 8 * MM_PER_INCH,
+        tileThicknessMm: 8,
+        defaultGroutMm: 0.125 * MM_PER_INCH,
+        boxCoverageM2: 12 / SQFT_PER_M2,
+        pricePerBox: 0,
+      },
+      {
+        id: "us-6x24",
+        label: '6" × 24" Plank Tile (12/box)',
+        tileLengthMm: 24 * MM_PER_INCH,
+        tileWidthMm: 6 * MM_PER_INCH,
+        tileThicknessMm: 8,
+        defaultGroutMm: 0.125 * MM_PER_INCH,
+        boxCoverageM2: 12 / SQFT_PER_M2,
+        pricePerBox: 0,
+      },
+      {
+        id: "us-4x4",
+        label: '4" × 4" Square Tile (90/box)',
+        tileLengthMm: 4 * MM_PER_INCH,
+        tileWidthMm: 4 * MM_PER_INCH,
+        tileThicknessMm: 8,
+        defaultGroutMm: 0.125 * MM_PER_INCH,
+        boxCoverageM2: 10 / SQFT_PER_M2,
         pricePerBox: 0,
       },
       {
@@ -66,7 +106,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileWidthMm: 3 * MM_PER_INCH,
         tileThicknessMm: 7.5,
         defaultGroutMm: 0.125 * MM_PER_INCH,
-        boxCoverageM2: 1.161, // 12.5 sq ft
+        boxCoverageM2: 12.5 / SQFT_PER_M2,
         pricePerBox: 0,
       },
       {
@@ -76,7 +116,7 @@ export const TILE_STANDARDS: Record<MarketStandard, TileMarketStandard> = {
         tileWidthMm: 6 * MM_PER_INCH,
         tileThicknessMm: 9.5,
         defaultGroutMm: 0.125 * MM_PER_INCH,
-        boxCoverageM2: 1.394, // 15 sq ft
+        boxCoverageM2: 15 / SQFT_PER_M2,
         pricePerBox: 0,
       },
       {
@@ -728,8 +768,8 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
       includeSiliconeCaulk,
     },
     tilePreset,
-    roomAreaM2: round(roomAreaM2, 2),
-    singleTileAreaM2: round(singleTileAreaM2, 4),
+    roomAreaM2,
+    singleTileAreaM2,
     wholeTiles,
     cutTiles,
     baseTiles,

@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/calculators/tile-calculator`;
 
 const faqs = [
   {
+    q: "How many 4×4 tiles are in a square foot?",
+    a: "Nine nominal 4×4 inch tiles cover one square foot without joints. An 8×8 tile covers 64 square inches, so the area ratio is 2.25 tiles per square foot. Use the room layout for edge cuts and full cartons.",
+  },
+  {
+    q: "How much area do 12×24, 18×18 and 6×24 inch tiles cover?",
+    a: "A 12×24 tile covers 2 sq ft, an 18×18 covers 2.25 sq ft and a 6×24 plank covers 1 sq ft by nominal area. Switch sizes above to compare cut pieces, grout and boxes for the same room.",
+  },
+  {
     q: "Why should I center tile layout instead of starting at a wall?",
     a: "Walls are rarely perfectly square, and starting with a full tile on one edge often leaves an awkward narrow sliver under 2 inches (50 mm) at the opposite wall. Centering splits border cuts symmetrically on both sides.",
   },
@@ -44,7 +52,7 @@ const jsonLd = [
 
 <WorkspaceLayout
   title={`Tile Layout Calculator – Patterns, Cuts & Boxes — ${SITE_CONFIG.name}`}
-  description='Compare centered and edge starts, inspect row cuts and estimate tile boxes, grout and thinset. Try straight, half-offset, third-offset and diagonal patterns.'
+  description='Compare 12×24, 18×18, 8×8 and 6×24 inch tile layouts. Preview patterns and edge cuts, then estimate tile boxes, grout and thinset for your room.'
   canonicalPath="/calculators/tile-calculator"
   discipline="Tile & Flooring"
   heading="Floor Tile Layout Calculator"

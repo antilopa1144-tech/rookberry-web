@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { computeTile, createDefaultTileInput } from "../src/layouts/tile";
+import { TILE_STANDARDS, computeTile, createDefaultTileInput } from "../src/layouts/tile";
 
 describe("computeTile", () => {
+  it.each([
+    ["4x4", 9, 90], ["8x8", 2.25, 27], ["18x18", 4 / 9, 6], ["6x24", 1, 12],
+  ] as const)("keeps %s nominal area separate from the layout purchase", (size, rate, count) => {
+    const preset = TILE_STANDARDS.us.tiles.find(t => t.id === "us-" + size)!;
+    const plan = computeTile({ ...createDefaultTileInput("us"), ...preset, tilePresetId: preset.id });
+    expect(0.09290304 / plan.singleTileAreaM2).toBeCloseTo(rate, 9);
+    expect(plan.activeScenario.purchaseBoxes).toBe(Math.ceil(plan.activeScenario.purchaseTiles / count));
+  });
+
   it("computes grid, offset, and diagonal tile layouts with monotonic boxes", () => {
     const offset = computeTile(createDefaultTileInput("us"));
     expect(offset.roomAreaM2).toBeCloseTo(3.72, 1);

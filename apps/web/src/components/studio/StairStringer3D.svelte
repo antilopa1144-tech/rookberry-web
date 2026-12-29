@@ -255,7 +255,7 @@
     });
     strGeo.translate(xStart, basePadY, -strThick / 2);
 
-    const nStr = Math.max(2, Math.min(10, Math.round(stringerCount)));
+    const nStr = Math.max(2, Math.min(28, Math.round(stringerCount)));
     const hangerGeo = new THREE.BoxGeometry(0.045, Math.min(rimH * 0.8, 0.14), strThick + 0.018);
     for (let s = 0; s < nStr; s++) {
       const z = -stairW / 2 + strThick / 2 + ((stairW - strThick) * s) / (nStr - 1);

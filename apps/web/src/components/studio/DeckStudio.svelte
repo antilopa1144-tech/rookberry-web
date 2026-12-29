@@ -15,6 +15,7 @@
   } from "@lucide/svelte";
   import {
     computeDeck,
+    createDefaultStairInput,
     createDefaultDeckInput,
     DECK_STANDARDS,
     DECK_STARTERS,
@@ -38,6 +39,8 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import StairComparison from "./StairComparison.svelte";
+  let stairs = $state(createDefaultStairInput("us"));
   import DeckCutaway3D from "./DeckCutaway3D.svelte";
 
   let { embed = false, initialMarket = undefined }: { embed?: boolean; initialMarket?: MarketStandard } = $props();
@@ -521,6 +524,9 @@
         </label>
       {/if}
     </div>
+    {#if market === "us" && !embed}
+      <StairComparison bind:input={stairs} {unitSystem} fromDeck />
+    {/if}
   </section>
 
   <section id="estimate" class="studio-output space-y-4" aria-label="Deck layout results">

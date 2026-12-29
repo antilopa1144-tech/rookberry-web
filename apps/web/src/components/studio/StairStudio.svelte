@@ -35,6 +35,7 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import EmbedModal from "./EmbedModal.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import StairComparison from "./StairComparison.svelte";
   import StairStringer3D from "./StairStringer3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
@@ -189,7 +190,7 @@
           {diagramTab === "3d-staircase" ? "3D Notched Stringer & Stair Assembly" : "2D Notched Stringer Layout"}
         </h3>
         <span class="font-mono-num text-[var(--text-secondary)]">
-          Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })} · {result.riserCount} risers / {result.treadCount} treads
+          {#if result.stringerLengthMm > result.recommendedStockLengthMm}Stringer exceeds available stock{:else}Min Stringer Stock: {formatMm(result.recommendedStockLengthMm, unitSystem, { metricUnit: "m" })}{/if} · {result.riserCount} risers / {result.treadCount} treads
         </span>
       </div>
 
@@ -329,6 +330,10 @@
       </p>
     </div>
 
+    {#if market === "us"}
+      <StairComparison bind:input {unitSystem} />
+    {/if}
+
     <div class="space-y-1.5">
       <span class="block text-xs font-medium text-[var(--text-secondary)]">Quick Presets</span>
       <div class="flex flex-wrap gap-1.5">
@@ -354,6 +359,16 @@
         metricUnit="mm"
         minMm={300}
         maxMm={6000}
+      />
+      <SmartDimensionInput
+        label="Stringer spacing limit"
+        bind:valueMm={input.stringerSpacingMm}
+        {unitSystem}
+        defaultBareUnit={unitSystem === "metric" ? "mm" : "in"}
+        style="inches-only"
+        metricUnit="mm"
+        minMm={150}
+        maxMm={650}
       />
       <SmartDimensionInput
         label="Stair Width"

@@ -13,6 +13,8 @@
     createDefaultFlooringInput,
     decodeShareState,
     FLOORING_PATTERN_WASTE,
+    US_FLOOR_ROOMS,
+    SQFT_PER_M2,
     formatArea,
     formatMm,
     getFlooringPresetsForMarket,
@@ -354,6 +356,32 @@
         </div>
       </div>
 
+      {#if market === "us"}
+        <section aria-label="Flooring by room size" class="space-y-2 text-xs">
+          <h3 class="text-sm font-bold">Flooring by room size</h3>
+          <p>Choose a rectangle to replace the current room and remove any cutout.</p>
+          <div class="flex flex-wrap gap-2">
+            {#each US_FLOOR_ROOMS as room}
+              <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 font-semibold hover:border-[var(--accent-blueprint)] aria-pressed:bg-[var(--accent-blueprint)] aria-pressed:text-[var(--accent-blueprint-fg)]"
+                aria-pressed={input.roomShape === "rect" && input.roomLengthMm === room.roomLengthMm && input.roomWidthMm === room.roomWidthMm}
+                onclick={() => input = { ...input, roomShape: "rect", roomWidthMm: room.roomWidthMm, roomLengthMm: room.roomLengthMm }}>
+                {room.label}
+              </button>
+            {/each}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {#each presets.filter(p => p.material === "laminate" || p.material === "lvp") as product}
+              <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 font-semibold hover:border-[var(--accent-blueprint)] aria-pressed:bg-[var(--accent-blueprint)] aria-pressed:text-[var(--accent-blueprint-fg)]"
+                aria-pressed={input.presetId === product.id} onclick={() => selectPreset(product.id)}>{product.shortLabel}</button>
+            {/each}
+          </div>
+          <div aria-live="polite" class="space-y-1">
+            <p>{formatArea(result.netAreaM2, unitSystem)} + {result.activeScenario.wastePercent}% waste = {formatArea(result.activeScenario.exactQuantity, unitSystem)}</p>
+            <strong>Buy {result.boxesToOrder} boxes at {formatArea(result.input.boxCoverageM2, unitSystem)} per box</strong>
+          </div>
+        </section>
+      {/if}
+
       <!-- Room Label for Multi-Room Project Grouping -->
       <div>
         <label for="floor-room-label" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
@@ -449,15 +477,18 @@
           <input
             id="floor-box-cov"
             type="number"
-            min="0.5"
-            step="0.1"
+            min={unitSystem === "metric" ? 0.5 : 0.5 * SQFT_PER_M2}
+            max={unitSystem === "metric" ? 10 : 10 * SQFT_PER_M2}
+            step="any"
             value={unitSystem === "metric"
               ? Number(input.boxCoverageM2.toFixed(2))
-              : Number((input.boxCoverageM2 * 10.7639).toFixed(1))}
+              : Number((input.boxCoverageM2 * SQFT_PER_M2).toFixed(1))}
             onchange={(e) => {
               const rawVal = Number((e.currentTarget as HTMLInputElement).value);
-              if (Number.isFinite(rawVal) && rawVal > 0) {
-                input.boxCoverageM2 = unitSystem === "metric" ? rawVal : rawVal / 10.7639;
+              if (e.currentTarget.value && e.currentTarget.validity.valid) {
+                input.boxCoverageM2 = unitSystem === "metric" ? rawVal : rawVal / SQFT_PER_M2;
+              } else {
+                e.currentTarget.value = String(Number((input.boxCoverageM2 * (unitSystem === "metric" ? 1 : SQFT_PER_M2)).toFixed(3)));
               }
             }}
             class="field-input font-mono-num w-full px-3 py-2 text-sm"

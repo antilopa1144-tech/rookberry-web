@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   computeFlooring,
+  US_FLOOR_ROOMS,
   createDefaultFlooringInput,
 } from "../src/calculators/flooring";
 
 describe("computeFlooring", () => {
+  it.each(US_FLOOR_ROOMS.map((room, i) => ({ room, area: [100, 120, 144, 192, 225][i]! })))(
+    "uses exact square footage for $area sq ft", ({ room, area }) => {
+      const plan = computeFlooring({ ...createDefaultFlooringInput("us", "imperial_frac"), ...room });
+      expect(plan.netAreaM2 / 0.09290304).toBeCloseTo(area, 8);
+      expect(plan.boxesToOrder).toBe(Math.ceil(area * 1.1 / 20));
+    },
+  );
+
+  it("orders exactly eleven 20 sq ft cartons for 200 sq ft plus 10 percent", () => {
+    const plan = computeFlooring({ ...createDefaultFlooringInput("us", "imperial_frac"), roomLengthMm: 6096, roomWidthMm: 3048 });
+    expect(plan.boxesToOrder).toBe(11);
+  });
+
   it("computes US LVP boxes, waste scenarios, transitions, and quarter-round", () => {
     const input = createDefaultFlooringInput("us", "imperial_frac");
     // 16 ft (4877 mm) x 12 ft (3658 mm) = 17.84 m² (~192 sq ft)
