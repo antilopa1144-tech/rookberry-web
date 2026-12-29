@@ -1,0 +1,46 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import FrontStudio from "../../components/studio/FrontStudio.svelte";
+
+const path = "/tools/drawer-box-calculator";
+const title = "Drawer Box Size & Drawer Front Spacing Calculator";
+const summary = "Divide an opening into equal drawer fronts. Set slide clearance and material thickness, preview the stack and cut sides, ends and applied bottoms.";
+const faqs = [
+  { q: "How do I measure drawer fronts?",
+    a: "Measure the clear opening, excluding any fixed rails. Subtract top and bottom gaps for inset fronts or add the two overlays. Deduct one gap between each pair of fronts and divide by the number of drawers." },
+  { q: "How much side clearance do drawer slides need?",
+    a: "Use the dimension specified for your slide model. Enter the allowance for one side. A half inch on each side reduces a 24 inch opening to a 23 inch box. Undermount hardware can require different deductions and notches." },
+  { q: "How do I calculate drawer box height?",
+    a: "Divide the clear height by the number of equal bays and subtract the total vertical allowance per bay. With an applied bottom, subtract its thickness again to get the wall height. Check slide positions independently." },
+  { q: "How do I measure for drawer boxes?",
+    a: "Measure the narrowest inside width and the usable depth to the first obstruction. Enter the box depth required by the slide and check rear clearance. The cut list assumes butt joints with front and back pieces fitted between the sides." },
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Cabinetry & Millwork" heading={title} subtitle={summary} jsonLd={schema}>
+  <FrontStudio mode="drawer" client:load />
+  <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
+    <article class="surface-card space-y-4 p-5">
+      <h2 class="text-lg font-bold">Three drawer fronts in a 24 × 24 inch opening</h2>
+      <p>With 1/8 inch inset gaps at both ends and two 1/8 inch gaps between fronts, the fronts share 23 1/2 inches. Each front measures 23 3/4 inches wide by about 7.8333 inches high. Keep the unrounded height when marking out the set.</p>
+      <p>For the same opening, the example uses 1/2 inch side clearances and 1 inch of total vertical space per box. Each box is 23 inches wide and 7 inches high. A 1/4 inch applied bottom leaves 6 3/4 inch walls.</p>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold underline">
+        <a href="/tools/cabinet-box-generator">Build a cabinet</a>
+        <a href="/tools/cabinet-door-calculator">Size cabinet doors</a>
+        <a href="/tools/sheet-cut-optimizer">Optimize a cut list</a>
+      </nav>
+    </article>
+    <article class="surface-card space-y-3 p-5">
+      <h2 class="text-lg font-bold">Measuring and cutting</h2>
+      {faqs.map(({q, a}) => <div><h3 class="font-semibold">{q}</h3><p class="mt-1 text-sm">{a}</p></div>)}
+    </article>
+  </section>
+</WorkspaceLayout>

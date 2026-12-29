@@ -63,6 +63,11 @@ const jsonLd = [
   subtitle="Enter exterior dimensions, sheet thickness, joinery, shelves, and doors to generate an exact cut list — then nest on 4×8 ft or metric sheets with 1 click."
   jsonLd={jsonLd}
 >
+  <nav aria-label="Plan from a measured opening" class="mb-3 flex flex-wrap gap-3 text-sm font-semibold">
+    <a class="underline" href="/tools/closet-planner">Plan a closet in 3D →</a>
+    <a class="underline" href="/tools/cabinet-door-calculator">Size replacement doors →</a>
+    <a class="underline" href="/tools/drawer-box-calculator">Plan drawer fronts and boxes →</a>
+  </nav>
   <CabinetBoxStudio client:load />
 
   <section slot="below-fold" class="grid grid-cols-1 gap-6 lg:grid-cols-12">

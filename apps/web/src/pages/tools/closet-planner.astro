@@ -1,0 +1,54 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import ClosetStudio from "../../components/studio/ClosetStudio.svelte";
+
+const path = "/tools/closet-planner";
+const title = "3D Closet Planner | Wardrobe, Shelf & Rod Spacing";
+const summary = "Design a straight, L-shaped or U-shaped closet in 3D. Add drawers, baskets, shelves and hanging rods, price materials and export a PDF or cut list.";
+const faqs = [
+  {
+    q: "How do I plan an L-shaped or U-shaped walk-in closet?",
+    a: "Enter the full back wall width and room depth. Each return reserves a square corner equal to the panel depth. A 120 inch back wall with two 20 inch returns leaves 80 inches for the back run before end gaps and uprights. Check walking space and drawer travel on site.",
+  },
+  {
+    q: "Can I save a wardrobe design on my phone?",
+    a: "Save a named copy in this browser to revisit its dimensions, finish and prices. Download the PDF for wall views and hardware or the CSV for individual cuts. Browser storage does not sync across devices.",
+  },
+  { q: "How do I calculate equal shelf spacing?",
+    a: "Measure between the base and top panels. Subtract the combined thickness of the interior shelves. Divide the remainder by one more than the shelf count. Use the underside marks measured from the floor for installation layout." },
+  { q: "How long should a closet rod be?",
+    a: "Start with the clear width inside the section. Deduct the allowance required by each end socket. In a 24 inch bay, a quarter inch at each end leaves a 23.5 inch rod. Check support requirements before cutting." },
+  { q: "How do I lay out double hanging rods?",
+    a: "Set the upper centerline below the underside of the top panel. Subtract the selected center spacing to locate the lower rod. Check both hanging lengths against your garments, hangers and floor clearance." },
+  { q: "How are closet dividers counted?",
+    a: "Adjacent sections share one upright. Three sections use four uprights, two outer sides and two internal dividers. Each section has its own horizontal base and top." },
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Cabinetry & Millwork" heading="3D Closet & Wardrobe Planner" subtitle={summary} jsonLd={schema}>
+  <ClosetStudio doors={false} client:load />
+  <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
+    <article class="surface-card space-y-4 p-5">
+      <h2 class="text-lg font-bold">A 6 foot reach-in closet with three sections</h2>
+      <p>With a half-inch gap on each side and four 3/4 inch uprights, the three bays share 68 inches of clear width. Lock the middle bay at 24 inches and the two outer bays each get 22 inches.</p>
+      <p>An 84 inch opening with a one inch top gap leaves 83 inch uprights. The base and top use another 1.5 inches. Four interior shelves take 3 inches, leaving five equal openings of 15.7 inches.</p>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold underline">
+        <a href="/tools/sliding-closet-door-calculator">Size bypass doors</a>
+        <a href="/tools/drawer-box-calculator">Plan a drawer stack</a>
+        <a href="/tools/sheet-cut-optimizer">Optimize sheet cuts</a>
+      </nav>
+    </article>
+    <article class="surface-card space-y-3 p-5">
+      <h2 class="text-lg font-bold">Measurements and layout</h2>
+      {faqs.map(({q, a}) => <div><h3 class="font-semibold">{q}</h3><p class="mt-1 text-sm">{a}</p></div>)}
+    </article>
+  </section>
+</WorkspaceLayout>

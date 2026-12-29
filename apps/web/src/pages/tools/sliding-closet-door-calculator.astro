@@ -1,0 +1,46 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import ClosetStudio from "../../components/studio/ClosetStudio.svelte";
+
+const path = "/tools/sliding-closet-door-calculator";
+const title = "Sliding Closet Door Calculator | Bypass Panel Sizes";
+const summary = "Calculate equal bypass door widths, overlap and track deductions. Slide an outer panel to test access, then send the slabs to a cutting diagram.";
+const faqs = [
+  { q: "How do I measure for sliding closet doors?",
+    a: "Measure inside the finished opening across the top, middle and bottom, then check height at both ends and the center. Check jambs for plumb and compare the smallest measurements with the limits in your hardware instructions." },
+  { q: "How much should sliding closet doors overlap?",
+    a: "Use the overlap specified for your track and pull system. Enter it once per meeting edge. Two panels have one joint, three have two and four have three. The example uses one inch per joint." },
+  { q: "How do I calculate sliding closet door height?",
+    a: "Subtract the combined height allowance required by the track system from the finished opening height. If the kit specifies a single total deduction, enter that amount once." },
+  { q: "Can I cut a framed door from the slab dimensions?",
+    a: "The output is the finished outer size of a plain door. Framed systems require separate allowances for profiles, glazing and inserts." },
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Cabinetry & Millwork" heading="Sliding Closet Door Calculator" subtitle={summary} jsonLd={schema}>
+  <ClosetStudio doors={true} client:load />
+  <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
+    <article class="surface-card space-y-4 p-5">
+      <h2 class="text-lg font-bold">Two sliding panels for a 72 × 84 inch opening</h2>
+      <p>For a 72 inch finished opening with no jamb gaps and a one inch overlap, divide 73 inches by two. Each door is 36.5 inches wide. With a total track deduction of 1.5 inches, the example slab is 82.5 inches high.</p>
+      <p>Sliding one outer door behind or in front of the adjacent leaf exposes up to 35.5 inches in this example. The diagram shows one moving leaf and two parallel tracks. Verify actual stops and handles with the chosen kit.</p>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold underline">
+        <a href="/tools/closet-planner">Design the closet interior</a>
+        <a href="/tools/cabinet-door-calculator">Size hinged doors</a>
+        <a href="/tools/sheet-cut-optimizer">Optimize sheet cuts</a>
+      </nav>
+    </article>
+    <article class="surface-card space-y-3 p-5">
+      <h2 class="text-lg font-bold">Measurements and layout</h2>
+      {faqs.map(({q, a}) => <div><h3 class="font-semibold">{q}</h3><p class="mt-1 text-sm">{a}</p></div>)}
+    </article>
+  </section>
+</WorkspaceLayout>

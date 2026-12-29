@@ -1,0 +1,47 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import FrontStudio from "../../components/studio/FrontStudio.svelte";
+
+const path = "/tools/cabinet-door-calculator";
+const title = "Cabinet Door Size Calculator for Slab & Shaker Doors";
+const summary = "Measure a cabinet opening and compare inset or overlay doors. Preview a single door or pair, size Shaker rails and stiles, and open a cutting diagram.";
+const faqs = [
+  { q: "How do I measure for double cabinet doors?",
+    a: "Measure the clear opening across the top, middle and bottom. Check the height at both sides. For a pair covering one opening, add the two outside overlays to the width, subtract the center gap once and divide by two. Measure openings separated by a center post individually." },
+  { q: "How do I measure for inset cabinet doors?",
+    a: "Measure inside the frame. Subtract the outside gaps on both edges from each opening dimension. For a pair, also deduct the middle gap from the remaining width before dividing." },
+  { q: "How do I measure for full overlay cabinet doors?",
+    a: "Mark the closed door edge on the frame, open the door and measure from the opening edge to the mark. Use the actual overlap on your hardware. This calculator assumes the same overlay on all four outside edges. Check hinge travel next to walls and adjacent doors." },
+  { q: "How are Shaker door rails and stiles calculated?",
+    a: "Stiles run the full height. Subtract both stile widths from the door width and add the rail tongue at each end. The panel extends into each groove by the net insertion you enter. This model uses equal rail and stile widths." },
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Cabinetry & Millwork" heading={title} subtitle={summary} jsonLd={schema}>
+  <FrontStudio mode="door" client:load />
+  <section slot="below-fold" class="grid gap-5 lg:grid-cols-2">
+    <article class="surface-card space-y-4 p-5">
+      <h2 class="text-lg font-bold">A pair of doors for a 30 × 30 inch opening</h2>
+      <p>With a 1/2 inch overlay on each outside edge, the doors span 31 inches. Deduct a 1/8 inch meeting gap and split the remainder. Each door measures 15 7/16 × 31 inches.</p>
+      <p>For a Shaker frame with 2 1/4 inch stiles and 3/8 inch tongues, cut four rails at 11 11/16 inches and four stiles at 31 inches. Check material thickness, panel movement and hinge clearances before cutting.</p>
+      <nav class="flex flex-wrap gap-3 text-sm font-semibold underline">
+        <a href="/tools/cabinet-box-generator">Build a cabinet</a>
+        <a href="/tools/sliding-closet-door-calculator">Size sliding closet doors</a>
+        <a href="/tools/drawer-box-calculator">Plan drawer fronts</a>
+        <a href="/tools/sheet-cut-optimizer">Optimize a cut list</a>
+      </nav>
+    </article>
+    <article class="surface-card space-y-3 p-5">
+      <h2 class="text-lg font-bold">Measuring and cutting</h2>
+      {faqs.map(({q, a}) => <div><h3 class="font-semibold">{q}</h3><p class="mt-1 text-sm">{a}</p></div>)}
+    </article>
+  </section>
+</WorkspaceLayout>

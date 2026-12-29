@@ -1,0 +1,7 @@
+---
+import EmbedLayout from "../../layouts/EmbedLayout.astro";
+import ClosetStudio from "../../components/studio/ClosetStudio.svelte";
+---
+<EmbedLayout title="3D Closet Planner | Wardrobe, Shelf & Rod Spacing" sourcePath="/tools/closet-planner">
+  <ClosetStudio doors={false} client:load />
+</EmbedLayout>
