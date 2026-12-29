@@ -26,6 +26,7 @@
   } from "@lucide/svelte";
   import {
     calculatePanelCutLayout,
+    wallPanelList, panelGridYield, offcutYield, MM_PER_INCH, MM_PER_FOOT,
     comparePanelGrainRotation,
     computeWorkshopQuoteDiff,
     computeWorkshopSheetQuote,
@@ -361,12 +362,44 @@
     getRetailerLinks(
       market,
       market === "us"
-        ? "3/4 plywood 4x8 sheet"
+        ? stockPresetId === "us-osb-4x8" ? "4x8 OSB sheet"
+          : stockPresetId === "us-mdf-49x97" ? "49x97 MDF panel"
+          : activeStockPreset.label
         : market === "uk"
           ? "18mm plywood sheet 2440x1220"
           : "Multiplex Platte 2500x1250",
     ),
   );
+
+  let wallWidth = $state(10 * MM_PER_FOOT);
+  let wallHeight = $state(8 * MM_PER_FOOT);
+  let wallMaterial = $state<"OSB" | "Plywood">("OSB");
+  const wallParts = $derived(wallPanelList(wallWidth, wallHeight, wallMaterial));
+  const wallCount = $derived(wallParts.reduce((sum, p) => sum + p.quantity, 0));
+
+  function replaceProject(stockId: string, rows: SheetPartRow[]) {
+    selectStockPreset(stockId);
+    edgeTrimMm = 0;
+    allowRotation = false;
+    customUnitPrice = null;
+    parts = rows.map(row => ({ ...row, edgeBanding: row.edgeBanding ?? "none" }));
+    checkedPieceIds = new Set();
+  }
+
+  function shelves(width: number, mdf: boolean) {
+    replaceProject(mdf ? "us-mdf-49x97" : "us-ply-4x8", [{
+      id: "shelf", label: mdf ? "MDF shelf" : "Plywood shelf",
+      widthMm: width * MM_PER_INCH, heightMm: 30 * MM_PER_INCH,
+      quantity: 12, canRotate: true, edgeBanding: "two_long",
+    }]);
+  }
+
+  let extraWidth = $state(12 * MM_PER_INCH);
+  let extraLength = $state(30 * MM_PER_INCH);
+  let rotateExtra = $state(false);
+  const extraFits = $derived(offcutYield(result, extraWidth, extraLength, rotateExtra));
+  const bestOffcut = $derived(result.reusableOffcuts.reduce<(typeof result.reusableOffcuts)[number] | undefined>(
+    (best, r) => !best || r.widthMm * r.heightMm > best.widthMm * best.heightMm ? r : best, undefined));
 
   function loadStarter(starterId: string) {
     const starter = startersForMarket.find((s) => s.id === starterId) ?? startersForMarket[0];
@@ -685,6 +718,83 @@
         {/if}
       </div>
     </div>
+
+    {#if market === "us"}
+      <details class="space-y-3 rounded-xl border border-[var(--border-structural)] p-3 text-xs">
+        <summary class="cursor-pointer text-sm font-bold">OSB walls &amp; plywood shelf cut lists</summary>
+        <p>Loading a project replaces your list and stock settings. The examples use a 1/8″ kerf and no edge trim.</p>
+        <fieldset class="space-y-2">
+          <legend class="font-bold">One wall · vertical 4×8 sheets</legend>
+          <div class="mt-2 flex gap-2">
+            {#each ["OSB", "Plywood"] as material}
+              <button type="button" class="cut-choice" aria-pressed={wallMaterial === material}
+                onclick={() => wallMaterial = material === "OSB" ? "OSB" : "Plywood"}>{material}</button>
+            {/each}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <SmartDimensionInput label="Wall width" bind:valueMm={wallWidth} {unitSystem}
+              defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={300} maxMm={30000} />
+            <SmartDimensionInput label="Wall height" bind:valueMm={wallHeight} {unitSystem}
+              defaultBareUnit={unitSystem === "metric" ? "m" : "ft"} minMm={300} maxMm={8 * MM_PER_FOOT} />
+          </div>
+          <p>Blank panels only. Excludes openings, joint gaps and framing adjustments.</p>
+          <button type="button" class="cut-choice" disabled={!wallCount}
+            onclick={() => replaceProject(wallMaterial === "OSB" ? "us-osb-4x8" : "us-ply-4x8", wallParts)}>
+            Load {wallCount} {wallMaterial} {wallCount === 1 ? "panel" : "panels"}
+          </button>
+        </fieldset>
+        <fieldset>
+          <legend class="font-bold">12 shelves · 30″ long · two long edges banded</legend>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button type="button" class="cut-choice" onclick={() => shelves(12, false)}>12″ plywood</button>
+            <button type="button" class="cut-choice" onclick={() => shelves(11.875, false)}>11⅞″ plywood</button>
+            <button type="button" class="cut-choice" onclick={() => shelves(12, true)}>12″ MDF</button>
+          </div>
+          <p class="mt-2">Compare 48×96″ plywood with 49×97″ MDF. Only reduce shelf depth if your design allows it.</p>
+        </fieldset>
+      </details>
+    {/if}
+
+    <section aria-label="Sheet yield" class="space-y-2 text-xs" aria-live="polite">
+      <h3 class="text-sm font-bold">Sheet yield &amp; reusable cuts</h3>
+      {#if isOptimizing}
+        <p>Updating layout…</p>
+      {:else if incomplete}
+        <p>Resolve unplaced parts before ordering sheets.</p>
+      {:else}
+        <strong>{result.totalPieces} parts · {result.totalSheets} {result.totalSheets === 1 ? "sheet" : "sheets"} · {result.wastePercent}% waste</strong>
+        <p>Per sheet if cut alone in a uniform grid, including kerf and trim</p>
+        {#each result.input.parts.filter(p => p.quantity > 0) as part}
+          {@const grid = panelGridYield(result.input, part)}
+          <p class="break-words">{part.label} · {grid.across} across × {grid.down} down = {grid.count}{grid.rotated ? " (rotated)" : ""}</p>
+        {/each}
+        {#if bestOffcut}
+          <p>Largest reusable offcut · Sheet {bestOffcut.sheetIndex} · {formatMm(bestOffcut.widthMm, unitSystem)} × {formatMm(bestOffcut.heightMm, unitSystem)}</p>
+          <details class="space-y-2">
+            <summary class="cursor-pointer font-semibold">Can I cut extra parts from the offcuts?</summary>
+            <div class="grid grid-cols-2 gap-2">
+              <SmartDimensionInput label="Extra width" bind:valueMm={extraWidth} {unitSystem}
+                defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={1} maxMm={10000} />
+              <SmartDimensionInput label="Extra length" bind:valueMm={extraLength} {unitSystem}
+                defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={1} maxMm={10000} />
+            </div>
+            <label class="flex items-center gap-2"><input type="checkbox" bind:checked={rotateExtra} /> Allow rotation for extra parts</label>
+            <strong class="block">{extraFits.reduce((n, fit) => n + fit.count, 0)} extra pieces · preview only</strong>
+            <p>Uses reusable rectangles and the current blade kerf. Your cut list stays unchanged.</p>
+            <ul class="max-h-32 overflow-auto">
+              {#each extraFits as fit}
+                <li>{fit.id} · {fit.across} × {fit.down} = {fit.count}{fit.rotated ? " rotated" : ""}</li>
+              {/each}
+            </ul>
+          </details>
+        {:else}
+          <p>No offcut meets your reuse threshold.</p>
+        {/if}
+        {#if workshopQuote.edgeBandingMeters > 0}
+          <p>Edge banding · {formatLinear(workshopQuote.edgeBandingMeters, unitSystem)}</p>
+        {/if}
+      {/if}
+    </section>
 
     <!-- Stock Sheet Config -->
     <div class="space-y-3 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-subtle)]/55 p-3.5">
@@ -1457,6 +1567,10 @@
                       stroke-width={Math.max(2, result.input.stockWidthMm * 0.0025)}
                       stroke-dasharray="18 10"
                     />
+                    <text x={offcut.xMm + offcut.widthMm / 2} y={offcut.yMm + offcut.heightMm / 2}
+                      text-anchor="middle" dominant-baseline="middle"
+                      font-size={Math.min(offcut.widthMm / 7, offcut.heightMm / 3, result.input.stockWidthMm * 0.028)}
+                      class="fill-[#166534] dark:fill-[#86efac]">{offcut.id}</text>
                   {/if}
                 {/each}
 
@@ -1615,3 +1729,15 @@
   marketStandard={market}
   theme={regionStore.theme}
 />
+<style>
+  .cut-choice {
+    border: 1px solid var(--border-structural);
+    padding: 0.6rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+  }
+  .cut-choice:hover, .cut-choice[aria-pressed="true"] {
+    background: var(--accent-blueprint);
+    color: var(--accent-blueprint-fg);
+  }
+</style>

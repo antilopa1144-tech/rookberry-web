@@ -1,6 +1,6 @@
 import { decodeShareState } from "../src/share/codec";
 import { describe, expect, it } from "vitest";
-import { CABINET_BOX_PRESETS, computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
+import { compareCabinetBatch, CABINET_BOX_PRESETS, computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
 
 describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
   it("computes accurate butt-joint US bookshelf carcass, shelves, toe-kick & rabbet back", () => {
@@ -91,4 +91,26 @@ it("sends a 30-inch base cabinet and its back to separate optimizer jobs", () =>
     }));
   }
   expect(computeCabinetBox({ ...input, backStyle: "none" }).backOptimizerHref).toBeNull();
+});
+
+describe("combined cabinet cut lists", () => {
+  it.each([1, 2, 3, 4] as const)("hands off %i matching units with separate backs", (n) => {
+    const box = computeCabinetBox(createDefaultCabinetBoxInput("us", "imperial_frac"));
+    const batch = compareCabinetBatch(box, n);
+    expect(batch.incomplete).toBe(false);
+    expect(batch.separate).toBe(box.carcassNesting.totalSheets * n);
+    expect(batch.bandingM).toBeCloseTo(box.totalEdgeBandingMeters * n);
+    expect(batch.rolls).toBe(Math.ceil(batch.bandingM * 1.15 / 7.62));
+    for (const [url, original] of [[batch.mainHref, box.carcassParts], [batch.backHref!, box.backParts]] as const) {
+      const decoded = decodeShareState<{ parts: typeof box.carcassParts }>(url.split("?s=")[1]!)!;
+      expect(decoded.parts).toHaveLength(original.length);
+      original.forEach((p, i) => expect(decoded.parts[i]).toMatchObject({
+        id: p.id, quantity: p.quantity * n, canRotate: p.canRotate, edgeBanding: p.edgeBanding,
+      }));
+    }
+  });
+  it("omits a back group for open cabinets", () => {
+    const box = computeCabinetBox({ ...createDefaultCabinetBoxInput("us", "imperial_frac"), backStyle: "none" });
+    expect(compareCabinetBatch(box, 2)).toMatchObject({ backSheets: 0, backHref: null });
+  });
 });

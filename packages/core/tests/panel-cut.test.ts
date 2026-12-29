@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculatePanelCutLayout,
-  comparePanelGrainRotation,
+  comparePanelGrainRotation, panelGridYield, wallPanelList, offcutYield,
   PANEL_STOCK_PRESETS,
 } from "../src/layouts/panel-cut";
 import { MM_PER_FOOT, MM_PER_INCH } from "../src/units/dimension";
@@ -181,5 +181,42 @@ describe("calculatePanelCutLayout", () => {
     expect(res.baselineSheets).toBeGreaterThanOrEqual(res.totalSheets);
     expect(res.sheetsSavedVsBaseline).toBe(res.baselineSheets - res.totalSheets);
     expect(elapsedMs).toBeLessThan(250);
+  });
+});
+
+describe("US sheet projects", () => {
+  const stock = { stockWidthMm: 1219.2, stockHeightMm: 2438.4, kerfMm: 3.175,
+    allowRotation: false, edgeTrimMm: 0, minReusableOffcutMm: 304.8 };
+
+  it.each([[48, 12, 9, 2], [48, 11.875, 12, 1], [49, 12, 12, 1]])(
+    "fits shelf grids on %i inch stock at %f depth", (width, depth, yieldCount, sheets) => {
+      const part = { id: "s", label: "Shelf", quantity: 12, widthMm: depth * MM_PER_INCH, heightMm: 30 * MM_PER_INCH };
+      const job = { ...stock, parts: [part], stockWidthMm: width * MM_PER_INCH, stockHeightMm: (width + 48) * MM_PER_INCH };
+      expect(panelGridYield(job, part).count).toBe(yieldCount);
+      const plan = calculatePanelCutLayout(job);
+      expect(plan.totalSheets).toBe(sheets);
+      expect(plan.totalPieces).toBe(12);
+      expect(plan.unplacedParts).toHaveLength(0);
+    });
+
+  it("uses end rip dimensions after kerf for a blank wall", () => {
+    const parts = wallPanelList(3048, 2438.4, "OSB");
+    const plan = calculatePanelCutLayout({ ...stock, parts });
+    expect(plan.totalSheets).toBe(3);
+    expect(offcutYield(plan, 12 * MM_PER_INCH, 30 * MM_PER_INCH, false)[0]?.count).toBe(3);
+    expect(offcutYield(plan, 30 * MM_PER_INCH, 12 * MM_PER_INCH, false)).toHaveLength(0);
+    expect(offcutYield(plan, 30 * MM_PER_INCH, 12 * MM_PER_INCH, true)[0]?.count).toBe(3);
+    expect(offcutYield(plan, NaN, 300, true)).toHaveLength(0);
+    expect(plan.reusableOffcuts[0]?.widthMm).toBeCloseTo(23.875 * MM_PER_INCH);
+    expect(wallPanelList(3657.6, 2438.4, "Plywood")).toHaveLength(1);
+    expect(wallPanelList(3048, 2500, "OSB")).toHaveLength(0);
+  });
+
+  it("respects rotation locks and trim in single-part yields", () => {
+    const part = { id: "a", label: "Wide", widthMm: 1500, heightMm: 600, quantity: 1 };
+    const job = { ...stock, parts: [part], allowRotation: true };
+    expect(panelGridYield(job, part).count).toBe(2);
+    expect(panelGridYield(job, { ...part, canRotate: false }).count).toBe(0);
+    expect(panelGridYield({ ...job, edgeTrimMm: 15 }, part).count).toBe(1);
   });
 });

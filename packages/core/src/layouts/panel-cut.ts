@@ -153,6 +153,16 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
       minReusableOffcutMm: 304.8,
       unitPrice: 0,
     },
+    {
+      id: "us-osb-4x8",
+      label: '4×8 ft OSB (48" × 96")',
+      shortLabel: "4×8 ft OSB",
+      widthMm: 4 * MM_PER_FOOT,
+      heightMm: 8 * MM_PER_FOOT,
+      kerfMm: MM_PER_INCH / 8,
+      minReusableOffcutMm: MM_PER_FOOT,
+      unitPrice: 0,
+    },
   ],
   uk: [
     {
@@ -219,6 +229,48 @@ export const PANEL_STOCK_PRESETS: Record<MarketStandard, PanelStockPreset[]> = {
     },
   ],
 };
+
+/** Blank vertical panels for one rectangular wall. No openings or joint gaps. */
+export function wallPanelList(widthMm: number, heightMm: number, material: "OSB" | "Plywood"): PanelCutPartInput[] {
+  const panel = 4 * MM_PER_FOOT;
+  if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm) ||
+      widthMm < 1 || heightMm < 1 || heightMm > 2 * panel || widthMm > 100 * panel) return [];
+  const count = purchaseCeil(widthMm / panel);
+  const last = widthMm - (count - 1) * panel;
+  const full = Math.abs(last - panel) < 1e-8 ? count : count - 1;
+  const rows: PanelCutPartInput[] = [];
+  if (full) rows.push({ id: "wall-full", label: material + " wall panel", widthMm: panel, heightMm, quantity: full, canRotate: false });
+  if (full < count) rows.push({ id: "wall-end", label: material + " end panel", widthMm: last, heightMm, quantity: 1, canRotate: false });
+  return rows;
+}
+
+/** Uniform rows, one orientation per grid. Only internal cuts consume kerf. */
+export function panelGridYield(input: PanelCutInput, part: PanelCutPartInput) {
+  const { stockWidthMm, stockHeightMm, edgeTrimMm, kerfMm } = input;
+  const fit = (span: number, size: number) => Math.max(0,
+    Math.floor((span - 2 * edgeTrimMm + kerfMm + 1e-9) / (size + kerfMm)));
+  function grid(width: number, height: number, rotated: boolean) {
+    const across = fit(stockWidthMm, width);
+    const down = fit(stockHeightMm, height);
+    return { across, down, rotated, count: across * down };
+  }
+  const straight = grid(part.widthMm, part.heightMm, false);
+  if (!input.allowRotation || part.canRotate === false) return straight;
+  const rotated = grid(part.heightMm, part.widthMm, true);
+  return rotated.count > straight.count ? rotated : straight;
+}
+
+/** Offcuts are already inside the trimmed sheet. Keep their grain axes. */
+export function offcutYield(plan: PanelCutResult, widthMm: number, heightMm: number, allowRotation: boolean) {
+  if (plan.unplacedParts.length || !Number.isFinite(widthMm) || !Number.isFinite(heightMm) ||
+      widthMm < 1 || heightMm < 1) return [];
+  const sample = { id: "extra", label: "Extra part", widthMm, heightMm, quantity: 1 };
+  return plan.reusableOffcuts.map(r => ({
+    id: r.id, sheet: r.sheetIndex,
+    ...panelGridYield({ ...plan.input, stockWidthMm: r.widthMm, stockHeightMm: r.heightMm,
+      allowRotation, edgeTrimMm: 0 }, sample),
+  })).filter(fit => fit.count > 0);
+}
 
 export const PANEL_CUT_STARTERS: Record<MarketStandard, PanelCutStarter[]> = {
   us: [

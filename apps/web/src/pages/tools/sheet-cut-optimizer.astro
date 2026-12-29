@@ -32,6 +32,18 @@ const workbenchHref = `${canonicalPath}?s=${encodeURIComponent(encodeShareState(
 
 const faqs = [
   {
+    q: "How many sheets of OSB do I need for a 10 by 8 ft wall?",
+    a: "For a blank wall, two upright 4×8 panels and one 2×8 end panel take three sheets. Load the wall in the OSB tool to see the last rip and remaining strip after kerf. Check actual sheet dimensions, openings and joint allowances separately.",
+  },
+  {
+    q: "How many 12 by 30 inch shelves fit on a plywood sheet?",
+    a: "With a 1/8 inch kerf, no trim and rotation off, a 48×96 inch sheet fits three across by three down. At 11-7/8 inches deep, four fit across for twelve shelves. A 49×97 inch MDF sheet also fits twelve at the original 12 inch depth.",
+  },
+  {
+    q: "How do I read a plywood cutting diagram?",
+    a: "Find the sheet number, then match the part labels to the cut list. The yield grid treats each part separately. Use the combined diagram for mixed sizes and check the largest reusable rectangle before buying more stock.",
+  },
+  {
     q: "What standard plywood and MDF sheet sizes are supported?",
     a: "Rookberry includes US 4×8 ft (48\" × 96\"), 5×5 ft Baltic Birch, 49\"×97\" MDF, UK 2440×1220 mm & 2400×1200 mm OSB3, and EU DIN 2500×1250 mm & 2800×2070 mm furniture board presets — or type any custom sheet size.",
   },
@@ -76,8 +88,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`4×8 Plywood Cut Calculator & Sheet Optimizer — ${SITE_CONFIG.name}`}
-  description="Lay out parts on 4×8 plywood, MDF, or custom sheets. See cuts, saw kerf, grain direction, and reusable offcuts. Load a workbench cut list or paste your own."
+  title={`4×8 Plywood Cut List Calculator & OSB Sheet Optimizer — ${SITE_CONFIG.name}`}
+  description="Build a plywood cutting diagram, count OSB wall panels or compare MDF shelf layouts. Check sheet yield, blade kerf, grain direction and reusable offcuts."
   canonicalPath={canonicalPath}
   discipline="2D Panel Nesting"
   heading="2D Plywood & Sheet Cut Optimizer"

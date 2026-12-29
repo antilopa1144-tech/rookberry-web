@@ -550,31 +550,8 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     })),
   });
 
-  const optimizerHref = (parts: typeof carcassParts) => {
-    const sharePayload = {
-      v: 1,
-      market: input.marketStandard,
-      stockPresetId: stockPreset.id,
-      stockWidthMm: stockPreset.widthMm,
-      stockHeightMm: stockPreset.heightMm,
-      kerfMm: stockPreset.kerfMm,
-      edgeTrimMm: 0,
-      minReusableOffcutMm: stockPreset.minReusableOffcutMm,
-      allowRotation: true,
-      parts: parts.map((p) => ({
-        id: p.id,
-        label: p.label,
-        widthMm: p.widthMm,
-        heightMm: p.heightMm,
-        quantity: p.quantity,
-        canRotate: p.canRotate,
-        edgeBanding: p.edgeBanding,
-      })),
-    };
-    return `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
-  };
-  const sheetOptimizerHref = optimizerHref(carcassParts);
-  const backOptimizerHref = backParts.length ? optimizerHref(backParts) : null;
+  const sheetOptimizerHref = optimizerHref(input.marketStandard, carcassParts);
+  const backOptimizerHref = backParts.length ? optimizerHref(input.marketStandard, backParts) : null;
 
   const hingeStyle: CabinetHingeStyle = input.hingeStyle ?? "soft_close";
   const doorsCount = input.includeDoors ? Math.max(1, Math.min(4, Math.round(input.doorCount))) : 0;
@@ -702,5 +679,49 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     hardwareMaterials,
     sheetOptimizerHref,
     backOptimizerHref,
+  };
+}
+
+function optimizerHref(market: MarketStandard, parts: CabinetGeneratedPart[]) {
+    const stockPreset = PANEL_STOCK_PRESETS[market][0]!;
+    const sharePayload = {
+      v: 1,
+      market,
+      stockPresetId: stockPreset.id,
+      stockWidthMm: stockPreset.widthMm,
+      stockHeightMm: stockPreset.heightMm,
+      kerfMm: stockPreset.kerfMm,
+      edgeTrimMm: 0,
+      minReusableOffcutMm: stockPreset.minReusableOffcutMm,
+      allowRotation: true,
+      parts: parts.map((p) => ({
+        id: p.id,
+        label: p.label,
+        widthMm: p.widthMm,
+        heightMm: p.heightMm,
+        quantity: p.quantity,
+        canRotate: p.canRotate,
+        edgeBanding: p.edgeBanding,
+      })),
+    };
+    return `/tools/sheet-cut-optimizer?s=${encodeShareState(sharePayload)}`;
+}
+
+/** Keep thin backs on separate stock and preserve the original grain locks. */
+export function compareCabinetBatch(box: CabinetBoxResult, quantity: 1 | 2 | 3 | 4) {
+  const repeat = (parts: CabinetGeneratedPart[]) => parts.map(p => ({ ...p, quantity: p.quantity * quantity }));
+  const main = repeat(box.carcassParts);
+  const backs = repeat(box.backParts);
+  const nest = (parts: CabinetGeneratedPart[]) => calculatePanelCutLayout({ ...box.carcassNesting.input, parts });
+  const combined = nest(main);
+  const back = backs.length ? nest(backs) : null;
+  const separate = box.carcassNesting.totalSheets * quantity;
+  const bandingM = box.totalEdgeBandingMeters * quantity;
+  return {
+    mainSheets: combined.totalSheets, backSheets: back?.totalSheets ?? 0, separate,
+    incomplete: Boolean(combined.unplacedParts.length || back?.unplacedParts.length),
+    bandingM, rolls: purchaseCeil(bandingM * 1.15 / box.hardware.edgeBandingRollLengthM),
+    mainHref: optimizerHref(box.input.marketStandard, main),
+    backHref: backs.length ? optimizerHref(box.input.marketStandard, backs) : null,
   };
 }

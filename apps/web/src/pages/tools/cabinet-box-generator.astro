@@ -7,6 +7,14 @@ const pageUrl = `${SITE_CONFIG.url}/tools/cabinet-box-generator`;
 
 const faqs = [
   {
+    q: "How much plywood do I need for cabinets?",
+    a: "Set the outside dimensions, shelves and doors, then choose one to four identical units. The calculator nests the main parts together and counts thin backs separately. Compare the combined sheet count with cutting one cabinet at a time.",
+  },
+  {
+    q: "How much edge banding should I buy?",
+    a: "The calculator adds the selected edges across all matching units, includes 15% extra and rounds up to full rolls. Open the combined cut list to change individual edge selections.",
+  },
+  {
     q: "How does the cabinet generator account for plywood thickness and dado grooves?",
     a: "In butt-joint mode, horizontal panels (top, bottom, stretchers) deduct 2× material thickness from the exterior width so they fit cleanly between full-height sides. In dado mode, 2× dado depth is added back so panels seat into both side grooves without changing the exterior width.",
   },
@@ -47,8 +55,8 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Cabinet & Bookshelf Box Cut-List Generator (2D Nesting & DXF) — ${SITE_CONFIG.name}`}
-  description="Generate exact plywood cut lists for bookshelves, base cabinets, wall uppers, and credenzas with butt or dado joinery, toe kick, overlay doors, CNC DXF export, and 1-click 2D sheet nesting."
+  title={`Cabinet Plywood Calculator & Bookshelf Cut List Generator — ${SITE_CONFIG.name}`}
+  description="Estimate plywood sheets and edge banding for one to four matching cabinets. Generate separate cut lists for the main panels and thin backs, with 2D nesting and DXF."
   canonicalPath="/tools/cabinet-box-generator"
   discipline="Cabinetry & Millwork"
   heading="Cabinet & Bookshelf Cut-List Generator"

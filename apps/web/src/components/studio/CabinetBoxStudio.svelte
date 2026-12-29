@@ -16,7 +16,7 @@
   } from "@kerfkit/core";
   import {
     CABINET_BOX_PRESETS,
-    computeCabinetBox,
+    computeCabinetBox, compareCabinetBatch,
     createDefaultCabinetBoxInput,
     formatLinear,
     formatMm,
@@ -50,6 +50,8 @@
   });
 
   const result = $derived(computeCabinetBox(effectiveInput));
+  let batchSize = $state<1 | 2 | 3 | 4>(2);
+  const batch = $derived(compareCabinetBatch(result, batchSize));
 
   // Scaled orthographic front + side SVG elevation geometry
   const elevationSvg = $derived.by(() => {
@@ -635,6 +637,31 @@
 
   <!-- LEFT ESTIMATE & GENERATED CUT LIST -->
   <section id="estimate" class="studio-output room-estimate space-y-6" aria-label="Generated cabinet cut list">
+    <section aria-label="Cabinet plywood comparison" class="space-y-3 rounded-xl border border-[var(--border-structural)] p-3 text-xs">
+      <h3 class="text-sm font-bold">Plywood for matching cabinets</h3>
+      <p>Compare a shared cut list with cutting each unit separately. The standard estimate and exports below cover one unit.</p>
+      <div class="flex flex-wrap gap-2">
+        {#each [1, 2, 3, 4] as count}
+          <button type="button" class="rounded-lg border border-[var(--border-structural)] px-3 py-2 font-semibold aria-pressed:bg-[var(--accent-blueprint)] aria-pressed:text-[var(--accent-blueprint-fg)]"
+            aria-pressed={batchSize === count} onclick={() => batchSize = count as typeof batchSize}>
+            {count} {count === 1 ? "unit" : "units"}
+          </button>
+        {/each}
+      </div>
+      {#if batch.incomplete}
+        <p>Some parts do not fit. Adjust the cabinet dimensions before ordering.</p>
+      {:else}
+        <div class="space-y-1" aria-live="polite">
+          <strong>{result.totalCarcassPieces * batchSize} main parts · {batch.mainSheets} sheets together vs {batch.separate} separately</strong>
+          <p>Thin backs · {batch.backSheets} additional sheets</p>
+          <p>Edge banding · {formatLinear(batch.bandingM, unitSystem)} net · {batch.rolls} rolls of {formatLinear(result.hardware.edgeBandingRollLengthM, unitSystem)} with 15% extra</p>
+        </div>
+        <div class="flex flex-wrap gap-3 font-semibold underline">
+          <a href={batch.mainHref}>Open combined cut list</a>
+          {#if batch.backHref}<a href={batch.backHref}>Open thin backs separately</a>{/if}
+        </div>
+      {/if}
+    </section>
     <div class="surface-card space-y-4">
       <div class="studio-total">
         <div>
