@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { Box, DoorOpen, Eye, Layers, RotateCcw } from "@lucide/svelte";
-  import type { CabinetBoxInput } from "@kerfkit/core";
+  import { cabinetFrontGeometry, type CabinetBoxInput } from "@kerfkit/core";
   import { prefersReducedMotion } from "../../lib/three-studio";
 
   type CabinetFinish = "birch" | "walnut" | "white";
@@ -17,6 +17,8 @@
   let webglError = $state<string | null>(null);
   let cameraPreset = $state<"cutaway" | "front">("cutaway");
   let doorsOpen = $state(false);
+  let full = $state(false);
+  let slideLeft = $state(false);
   let exploded = $state(false);
   let finish = $state<CabinetFinish>("birch");
 
@@ -38,6 +40,9 @@
   let doorPivots: Array<{
     pivot: import("three").Group;
     openAngle: number;
+    origin: number;
+    travel: number;
+    right: boolean;
   }> = [];
   let explodeVal = 0;
   let doorVal = 0;
@@ -88,7 +93,7 @@
     ctx.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`;
     ctx.fillRect(0, 0, 512, 512);
 
-    const strength = pal === "white" ? 0.12 : 0.36;
+    const strength = pal === "white" ? 0.06 : 0.24;
     for (let x = 0; x < 512; x += 2) {
       const wave = Math.sin(x * 0.14) * 0.5 + (seededRand(x * 3.7) - 0.5) * 0.85;
       const t = Math.max(0, Math.min(1, 0.25 + wave * strength));
@@ -96,7 +101,14 @@
       const g = Math.round(base[1] * (1 - t) + grain[1] * t);
       const b = Math.round(base[2] * (1 - t) + grain[2] * t);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x, 0, 2, 512);
+      ctx.beginPath();
+      for (let y = 0; y <= 512; y += 8) {
+        const shift = Math.sin(y / 110 + x / 70)*3 + Math.sin(y / 25 + x / 40)*0.7;
+        ctx.lineTo(x + shift, y);
+      }
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
     }
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -169,14 +181,16 @@
     doorPivots = [];
 
     const { W, H, D, scale } = getBoxBounds();
-    const T = Math.max(0.014, (input.materialThicknessMm / 1000) * scale);
-    const toeH = Math.min(H * 0.28, (input.toeKickHeightMm / 1000) * scale);
+    const T = input.materialThicknessMm * scale / 1000;
+    const toeH = input.toeKickHeightMm * scale / 1000;
     const backT = input.backStyle === "none" ? 0 : Math.max(0.005, (input.backThicknessMm / 1000) * scale);
     const isTopOver = input.joinery === "top_over";
     const dividers = Math.max(0, Math.min(3, Math.round(input.dividerCount)));
     const shelvesPerBay = Math.max(0, Math.min(10, Math.round(input.shelfCount)));
-    const doorCount = input.includeDoors ? Math.max(1, Math.min(4, Math.round(input.doorCount))) : 0;
-    const reveal = Math.max(0.002, (input.doorRevealMm / 1000) * scale);
+    const front = cabinetFrontGeometry(input);
+    const doorCount = front.count;
+    const mm = scale / 1000;
+    const reveal = front.reveal * mm;
 
     const mainTex = createWoodTexture(THREE, finish);
     const edgeTex = createEdgeBandTexture(THREE, finish);
@@ -215,7 +229,7 @@
       offX: number,
       offY: number,
       offZ: number,
-      mat: import("three").Material = panelMat,
+      mat: import("three").Material | import("three").Material[] = panelMat,
     ) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
@@ -235,8 +249,8 @@
     const horizW = isTopOver ? W : Math.max(0.05, W - 2 * T);
 
     // 1. Left & Right Side Panels
-    addPart(T, sideH, D, -W / 2 + T / 2, sideY, 0, -0.22, 0, 0, edgeMat);
-    addPart(T, sideH, D, W / 2 - T / 2, sideY, 0, 0.22, 0, 0, edgeMat);
+    addPart(T, sideH, D, -W / 2 + T / 2, sideY, 0, -0.22, 0, 0, [panelMat,panelMat,edgeMat,edgeMat,edgeMat,edgeMat]);
+    addPart(T, sideH, D, W / 2 - T / 2, sideY, 0, 0.22, 0, 0, [panelMat,panelMat,edgeMat,edgeMat,edgeMat,edgeMat]);
 
     // 2. Bottom Panel
     const bottomY = toeH + T / 2;
@@ -244,7 +258,7 @@
 
     // 3. Top Panel OR Front/Rear Base Stretchers
     if (input.style === "base_cabinet") {
-      const stretcherD = Math.min(D * 0.35, 0.1 * scale);
+      const stretcherD = (input.marketStandard === "us" ? 101.6 : 100)*mm;
       addPart(horizW, T, stretcherD, 0, H - T / 2, D / 2 - stretcherD / 2, 0, 0.2, 0.06, panelMat);
       addPart(horizW, T, stretcherD, 0, H - T / 2, -D / 2 + stretcherD / 2, 0, 0.2, -0.06, panelMat);
     } else {
@@ -272,18 +286,18 @@
 
     for (let d = 1; d <= dividers; d++) {
       const dx = -W / 2 + T + d * bayW + (d - 0.5) * T;
-      addPart(T, innerClearH, innerDepth - 0.004, dx, innerBotY + innerClearH / 2, innerBackZ + (innerDepth - 0.004) / 2, 0, 0, 0.14, panelMat);
+      addPart(T, innerClearH, innerDepth - 2*mm, dx, innerBotY + innerClearH / 2, innerBackZ + (innerDepth - 2*mm) / 2, 0, 0, 0.14, panelMat);
     }
 
     // 6. Adjustable Shelves + Metallic 5mm Shelf Pins
-    const shelfD = Math.max(0.06, innerDepth - 0.012);
+    const shelfD = Math.max(0.06, innerDepth - 12*mm);
     const shelfZ = innerBackZ + shelfD / 2;
     const pinGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.014, 8);
     pinGeo.rotateZ(Math.PI / 2);
 
     for (let b = 0; b < bayCount; b++) {
       const bxCenter = -W / 2 + T + b * (bayW + T) + bayW / 2;
-      const shelfW = Math.max(0.04, bayW - 0.003);
+      const shelfW = Math.max(0.04, bayW - 2*mm);
       for (let s = 1; s <= shelvesPerBay; s++) {
         const sy = innerBotY + (innerClearH * s) / (shelvesPerBay + 1);
         addPart(shelfW, T, shelfD, bxCenter, sy, shelfZ, 0, 0, 0.18 + s * 0.03, panelMat);
@@ -307,31 +321,38 @@
     // 7. Back Panel (inset rabbet or overlay)
     if (input.backStyle !== "none") {
       const isOverlay = input.backStyle === "overlay";
-      const backW = isOverlay ? W - 0.004 : Math.max(0.05, W - 2 * T + 0.01);
-      const backH = isOverlay ? H - toeH - 0.004 : Math.max(0.06, H - toeH - 2 * T + 0.01);
-      const backY = toeH + (isOverlay ? backH / 2 + 0.002 : T + backH / 2 - 0.005);
+      const backW = isOverlay ? W - 2*mm : Math.max(0.05, W - 2 * T + 10*mm);
+      const backH = isOverlay ? H - toeH - 2*mm : Math.max(0.06, H - toeH - 2 * T + 10*mm);
+      const backY = toeH + (isOverlay ? backH / 2 + mm : T + backH / 2 - 5*mm);
       const backZ = isOverlay ? -D / 2 - backT / 2 : -D / 2 + backT / 2 + 0.002;
       addPart(backW, backH, backT, 0, backY, backZ, 0, 0, -0.26, backMat);
     }
 
     // 8. Frameless Overlay Doors (interactive hinge pivots + pulls + internal Euro hinge cups!)
     if (doorCount > 0) {
-      const doorW = Math.max(0.08, (W - (doorCount + 1) * reveal) / doorCount);
-      const doorH = Math.max(0.12, H - toeH - reveal * 2);
-      const doorY = toeH + reveal + doorH / 2;
-      const doorZ = D / 2 + T / 2 + 0.003;
+      const doorW = front.width * mm;
+      const doorH = front.height * mm;
+      const doorY = (H + toeH) / 2;
+      const doorZ = D / 2 + T / 2 + 3 * mm;
+      if (front.sliding) {
+        for (const sign of [-1, 1]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(front.span * mm, 5 * mm, 2*T + 10*mm), metalMat);
+          rail.position.set(0, doorY + sign * (doorH / 2 + 2.5 * mm), D / 2 + T + 5*mm);
+          cabinetRoot.add(rail);
+        }
+      }
       const cupGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.01, 16);
       cupGeo.rotateX(Math.PI / 2);
 
       for (let i = 0; i < doorCount; i++) {
         // Alternate hinges left/right so doors open outward naturally like real cabinetry
         const hingeOnRight = i % 2 === 1 && doorCount > 1;
-        const doorCenterX = -W / 2 + reveal + i * (doorW + reveal) + doorW / 2;
+        const doorCenterX = -W / 2 + reveal + i * (front.sliding ? front.travel * mm : doorW + reveal) + doorW / 2;
         const pivotX = hingeOnRight ? doorCenterX + doorW / 2 : doorCenterX - doorW / 2;
         const localCenterX = hingeOnRight ? -doorW / 2 : doorW / 2;
 
         const pivot = new THREE.Group();
-        pivot.position.set(pivotX, doorY, doorZ);
+        pivot.position.set(pivotX, doorY, doorZ + (front.sliding && i === 0 ? T + 4*mm : 0));
 
         const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, T), doorMat);
         doorMesh.position.set(localCenterX, 0, 0);
@@ -341,15 +362,15 @@
 
         // Brushed steel vertical bar pull on latch side of door
         const pullH = Math.min(doorH * 0.28, 0.16);
-        const pullX = hingeOnRight ? -doorW + 0.028 : doorW - 0.028;
+        const pullX = front.sliding ? (hingeOnRight ? -24 : 24)*mm : hingeOnRight ? -doorW + 0.028 : doorW - 0.028;
         const pullY = input.style === "wall_cabinet" ? -doorH / 2 + pullH / 2 + 0.035 : doorH / 2 - pullH / 2 - 0.035;
-        const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, pullH, 10), metalMat);
-        pull.position.set(pullX, pullY, T / 2 + 0.016);
+        const pull = new THREE.Mesh(front.sliding ? new THREE.BoxGeometry(16*mm, pullH, mm) : new THREE.CylinderGeometry(0.005, 0.005, pullH, 10), metalMat);
+        pull.position.set(pullX, front.sliding ? 0 : pullY, T / 2 + (front.sliding ? 0 : 0.016));
         pull.castShadow = true;
         pivot.add(pull);
 
         // Metallic 35 mm Euro Hinge Cups visible on the inside of the door when opened
-        const hingesN = doorH / Math.max(0.4, scale) <= 1.0 ? 2 : doorH / Math.max(0.4, scale) <= 1.6 ? 3 : 4;
+        const hingesN = front.sliding ? 0 : doorH / scale <= 1.0 ? 2 : doorH / scale <= 1.6 ? 3 : 4;
         const cupX = hingeOnRight ? -0.026 : 0.026;
         for (let h = 0; h < hingesN; h++) {
           const frac = h / (hingesN - 1);
@@ -362,14 +383,22 @@
         cabinetRoot.add(pivot);
         doorPivots.push({
           pivot,
-          openAngle: hingeOnRight ? (Math.PI * 0.48) : -(Math.PI * 0.48),
+          origin: pivotX, travel: front.travel * mm, right: hingeOnRight,
+          openAngle: front.sliding ? 0 : hingeOnRight ? (Math.PI * 0.48) : -(Math.PI * 0.48),
         });
         explodeTargets.push({
           obj: pivot,
-          base: new THREE.Vector3(pivotX, doorY, doorZ),
+          base: pivot.position.clone(),
           offset: new THREE.Vector3(0, 0, 0.34),
         });
       }
+    }
+  }
+
+  function poseDoors() {
+    for (const dp of doorPivots) {
+      dp.pivot.rotation.y = dp.openAngle * Math.abs(doorVal);
+      dp.pivot.position.x = dp.origin + dp.travel * (dp.right ? Math.min(0, doorVal) : Math.max(0, doorVal));
     }
   }
 
@@ -535,11 +564,12 @@
         camera.aspect = cw / ch;
         camera.updateProjectionMatrix();
         renderer.setSize(cw, ch);
+        flyToPreset(cameraPreset, true);
         renderer.render(scene, camera);
       });
       resizeObserver.observe(containerEl);
 
-      themeObserver = new MutationObserver(() => applySceneBackdrop());
+      themeObserver = new MutationObserver(() => { applySceneBackdrop(); if (renderer && scene && camera) renderer.render(scene, camera); });
       themeObserver.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ["class", "data-theme"],
@@ -548,15 +578,19 @@
       loading = false;
 
       let lastTime = performance.now();
+      let dirty = true;
+      controls.addEventListener("change", () => { dirty = true; });
       const renderLoop = (now: number) => {
         if (disposed) return;
         animFrameId = requestAnimationFrame(renderLoop);
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
 
+        if (!containerEl?.getClientRects().length || document.hidden) return;
         // Smooth Exploded View interpolation
         const expGoal = exploded ? 1 : 0;
         if (Math.abs(explodeVal - expGoal) > 0.001) {
+          dirty = true;
           explodeVal += (expGoal - explodeVal) * Math.min(1, dt * 8);
           for (const item of explodeTargets) {
             item.obj.position.copy(item.base).addScaledVector(item.offset, explodeVal);
@@ -564,15 +598,16 @@
         }
 
         // Smooth Door Open/Close hinge swing
-        const doorGoal = doorsOpen ? 1 : 0;
+        const doorGoal = doorsOpen ? (slideLeft && input.frontMode === "sliding" ? -1 : 1) : 0;
         if (Math.abs(doorVal - doorGoal) > 0.001) {
+          dirty = true;
           doorVal += (doorGoal - doorVal) * Math.min(1, dt * 8);
-          for (const dp of doorPivots) {
-            dp.pivot.rotation.y = dp.openAngle * doorVal;
-          }
+
         }
 
+        poseDoors();
         if (camAnimActive && camera && controls && camStartPos && camTargetPos && targetStart && targetEnd) {
+          dirty = true;
           camAnimT = Math.min(1, camAnimT + dt * 2.4);
           const ease = 1 - Math.pow(1 - camAnimT, 3);
           camera.position.lerpVectors(camStartPos, camTargetPos, ease);
@@ -583,7 +618,8 @@
         }
 
         controls?.update();
-        if (renderer && scene && camera) {
+        if (dirty && renderer && scene && camera) {
+          dirty = false;
           renderer.render(scene, camera);
         }
       };
@@ -605,7 +641,7 @@
     if (threeMod && cabinetRoot && !disposed) {
       buildCabinet();
       // Preserve current exploded/door state instantaneously on rebuild
-      if (exploded) {
+      if (untrack(() => exploded)) {
         explodeVal = 1;
         for (const item of explodeTargets) {
           item.obj.position.copy(item.base).addScaledVector(item.offset, 1);
@@ -613,13 +649,10 @@
       } else {
         explodeVal = 0;
       }
-      if (doorsOpen) {
-        doorVal = 1;
-        for (const dp of doorPivots) dp.pivot.rotation.y = dp.openAngle;
-      } else {
-        doorVal = 0;
-      }
-      flyToPreset(cameraPreset, true);
+      doorVal = untrack(() => doorsOpen ? (slideLeft && input.frontMode === "sliding" ? -1 : 1) : 0);
+      poseDoors();
+      flyToPreset(untrack(() => cameraPreset), true);
+      if (renderer && scene && camera) renderer.render(scene, camera);
     }
   });
 
@@ -642,7 +675,8 @@
   });
 </script>
 
-<div class="overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[#f4f5f7] dark:bg-[#181614]">
+<svelte:window onkeydown={e => { if (e.key === "Escape") full = false; }} />
+<div class:full class="model overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[#f4f5f7] dark:bg-[#181614]">
   <!-- Top Studio Toolbar -->
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
@@ -673,7 +707,13 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
-      {#if input.includeDoors}
+      <button type="button" class="px-2 font-semibold" onclick={() => full = !full}>{full ? "Exit full screen" : "Full screen"}</button>
+      {#if input.includeDoors && input.frontMode === "sliding"}
+        {#each ["Open left", "Closed", "Open right"] as name,i}
+          <button type="button" class="rounded-xl border px-2 aria-pressed:bg-amber-300 aria-pressed:text-black" aria-pressed={doorsOpen ? i === (slideLeft ? 2 : 0) : i === 1}
+            onclick={() => { slideLeft = i === 2; doorsOpen = i !== 1; }}>{name}</button>
+        {/each}
+      {:else if input.includeDoors}
         <button
           type="button"
           style="min-height:28px"
@@ -732,7 +772,7 @@
   </div>
 
   <!-- WebGL Canvas Container -->
-  <div class="relative h-[340px] w-full sm:h-[400px]">
+  <div class="stage relative h-[340px] w-full sm:h-[400px]">
     <div
       bind:this={containerEl}
       class="h-full w-full select-none cursor-grab active:cursor-grabbing"
@@ -763,13 +803,25 @@
         <span>{input.shelfCount} {input.shelfCount === 1 ? "shelf" : "shelves"}/bay</span>
         {#if input.includeDoors}
           <span>·</span>
-          <span>{input.doorCount} overlay door{input.doorCount === 1 ? "" : "s"}</span>
+          <span>{input.doorCount} {input.frontMode === "sliding" ? "sliding" : "overlay"} door{input.doorCount === 1 ? "" : "s"}</span>
         {/if}
       </div>
 
       <span class="hidden rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)]/85 px-2.5 py-1 text-[10px] text-[var(--text-secondary)] backdrop-blur-xs sm:inline">
-        Drag to orbit · Scroll to zoom
+        Drag to orbit · Pinch or scroll to zoom
       </span>
     </div>
   </div>
 </div>
+
+<style>
+  .model button {min-height:44px!important;min-width:44px}
+  .model .stage :global(canvas) {touch-action:none!important}
+  .model.full {position:fixed;inset:0;z-index:9999;margin:0!important;display:flex;flex-direction:column;overflow:auto}
+  .full .stage {flex:1;min-height:240px}
+  :global(body:has(.model.full)) {overflow:hidden}
+  @media (orientation:landscape) and (max-height:520px) {
+    .model.full {flex-direction:row}
+    .full > div:first-child {width:220px;overflow:auto}
+  }
+</style>

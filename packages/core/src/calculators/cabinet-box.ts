@@ -44,6 +44,9 @@ export interface CabinetBoxInput {
   backThicknessMm: number;
   /** Include frameless overlay doors */
   includeDoors: boolean;
+  frontMode?: "hinged" | "sliding";
+  overlapMm?: number;
+  trackDeductionMm?: number;
   /** Total door count when includeDoors is true (1, 2, 3, or 4) */
   doorCount: number;
   /** Gap/reveal between doors and edges in mm (default 3 mm / 1/8") */
@@ -346,6 +349,20 @@ function edgeLengthM(wMm: number, hMm: number, qty: number, preset: EdgeBandingP
   return (2 * (wMm + hMm) * qty) / 1000;
 }
 
+/** External two-track bypass system with equal leaves. */
+export function cabinetFrontGeometry(input: CabinetBoxInput) {
+  const sliding = input.includeDoors && input.frontMode === "sliding";
+  const reveal = Math.max(1, Math.min(10, input.doorRevealMm));
+  const kick = Math.max(0, Math.min(Math.floor(input.heightMm * 0.3), input.toeKickHeightMm));
+  const count = !input.includeDoors ? 0 : sliding ? 2 : Math.max(1, Math.min(4, Math.round(input.doorCount)));
+  const overlap = sliding ? Math.max(5, Math.min(80, input.overlapMm ?? 25)) : 0;
+  const deduction = sliding ? Math.max(0, Math.min(60, input.trackDeductionMm ?? 12)) : 0;
+  const span = input.widthMm - 2 * reveal;
+  const width = count ? (span + (count - 1) * (sliding ? overlap : -reveal)) / count : 0;
+  const height = input.heightMm - kick - 2 * reveal - deduction;
+  return { sliding, count, reveal, kick, overlap, deduction, span, width, height, travel: sliding ? span - width : 0 };
+}
+
 export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   const t = Math.max(9, Math.min(38, input.materialThicknessMm));
   const W = Math.max(250, Math.min(3000, input.widthMm));
@@ -353,8 +370,8 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   const D = Math.max(150, Math.min(1000, input.depthMm));
   const toeKick = Math.max(0, Math.min(Math.floor(H * 0.3), input.toeKickHeightMm));
   const dado = input.joinery === "dado" ? Math.max(2, Math.min(t * 0.5, input.dadoDepthMm)) : 0;
-  const dividers = Math.max(0, Math.min(3, Math.round(input.dividerCount)));
-  const shelvesPerBay = Math.max(0, Math.min(10, Math.round(input.shelfCount)));
+  const dividers = Math.max(0, Math.min(3, Math.round(input.dividerCount || 0)));
+  const shelvesPerBay = Math.max(0, Math.min(10, Math.round(input.shelfCount || 0)));
   const backThick = input.backStyle === "none" ? 0 : Math.max(3, Math.min(19, input.backThicknessMm));
   const reveal = Math.max(1, Math.min(10, input.doorRevealMm));
 
@@ -483,21 +500,19 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
     });
   }
 
-  // 7. Frameless Overlay Doors
+  const front = cabinetFrontGeometry({ ...input, widthMm: W, heightMm: H });
   if (input.includeDoors) {
-    const doors = Math.max(1, Math.min(4, Math.round(input.doorCount)));
-    const doorW = Math.max(100, (W - (doors + 1) * reveal) / doors);
-    const doorH = Math.max(150, H - toeKick - 2 * reveal);
+    const { count: doors, width: doorW, height: doorH } = front;
     carcassParts.push({
       id: "cab-doors",
-      label: "Overlay Door",
+      label: front.sliding ? "Bypass Door" : "Overlay Door",
       widthMm: round1(doorW),
       heightMm: round1(doorH),
       quantity: doors,
       canRotate: !input.lockGrainOnExterior,
       thicknessGroup: "carcass",
       edgeBanding: "all_four",
-      formulaNote: `${doors} frameless overlay door(s) with ${round1(reveal)} mm reveals`,
+      formulaNote: front.sliding ? `(${front.span} + ${front.overlap}) / 2 mm, track deduction ${front.deduction} mm` : `${doors} frameless overlay door(s) with ${round1(reveal)} mm reveals`,
     });
   }
 
@@ -554,10 +569,8 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   const backOptimizerHref = backParts.length ? optimizerHref(input.marketStandard, backParts) : null;
 
   const hingeStyle: CabinetHingeStyle = input.hingeStyle ?? "soft_close";
-  const doorsCount = input.includeDoors ? Math.max(1, Math.min(4, Math.round(input.doorCount))) : 0;
-  const doorHeightMm = Math.max(150, H - toeKick - 2 * reveal);
-  const hingesPerDoor =
-    doorsCount === 0 ? 0 : doorHeightMm <= 1000 ? 2 : doorHeightMm <= 1600 ? 3 : 4;
+  const doorsCount = front.count;
+  const hingesPerDoor = !doorsCount || front.sliding ? 0 : front.height <= 1000 ? 2 : front.height <= 1600 ? 3 : 4;
   const euroHinges = hingesPerDoor * doorsCount;
   const shelfPins = totalShelves * 4;
   const assemblyJoints = 4 + dividers * 2 + (toeKick > 0 ? 4 : 0);
@@ -606,18 +619,27 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
       affiliateQuery: "35mm soft close euro cabinet hinge",
     });
   }
+  if (front.sliding) {
+    hardwareMaterials.push({
+      id: "cab-bypass", category: "fasteners", name: "Face-mounted bypass kit for two panels",
+      subtitle: `Upper and lower tracks, each ${round1(front.span)} mm. Check panel weight and thickness.`,
+      exactQtyLabel: "1 set", purchaseCount: 1, purchaseUnitLabel: "kit",
+      packSizeLabel: "Tracks, guides, stops and rollers", defaultUnitPrice: 0,
+      affiliateQuery: "two door bypass cabinet track kit",
+    });
+  }
   if (doorPulls > 0) {
     hardwareMaterials.push({
       id: "cab-pulls",
       category: "finishing",
-      name: "Cabinet Bar Pulls / Handles (128 mm Center)",
-      subtitle: `Includes M4 machine mounting bolts`,
+      name: front.sliding ? "Flush recessed pulls" : "Cabinet Bar Pulls / Handles (128 mm Center)",
+      subtitle: front.sliding ? "Check clearance between panels" : `Includes M4 machine mounting bolts`,
       exactQtyLabel: `${doorPulls} pulls`,
       purchaseCount: doorPulls,
       purchaseUnitLabel: doorPulls === 1 ? "pull" : "pulls",
       packSizeLabel: "1 each",
       defaultUnitPrice: 0,
-      affiliateQuery: "128mm cabinet bar pull handle",
+      affiliateQuery: front.sliding ? "flush sliding door pulls" : "128mm cabinet bar pull handle",
     });
   }
   if (shelfPins > 0) {
@@ -666,7 +688,7 @@ export function computeCabinetBox(input: CabinetBoxInput): CabinetBoxResult {
   };
 
   return {
-    input: { ...input, hingeStyle },
+    input: { ...input, dividerCount: dividers, shelfCount: shelvesPerBay, widthMm: W, heightMm: H, depthMm: D, toeKickHeightMm: toeKick, materialThicknessMm: t, doorCount: front.count || input.doorCount, hingeStyle },
     carcassParts,
     backParts,
     allParts,
@@ -718,7 +740,7 @@ export function compareCabinetBatch(box: CabinetBoxResult, quantity: 1 | 2 | 3 |
   const separate = box.carcassNesting.totalSheets * quantity;
   const bandingM = box.totalEdgeBandingMeters * quantity;
   return {
-    mainSheets: combined.totalSheets, backSheets: back?.totalSheets ?? 0, separate,
+    back, mainSheets: combined.totalSheets, backSheets: back?.totalSheets ?? 0, separate,
     incomplete: Boolean(combined.unplacedParts.length || back?.unplacedParts.length),
     bandingM, rolls: purchaseCeil(bandingM * 1.15 / box.hardware.edgeBandingRollLengthM),
     mainHref: optimizerHref(box.input.marketStandard, main),

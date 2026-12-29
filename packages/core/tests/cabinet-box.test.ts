@@ -1,6 +1,6 @@
 import { decodeShareState } from "../src/share/codec";
 import { describe, expect, it } from "vitest";
-import { compareCabinetBatch, CABINET_BOX_PRESETS, computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
+import { cabinetFrontGeometry, compareCabinetBatch, CABINET_BOX_PRESETS, computeCabinetBox, createDefaultCabinetBoxInput, MM_PER_INCH } from "../src";
 
 describe("computeCabinetBox (Cabinet & Bookshelf Cut-List Generator)", () => {
   it("computes accurate butt-joint US bookshelf carcass, shelves, toe-kick & rabbet back", () => {
@@ -112,5 +112,32 @@ describe("combined cabinet cut lists", () => {
   it("omits a back group for open cabinets", () => {
     const box = computeCabinetBox({ ...createDefaultCabinetBoxInput("us", "imperial_frac"), backStyle: "none" });
     expect(compareCabinetBatch(box, 2)).toMatchObject({ backSheets: 0, backHref: null });
+  });
+});
+
+describe("kitchen fronts and sheet diagrams", () => {
+  const input = { ...createDefaultCabinetBoxInput("eu","metric"), widthMm: 900, heightMm: 800, depthMm: 560,
+    toeKickHeightMm: 100, doorRevealMm: 3, includeDoors: true, doorCount: 4, frontMode: "sliding" as const,
+    overlapMm: 26, trackDeductionMm: 14 };
+  it("uses the same two overlapping leaves in the renderer, optimizer and hardware list", () => {
+    const b = computeCabinetBox(input);
+    expect(cabinetFrontGeometry(b.input)).toMatchObject({width:460,height:680,count:2,travel:434,span:894});
+    expect(b.carcassParts.find(p=>p.id==="cab-doors")).toMatchObject({quantity:2,widthMm:460,heightMm:680});
+    expect(b.carcassNesting.sheets.flatMap(s=>s.placements).filter(p=>p.partId==="cab-doors")).toHaveLength(2);
+    expect(b.hardware).toMatchObject({euroHinges:0,doorPulls:2});
+    expect(b.hardwareMaterials.find(m=>m.id==="cab-bypass")?.purchaseCount).toBe(1);
+    expect(compareCabinetBatch(b,1).back?.sheets[0]?.placements[0]?.partId).toBe("cab-back");
+  });
+  it("drops bypass hardware and deductions for a hinged pair or open case", () => {
+    const hinged = computeCabinetBox({...input,frontMode:"hinged",doorCount:2});
+    expect(cabinetFrontGeometry(hinged.input)).toMatchObject({width:445.5,height:694,travel:0});
+    expect(hinged.hardware.euroHinges).toBe(4);
+    const open = computeCabinetBox({...input,includeDoors:false});
+    expect(open.hardwareMaterials.some(m=>["cab-pulls","cab-bypass","cab-euro-hinges"].includes(m.id))).toBe(false);
+  });
+  it("normalizes fractional counts before drawing arrays", () => {
+    const b = computeCabinetBox({...input,dividerCount:1.6,shelfCount:1.1});
+    expect(b.input).toMatchObject({dividerCount:2,shelfCount:1});
+    expect(b.hardware.shelfPins).toBe(12);
   });
 });

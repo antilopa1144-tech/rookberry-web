@@ -7,6 +7,10 @@ const pageUrl = `${SITE_CONFIG.url}/tools/cabinet-box-generator`;
 
 const faqs = [
   {
+    q: "How wide are two sliding kitchen cabinet doors?",
+    a: "For face-mounted bypass tracks, subtract both outside reveals from the case width, add one overlap and divide by two. A 36-inch case with two 1/8-inch reveals and 1 inch of overlap needs two 18 3/8-inch panels. Check the track kit for clearance and height deductions.",
+  },
+  {
     q: "How much plywood do I need for cabinets?",
     a: "Set the outside dimensions, shelves and doors, then choose one to four identical units. The calculator nests the main parts together and counts thin backs separately. Compare the combined sheet count with cutting one cabinet at a time.",
   },
@@ -36,7 +40,7 @@ const jsonLd = [
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Cabinet & Bookshelf Cut-List Generator",
+    name: "3D Kitchen Cabinet & Bookshelf Planner",
     applicationCategory: "UtilitiesApplication",
     operatingSystem: "Any",
     url: pageUrl,
@@ -55,12 +59,12 @@ const jsonLd = [
 ---
 
 <WorkspaceLayout
-  title={`Cabinet Plywood Calculator & Bookshelf Cut List Generator — ${SITE_CONFIG.name}`}
-  description="Estimate plywood sheets and edge banding for one to four matching cabinets. Generate separate cut lists for the main panels and thin backs, with 2D nesting and DXF."
+  title={`3D Kitchen Cabinet Planner & Plywood Cut List — ${SITE_CONFIG.name}`}
+  description="Design base and wall cabinets in 3D with hinged or sliding doors. See plywood cutting diagrams, assembly steps, sheet counts and DXF layouts."
   canonicalPath="/tools/cabinet-box-generator"
   discipline="Cabinetry & Millwork"
-  heading="Cabinet & Bookshelf Cut-List Generator"
-  subtitle="Enter exterior dimensions, sheet thickness, joinery, shelves, and doors to generate an exact cut list — then nest on 4×8 ft or metric sheets with 1 click."
+  heading="3D Kitchen Cabinet & Bookshelf Planner"
+  subtitle="Size a base or wall cabinet, try the doors in 3D and follow each part from a 4×8 or metric sheet to assembly."
   jsonLd={jsonLd}
 >
   <nav aria-label="Plan from a measured opening" class="mb-3 flex flex-wrap gap-3 text-sm font-semibold">

@@ -16,7 +16,7 @@
   } from "@kerfkit/core";
   import {
     CABINET_BOX_PRESETS,
-    computeCabinetBox, compareCabinetBatch,
+    cabinetFrontGeometry, computeCabinetBox, compareCabinetBatch,
     createDefaultCabinetBoxInput,
     formatLinear,
     formatMm,
@@ -28,12 +28,13 @@
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import StudioLinks from "./StudioLinks.svelte";
   import StickyEstimateBar from "./StickyEstimateBar.svelte";
+  import CabinetPlans from "./CabinetPlans.svelte";
   import CabinetBox3D from "./CabinetBox3D.svelte";
 
   let { embed = false }: { embed?: boolean } = $props();
 
   let input = $state<CabinetBoxInput>(createDefaultCabinetBoxInput("us", "imperial_frac"));
-  let diagramTab = $state<"2d-blueprint" | "3d-cabinet">("2d-blueprint");
+  let diagramTab = $state<"2d-blueprint" | "3d-cabinet">("3d-cabinet");
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let csvCopied = $state(false);
   let addedMessage = $state<string | null>(null);
@@ -50,7 +51,13 @@
   });
 
   const result = $derived(computeCabinetBox(effectiveInput));
+  const front = $derived(cabinetFrontGeometry(result.input));
+  function kitchenPreset() {
+    input = { ...createDefaultCabinetBoxInput(market, unitSystem), ...presets.find(p => p.patch.style === "base_cabinet")?.patch,
+      frontMode: "hinged", overlapMm: market === "us" ? 25.4 : 25, trackDeductionMm: market === "us" ? 12.7 : 12 };
+  }
   let batchSize = $state<1 | 2 | 3 | 4>(2);
+  const single = $derived(compareCabinetBatch(result, 1));
   const batch = $derived(compareCabinetBatch(result, batchSize));
 
   // Scaled orthographic front + side SVG elevation geometry
@@ -90,7 +97,8 @@
     const doorCount = result.input.includeDoors ? Math.max(1, Math.min(4, Math.round(result.input.doorCount))) : 0;
     const doorSplitXs: number[] = [];
     for (let k = 1; k < doorCount; k++) {
-      doorSplitXs.push(ox + (drawW * k) / doorCount);
+      if (front.sliding) doorSplitXs.push(ox + (W - front.overlap)*scale/2, ox + (W + front.overlap)*scale/2);
+      else doorSplitXs.push(ox + (drawW * k) / doorCount);
     }
 
     return {
@@ -116,7 +124,7 @@
     if (!p) return;
     input = {
       ...input,
-      ...p.patch,
+      ...p.patch, frontMode: "hinged",
     };
   }
 
@@ -204,7 +212,7 @@
       regionStore.initFromEnvironment(regionParam);
     }
     lastMarketSynced = regionStore.marketStandard;
-    input = createDefaultCabinetBoxInput(regionStore.marketStandard, regionStore.unitSystem);
+    kitchenPreset();
     trackFunnelEvent("tool_open", { tool: "cabinet-box", market: regionStore.marketStandard });
   });
 
@@ -270,7 +278,18 @@
     </div>
 
     {#if diagramTab === "3d-cabinet"}
+      <div class="grid grid-cols-3 gap-1" role="group" aria-label="Cabinet fronts">
+        {#each ["Open case", "Hinged", "Sliding"] as label,i}
+          <button type="button" class="min-h-11 rounded-xl border text-sm font-semibold aria-pressed:bg-amber-300 aria-pressed:text-black"
+            aria-pressed={i === (!input.includeDoors ? 0 : front.sliding ? 2 : 1)}
+            onclick={() => { input.includeDoors = i !== 0; input.frontMode = i === 2 ? "sliding" : "hinged"; }}>{label}</button>
+        {/each}
+      </div>
       <CabinetBox3D input={result.input} />
+      {#if input.includeDoors}
+        <p class="text-sm">{front.count} × {formatMm(front.width, unitSystem)} × {formatMm(front.height, unitSystem)}
+          {#if front.sliding} · {formatMm(front.travel, unitSystem)} slide travel{/if}</p>
+      {/if}
     {:else}
     <svg
       viewBox="0 0 540 230"
@@ -597,9 +616,9 @@
         <label class="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-primary)]">
           <span class="inline-flex items-center gap-2">
             <input type="checkbox" bind:checked={input.includeDoors} class="h-4 w-4 accent-[var(--accent-brass)]" />
-            Include Frameless Overlay Doors
+            Include doors
           </span>
-          {#if input.includeDoors}
+          {#if input.includeDoors && !front.sliding}
             <select
               bind:value={input.doorCount}
               aria-label="Number of doors"
@@ -618,7 +637,11 @@
           Lock wood grain on exterior sides &amp; doors
         </label>
 
-        {#if input.includeDoors}
+        {#if front.sliding}
+          <SmartDimensionInput label="Panel overlap" valueMm={input.overlapMm ?? 25} onchange={v => input.overlapMm = v} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={5} maxMm={80}/>
+          <SmartDimensionInput label="Total track height deduction" valueMm={input.trackDeductionMm ?? 12} onchange={v => input.trackDeductionMm = v} {unitSystem} defaultBareUnit={unitSystem === "metric" ? "mm" : "in"} style="inches-only" metricUnit="mm" minMm={0} maxMm={60}/>
+          <p>Two external tracks. Use the overlap and total height deduction from your hardware kit. Check thickness, load and pull clearance before cutting.</p>
+        {:else if input.includeDoors}
           <label class="flex flex-col gap-1 pt-1 text-xs font-medium text-[var(--text-secondary)]">
             35 mm Euro Hinge Hardware
             <select
@@ -700,6 +723,7 @@
 
         <button
           type="button"
+          disabled={!!result.carcassNesting.unplacedParts.length}
           onclick={handleExportDxf}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -723,6 +747,7 @@
 
         <button
           type="button"
+          disabled={single.incomplete}
           onclick={handleAddToProject}
           class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-structural)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
         >
@@ -737,6 +762,7 @@
       </div>
     </div>
 
+    <CabinetPlans box={result} back={single.back} />
     <!-- Generated Parts Table -->
     <div class="surface-card space-y-4">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
