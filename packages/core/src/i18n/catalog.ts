@@ -100,6 +100,15 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     keywords: ["drawer", "box", "fronts", "slides", "clearance", "spacing"],
   },
   {
+    id: "kitchen",
+    href: "/tools/kitchen-planner",
+    category: "planners",
+    title: "3D Kitchen Planner",
+    shortDesc: "Arrange cabinets, blind corners and countertops with a combined sheet layout.",
+    badge: "Kitchen Layout",
+    keywords: ["kitchen","cabinets","blind corner","countertops","cut list"],
+  },
+  {
     id: "closet",
     href: "/tools/closet-planner",
     category: "planners",

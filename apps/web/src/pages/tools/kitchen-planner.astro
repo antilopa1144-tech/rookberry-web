@@ -1,0 +1,34 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import KitchenStudio from "../../components/studio/KitchenStudio.svelte";
+
+const path = "/tools/kitchen-planner";
+const title = "3D Kitchen Planner | Cabinets, Countertops & Cut List";
+const summary = "Build a straight, L-shaped or U-shaped kitchen. Arrange base cabinets and uppers, choose a countertop material, place sink and cooktop cutouts and export a combined cut list.";
+const faqs = [
+  {q:"How do I position a sink or cooktop cutout on a countertop?",
+   a:"Select a base cabinet, choose Sink or Cooktop and enter the rectangular opening dimensions from the installation template. Set the offset along the cabinet and the distance from the wall. The PDF gives the corresponding offsets on each countertop piece. Check required edge margins and corner radii with the fabricator."},
+  {q:"How do I measure an L-shaped countertop without counting the corner twice?",
+   a:"The back top runs wall to wall. The return starts at its front edge. For a 96 inch side run and a 25.5 inch deep top, the return piece is 70.5 inches long. The plan uses square butt seams."},
+  {q:"What space does a blind corner base cabinet take?",
+   a:"The blind cabinet sits on the back wall. A fixed panel covers its hidden end. Side cabinets start one case depth plus 3 inches away in the US preset. Check pull and hinge clearance before ordering."},
+  {q:"How many plywood sheets do I need for a full kitchen?",
+   a:"The planner packs parts from different cabinets together. Cases, fronts, thin backs and worktop blanks stay on separate stock. Set the saw kerf and check every sheet before cutting."},
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Cabinetry & Millwork" heading="3D Kitchen Planner" subtitle={summary} jsonLd={schema}>
+  <KitchenStudio client:load />
+  <section slot="below-fold" class="surface-card space-y-4 p-5">
+    <a class="underline" href="/tools/cabinet-box-generator">Detail one cabinet and download its assembly guide</a>
+    {faqs.map(f=><div><h2 class="font-bold">{f.q}</h2><p>{f.a}</p></div>)}
+  </section>
+</WorkspaceLayout>

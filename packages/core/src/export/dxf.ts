@@ -10,6 +10,8 @@ export interface PanelCutDxfOptions {
   includeLabels?: boolean;
   /** Horizontal gap between multi-sheet layouts in mm. Default 150 mm. */
   sheetGapMm?: number;
+  /** Rectangular openings in unrotated part coordinates, measured from the upper left. */
+  openings?: readonly {partId:string;back:number;along:number;depth:number;width:number}[];
 }
 
 function fmtCoord(value: number): string {
@@ -139,7 +141,7 @@ export function generatePanelCutDxf(
     "2",
     "LAYER",
     "70",
-    "4",
+    options.openings?.length ? "5" : "4",
   ];
 
   const layerDefs: Array<{ name: string; color: string }> = [
@@ -149,6 +151,7 @@ export function generatePanelCutDxf(
     { name: "PART_LABELS", color: "1" },
   ];
 
+  if(options.openings?.length)layerDefs.push({name:"OPENINGS",color:"5"});
   for (const l of layerDefs) {
     lines.push(
       "0",
@@ -213,6 +216,13 @@ export function generatePanelCutDxf(
       const ph = p.heightMm * scale;
 
       emitClosedRectPolyline(lines, "CUT_PARTS", px, py, pw, ph);
+
+      for(const hole of options.openings??[]){
+        if(hole.partId!==p.partId)continue;
+        if(p.rotated || hole.back<0 || hole.along<0 || hole.back+hole.depth>p.widthMm+1e-6 || hole.along+hole.width>p.heightMm+1e-6)
+          throw new RangeError("Opening outside unrotated panel");
+        emitClosedRectPolyline(lines,"OPENINGS",px+hole.back*scale,py+ph-(hole.along+hole.width)*scale,hole.depth*scale,hole.width*scale);
+      }
 
       if (includeLabels) {
         const minSide = Math.min(pw, ph);
