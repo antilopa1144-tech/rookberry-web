@@ -227,7 +227,7 @@
     </div>
 
     <!-- Pattern Selector -->
-    <div class="space-y-1.5">
+    <div class="space-y-1.5 {viewMode === 'iso' ? 'hidden sm:block' : ''}">
       <span class="block text-xs font-medium text-[var(--text-secondary)]">Laying Pattern</span>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         {#each [
@@ -250,7 +250,7 @@
     </div>
 
     {#if input.pattern !== "diagonal"}
-      <div class="space-y-1.5">
+      <div class="space-y-1.5 {viewMode === 'iso' ? 'hidden sm:block' : ''}">
         <span class="block text-xs font-medium text-[var(--text-secondary)]">Start Alignment</span>
         <div class="grid grid-cols-2 gap-1.5">
           {#each [
@@ -288,6 +288,12 @@
               <select aria-label="3D tile layout" bind:value={input.pattern}>
                 <option value="straight">Grid</option><option value="offset-half">Half offset</option><option value="offset-third">Third offset</option><option value="diagonal">Diagonal</option>
               </select>
+              {#if input.pattern !== "diagonal"}
+                <select class="sm:hidden" aria-label="3D start alignment" bind:value={input.startMode}>
+                  <option value="center">Balanced center</option>
+                  <option value="edge">Corner start</option>
+                </select>
+              {/if}
               {/snippet}
             </FloorCutaway3D>
     {:else}

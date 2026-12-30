@@ -1360,11 +1360,13 @@
 <svelte:window onkeydown={e=>{if(e.key==="Escape")full=false;}}/>
 <div class:full class="floor-view relative overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]">
   <div class="quick">
+    <div class="camera-actions">
     <button type="button" onclick={()=>full=!full}>{full?"Exit full screen":"Full screen"}</button>
     <button type="button" aria-label="Zoom in" onclick={()=>zoom(.82)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={()=>zoom(1/.82)}>−</button>
     <button type="button" aria-pressed={showWalls} onclick={()=>showWalls=!showWalls}>Walls</button>
-    {#if editor}{@render editor()}{/if}
+    </div>
+    {#if editor}<div class="surface-options">{@render editor()}</div>{/if}
   </div>
   <!-- Floating Architectural HUD Controls (Top Bar) -->
   <div class="toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
@@ -1547,6 +1549,7 @@
 </div>
 <style>
   .floor-view{background:var(--bg-surface,#24211e)}
+  .camera-actions,.surface-options{display:contents}
   .quick,.detail{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:8px;font-size:13px;font-weight:600}
   .floor-view button,.quick :global(select){min-height:44px!important;min-width:44px;cursor:pointer}
   .quick button,.quick :global(select){border:1px solid var(--border-structural);border-radius:11px;padding:0 10px}
@@ -1557,7 +1560,20 @@
   .full .viewport{height:100%;min-height:0}
   .full .toolbar{max-height:24dvh;overflow:auto}
   :global(body:has(.floor-view.full)){overflow:hidden}
-  @media(max-width:640px){.toolbar{max-height:150px;overflow:auto}.quick :global(select){flex:1 1 125px}}
+  @media(max-width:639px){
+    .floor-view:not(.full){display:flex;flex-direction:column}
+    .floor-view:not(.full) .quick{display:contents}
+    .floor-view:not(.full) .camera-actions,
+    .floor-view:not(.full) .surface-options{display:flex;flex-wrap:wrap;gap:5px;padding:8px;font-size:13px;font-weight:600}
+    .floor-view:not(.full) .surface-options{order:1}
+    .floor-view:not(.full) .surface-options :global(select){flex-basis:135px}
+    .floor-view:not(.full) .detail{order:2}
+    .floor-view:not(.full) .toolbar{order:3}
+    .floor-view:not(.full) .viewport{height:clamp(245px,40svh,360px)}
+    .full .toolbar{max-height:130px;overflow:auto}
+    .quick :global(select){flex:1 1 98px}
+    .quick button{padding:0 6px}
+  }
   @media(orientation:landscape) and (max-height:550px){
     .floor-view.full{grid-template-columns: minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr) auto}
     .full .toolbar{max-height:none;align-content:start}

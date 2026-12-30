@@ -188,7 +188,7 @@
         </div>
 
       <!-- Stagger Pattern & Direction -->
-      <div class="space-y-2 px-4 pt-3">
+      <div class="space-y-2 px-4 pt-3 {viewMode === '3d' ? 'hidden sm:block' : ''}">
         <div>
           <label for="floor-pattern" class="mb-1 block text-xs font-semibold text-[var(--text-primary)]">
             Stagger / Lay Pattern
