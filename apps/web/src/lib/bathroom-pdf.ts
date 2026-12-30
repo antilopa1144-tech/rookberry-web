@@ -1,5 +1,5 @@
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {SITE_CONFIG,type BathRoom,type BathPlan} from "@kerfkit/core";
+import {fixtureBounds,checkFixtures,SITE_CONFIG,type BathRoom,type BathPlan} from "@kerfkit/core";
 
 export async function exportBathroom(room:BathRoom,plan:BathPlan,us:boolean){
   if(plan.errors.length)return;
@@ -36,6 +36,27 @@ export async function exportBathroom(room:BathRoom,plan:BathPlan,us:boolean){
     line((i+1)+"   "+o.wall+" "+o.kind+"   /   "+mm(o.w)+" x "+mm(o.h)+"   /   Left "+mm(o.x)+"   /   Bottom "+mm(o.y)+(o.kind==="Niche"?"   /   Depth "+mm(o.depth):""));
   }
   line("Niche returns and rear included. Door and window reveals excluded.");
+  if(room.fixtures?.length){
+    const warnings=checkFixtures(room);
+    for(let start=0;start<room.fixtures.length;start+=12){
+      const {p,line}=sheet("Fixture placement");
+      line("Origin at back left. X goes right, Z goes toward the front. Footprints include wall items.");
+      line(warnings.length?"Placement conflicts: "+warnings.length+". Review the layout before use.":"Rectangular bounds only. Verify clearances, swing and connections separately.");
+      const scale=Math.min(510/room.width,275/room.depth),top=size[1]-165;
+      p.drawRectangle({x:38,y:top-room.depth*scale,width:room.width*scale,height:room.depth*scale,borderColor:ink,borderWidth:1});
+      room.fixtures.forEach((f,i)=>{
+        const a=fixtureBounds(f),x=38+a.x*scale,y=top-(a.y+a.h)*scale;
+        if(a.x+a.w>room.width||a.y+a.h>room.depth)return;
+        p.drawRectangle({x,y,width:a.w*scale,height:a.h*scale,color:f.lift?cut:whole,opacity:.7,borderWidth:.5,borderColor:ink});
+        p.drawText(String(i+1),{x:x+a.w*scale/2-3,y:y+a.h*scale/2-3,size:9,font:bold,color:ink});
+      });
+      p.drawText("Item     /     W x D x H     /     X, Z     /     Height above floor     /     Facing",{x:38,y:320,size:11,font:bold,color:ink});
+      room.fixtures.slice(start,start+12).forEach((f,i)=>{
+        const label=(start+i+1)+" "+f.kind+"    /    "+[f.w,f.d,f.h].map(mm).join(" x ")+"    /    "+mm(f.x)+", "+mm(f.z)+"    /    "+mm(f.lift)+"    /    "+["Front","Right","Back","Left"][f.turn];
+        p.drawText(label,{x:38,y:296-i*20,size:10,font,color:ink});
+      });
+    }
+  }
   for(const f of plan.faces){
     const {p,line}=sheet(f.name+"    /    "+mm(f.w)+" x "+mm(f.h));
     line(mm(f.area)+" m2   /   "+f.cells.length+" tile positions   /   Green = whole   /   Amber = cut");

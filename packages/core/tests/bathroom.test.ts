@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {defaultBath,planBath} from "../src";
+import {fixture,fixtureBounds,checkFixtures,furnishedBath,defaultBath,planBath} from "../src";
 describe("bathroom tile takeoff",()=>{
   it("balances all four walls, deductions and niche returns",()=>{
     const b=defaultBath(false),p=planBath(b);
@@ -35,5 +35,29 @@ describe("bathroom tile takeoff",()=>{
       b.wall.offset=n;
       for(const f of planBath(b).faces)expect(f.cells.flatMap(c=>c.parts).reduce((a,r)=>a+r.w*r.h,0)/1e6).toBeCloseTo(f.area,8);
     }
+  });
+});
+describe("bathroom fixtures",()=>{
+  it("fits both starter layouts without changing tile counts",()=>{
+    for(const us of [true,false]){
+      const room=furnishedBath(us);
+      expect(checkFixtures(room)).toEqual([]);
+      const before=planBath(room).totals;
+      room.fixtures=[];
+      expect(planBath(room).totals).toEqual(before);
+    }
+  });
+  it("accounts for rotation, elevation, openings and room bounds",()=>{
+    const room=defaultBath(false);
+    const tub=fixture("Tub",0,0,1);
+    expect(fixtureBounds(tub)).toMatchObject({w:740,h:1650});
+    room.fixtures=[tub,fixture("Mirror")];
+    expect(checkFixtures(room)).toHaveLength(0);
+    room.fixtures[1]!.lift=0;
+    expect(checkFixtures(room).join()).toContain("overlaps");
+    tub.z=900;
+    tub.x=2100;
+    expect(checkFixtures(room).join()).toContain("outside");
+    expect(checkFixtures(room).join()).toContain("Front door");
   });
 });

@@ -5,7 +5,7 @@ export type BathWall=typeof bathWalls[number];
 export type BathRect={x:number;y:number;w:number;h:number};
 export type BathOpening=BathRect & {wall:BathWall;kind:"Door"|"Window"|"Niche";depth:number};
 export type BathFinish={w:number;h:number;gap:number;offset:0|2|3;center:boolean;box:number;color:string};
-export type BathRoom={width:number;depth:number;height:number;floor:BathFinish;wall:BathFinish;openings:BathOpening[]};
+export type BathRoom={fixtures?:Fixture[];width:number;depth:number;height:number;floor:BathFinish;wall:BathFinish;openings:BathOpening[]};
 export function defaultBath(us:boolean):BathRoom {
   return {width:us?3048:3000,depth:us?2438.4:2400,height:us?2438.4:2500,
     floor:{w:us?609.6:600,h:us?609.6:600,gap:3,offset:0,center:true,box:4,color:"#817a71"},
@@ -74,3 +74,47 @@ export function planBath(b:BathRoom){
   return {faces,valid,totals,errors:[...new Set(errors)]};
 }
 export type BathPlan=ReturnType<typeof planBath>;
+
+export const fixtureSizes={
+  Tub:[1650,740,570,0],Shower:[900,900,2100,0],Toilet:[390,690,790,0],
+  Sink:[650,480,870,0],Mirror:[610,45,780,1080],Cabinet:[420,400,1650,0],
+  Vanity:[900,500,680,150]
+} as const;
+export type FixtureKind=keyof typeof fixtureSizes;
+export type Fixture={kind:FixtureKind;w:number;d:number;h:number;lift:number;x:number;z:number;turn:number};
+export function fixture(kind:FixtureKind,x=0,z=0,turn=0):Fixture{
+  const [w,d,h,lift]=fixtureSizes[kind];
+  return {kind,x,z,turn,w,d,h,lift};
+}
+export function fixtureBounds(f:Fixture){
+  return {x:f.x,y:f.z,w:f.turn%2?f.d:f.w,h:f.turn%2?f.w:f.d};
+}
+export function furnishedBath(us:boolean){
+  const b=defaultBath(us);
+  b.openings[2]={kind:"Niche",wall:"Back",x:b.width-710,y:1060,w:510,h:340,depth:140};
+  b.fixtures=[fixture("Tub",0,80,1),fixture("Shower",b.width-900,0),
+    fixture("Toilet",b.width-690,1370,3),fixture("Sink",840),fixture("Mirror",860),
+    fixture("Cabinet",1570)];
+  return b;
+}
+export function checkFixtures(b:BathRoom){
+  const list=b.fixtures??[];
+  const warnings:string[]=[];
+  list.forEach((f,i)=>{
+    const a=fixtureBounds(f),label=f.kind+" "+(i+1);
+    if(a.x<0||a.y<0||a.x+a.w>b.width+.001||a.y+a.h>b.depth+.001||f.lift+f.h>b.height+.001)
+      warnings.push(label+" extends outside the room.");
+    for(const [j,g] of list.slice(0,i).entries()){
+      if(f.lift>=g.lift+g.h||g.lift>=f.lift+f.h)continue;
+      if(subtractBathRect(a,fixtureBounds(g))[0]!==a)warnings.push(label+" overlaps "+g.kind+" "+(j+1)+".");
+    }
+    for(const o of b.openings){
+      if(f.lift>=o.y+o.h||f.lift+f.h<=o.y)continue;
+      const [gap,left,span]=o.wall==="Back"?[a.y,a.x,a.w]:o.wall==="Front"?[b.depth-a.y-a.h,b.width-a.x-a.w,a.w]:
+        o.wall==="Left"?[a.x,b.depth-a.y-a.h,a.h]:[b.width-a.x-a.w,a.y,a.h];
+      if(gap<1&&left<o.x+o.w&&left+span>o.x&&!(o.kind==="Niche"&&f.kind==="Shower"))
+        warnings.push(label+" meets the "+o.wall+" "+o.kind.toLowerCase()+".");
+    }
+  });
+  return warnings;
+}

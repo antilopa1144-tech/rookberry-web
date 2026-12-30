@@ -1,11 +1,11 @@
 <script lang="ts">
   import {onMount} from "svelte";
-  import {bathWalls,defaultBath,planBath,formatMm,type BathOpening,type BathWall} from "@kerfkit/core";
+  import {bathWalls,furnishedBath,fixture,fixtureSizes,fixtureBounds,checkFixtures,type FixtureKind,planBath,formatMm,type BathOpening,type BathWall} from "@kerfkit/core";
   import {regionStore} from "../../lib/region.svelte";
   import SmartDimensionInput from "./SmartDimensionInput.svelte";
   import type {bathroomScene} from "../../lib/bathroom-scene";
   const market=$derived(regionStore.marketStandard),unitSystem=$derived(regionStore.unitSystem);
-  let b=$state(defaultBath(true)),selected=$state(0),mode=$state("Room"),faceName=$state("Back");
+  let b=$state(furnishedBath(true)),selected=$state(0),mode=$state("Room"),faceName=$state("Back");
   let tab=$state("Room"),index=$state(0),full=$state(false),cuts=$state(false),failed=$state(false),message=$state("");
   let host:HTMLDivElement;
   let scene=$state.raw<ReturnType<typeof bathroomScene>>();
@@ -18,6 +18,43 @@
   const area=(n:number)=>unitSystem==="metric"?n.toFixed(2)+" m²":(n/.09290304).toFixed(2)+" sq ft";
   const dimensions=[["width","Room width"],["depth","Room depth"],["height","Room height"]] as const;
   const fields=[["x","From left"],["y","Above floor"],["w","Opening width"],["h","Opening height"],["depth","Niche depth"]] as const;
+  let fixtureIndex=$state(0),shown=$state(true);
+  const items=$derived(b.fixtures??[]);
+  const current=$derived(items[fixtureIndex]);
+  const conflicts=$derived(checkFixtures(b));
+  const fields3d=[["w","Width"],["d","Depth"],["h","Height"],["x","From left wall"],["z","From back wall"],["lift","Above floor"]] as const;
+  function choose(i:number){
+    tab="Fixtures";fixtureIndex=i;shown=true;selected=0;
+    if(mode!=="Floor"&&mode!=="Room")show("Room");
+  }
+  function place(i:number,x:number,z:number){
+    const item=items[i];if(!item)return;
+    const rect=fixtureBounds(item);
+    item.x=Math.max(0,Math.min(x,b.width-rect.w));
+    item.z=Math.max(0,Math.min(z,b.depth-rect.h));
+  }
+  function move(i:number,dx:number,dz:number){
+    const item=items[i];if(item)place(i,item.x+dx,item.z+dz);
+  }
+  function addFixture(kind:FixtureKind){
+    const item=fixture(kind);
+    item.x=Math.max(0,(b.width-item.w)/2);
+    item.z=kind==="Mirror"?0:Math.max(0,(b.depth-item.d)/2);
+    b.fixtures=[...items,item];choose(items.length-1);show("Floor");
+  }
+  function rotate(){
+    if(!current)return;
+    const old=fixtureBounds(current);
+    current.turn=(current.turn+1)%4;
+    place(fixtureIndex,old.x+(old.w-old.h)/2,old.y+(old.h-old.w)/2);
+  }
+  function align(n:number){
+    if(!current)return;
+    current.turn=n;
+    const rect=fixtureBounds(current);
+    place(fixtureIndex,n===1?0:n===3?b.width-rect.w:current.x,n===0?0:n===2?b.depth-rect.h:current.z);
+  }
+  $effect(()=>scene?.furnish(b,tab==="Fixtures"?fixtureIndex:-1,shown));
   function show(name:string){
     selected=0;mode=name;if(name!=="Room")faceName=name;
     scene?.view(name);
@@ -32,7 +69,7 @@
       const key="bathroom-1-"+market;
       if(load){
         const copy=localStorage.getItem(key);if(!copy){message="No layout saved for this market.";return;}
-        const data=JSON.parse(copy);planBath(data);b=data;index=0;show("Room");
+        const data=JSON.parse(copy);planBath(data);b=data;fixtureIndex=0;index=0;show("Room");
       }else localStorage.setItem(key,JSON.stringify(b));
       message=load?"Layout restored.":"Saved in this browser. Saving again replaces this layout.";
     }catch{message="Browser storage unavailable.";}
@@ -53,14 +90,14 @@
     a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"}));a.download="bathroom-tiles.csv";a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
-  $effect(()=>{b=defaultBath(market==="us");index=0;selected=0;});
+  $effect(()=>{b=furnishedBath(market==="us");fixtureIndex=0;index=0;selected=0;});
   $effect(()=>{scene?.update(b,plan,cuts,selected);});
   onMount(()=>{
     const r=new URLSearchParams(location.search).get("region");
     if(!regionStore.initialized||r)regionStore.initFromEnvironment(r==="us"||r==="uk"||r==="eu"?r:null);
     let disposed=false;
     import("../../lib/bathroom-scene").then(mod=>{
-      if(!disposed)scene=mod.bathroomScene(host,(name,id)=>{faceName=name;selected=id;});
+      if(!disposed)scene=mod.bathroomScene(host,(name,id)=>{faceName=name;selected=id;},choose,move);
     }).catch(()=>failed=true);
     return ()=>{disposed=true;scene?.dispose();};
   });
@@ -86,20 +123,59 @@
         </div>
       </div>
       <div class="info" aria-live="polite">
-        {#if cell}
+        {#if tab==="Fixtures"&&current}
+          {current.kind} {fixtureIndex+1} · {fmt(current.w)} × {fmt(current.d)} × {fmt(current.h)} {conflicts.length?" · Check placement":""}
+        {:else if cell}
           {face?.name} · #{cell.id} · {cell.whole?"Whole":"Cut"} · {cell.parts.length===1?fmt(cell.parts[0]!.w)+" × "+fmt(cell.parts[0]!.h):cell.parts.length+" regions on one tile"}
         {:else}{cuts?"Green = whole · Amber = cut":"Drag to orbit · Select a tile for its size"}{/if}
       </div>
     </div>
     <div class="controls">
-      <div class="bar">{#each ["Room","Walls","Floor","Openings"] as name}
+      <div class="bar tabs">{#each ["Room","Fixtures","Walls","Floor","Openings"] as name}
         <button aria-pressed={name===tab} onclick={()=>tab=name}>{name}</button>
       {/each}</div>
       {#if tab==="Room"}
+        <button onclick={()=>{tab="Fixtures";show("Floor");}}>Arrange fixtures</button>
         {#each dimensions as d}{@render dim(d[1],b[d[0]],v=>b[d[0]]=v,1000,10000)}{/each}
         <p>All four walls are tiled to full height. Near walls hide as you rotate. Use the views above to inspect each surface.</p>
         <div class="bar"><button onclick={()=>storage()}>Save layout</button><button onclick={()=>storage(true)}>Restore</button></div>
         <p role="status">{message}</p>
+      {:else if tab==="Fixtures"}
+        <div class="bar">
+          <button onclick={()=>show("Floor")}>Move in plan</button>
+          <button onclick={()=>show("Room")}>3D room</button>
+          <button onclick={()=>shown=!shown}>{shown?"Hide items":"Show items"}</button>
+        </div>
+        {#if current}
+          <div class="bar">
+            <select aria-label="Selected fixture" value={fixtureIndex} onchange={e=>choose(Number(e.currentTarget.value))}>
+              {#each items as item,i}<option value={i}>{item.kind} {i+1}</option>{/each}
+            </select>
+            <button onclick={rotate}>Rotate 90°</button>
+            <select aria-label="Add item" onchange={e=>{if(e.currentTarget.value)addFixture(e.currentTarget.value as FixtureKind);e.currentTarget.value="";}}>
+              <option value="">+ Add</option>
+              {#each Object.keys(fixtureSizes) as name}<option disabled={items.length>=24}>{name}</option>{/each}
+            </select>
+          </div>
+          {#each conflicts as conflict}<p role="alert">{conflict}</p>{/each}
+          {#key fixtureIndex}
+            {#each fields3d as field}
+              {@render dim(current.kind+" "+field[1],current[field[0]],v=>current![field[0]]=v,field[0]==="w"||field[0]==="h"||field[0]==="d"?20:0)}
+            {/each}
+          {/key}
+          <p>Drag in floor view. Positions use the back-left corner of the room.</p>
+          <strong>Align to wall</strong>
+          <div class="bar">{#each ["Back","Left","Front","Right"] as wall,n}
+            <button onclick={()=>align(n)}>To {wall}</button>
+          {/each}</div>
+          <button onclick={()=>{b.fixtures=items.filter((_,i)=>i!==fixtureIndex);fixtureIndex=0;}}>Remove item</button>
+        {/if}
+        <details open={!items.length}><summary>Add fixture or furniture</summary>
+          <div class="bar">{#each Object.keys(fixtureSizes) as kind}
+            <button disabled={items.length>=24} onclick={()=>addFixture(kind as FixtureKind)}>+ {kind}</button>
+          {/each}</div>
+        </details>
+        <p>Tile continues behind furniture. Warnings use rectangular bounds. Check doors, access and connections separately.</p>
       {:else if tab==="Openings"}
         <div class="bar">{#each b.openings as o,i}
           <button aria-pressed={index===i} onclick={()=>{index=i;show(o.wall);}}>{o.kind} {i+1}</button>
@@ -149,6 +225,7 @@
   </div>
   <section>
     <h3>Tile order by surface</h3>
+    {#each conflicts as conflict}<p role="alert">{conflict}</p>{/each}
     {#if plan.errors.length}<p>Resolve the layout warnings before ordering.</p>{:else}
       {#each plan.totals as total}
         <p><strong>{total.name} · {area(total.area)}</strong> · {total.whole} whole + {total.cut} cut tiles</p>
@@ -191,6 +268,9 @@
   .controls,section{padding:14px;border:1px solid #99846b66;border-radius:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
   .controls{overflow:auto;min-width:0;min-height:0}
   .full .controls{overscroll-behavior:contain}
+  summary{cursor:pointer;min-height:44px;font-weight:600;padding:10px 0}
+  .tabs{position:sticky;top:0;background:var(--bg-surface,#282320);z-index:3;gap:3px;border-radius:12px}
+  .tabs button{padding:0 6px;font-size:12px}
   .controls>*{flex-shrink:0}
   .bath button,select,input{font-size:13px;font-weight:600;min-height:44px;min-width:44px;border-radius:12px;padding:0 10px;border:1px solid #99846b88;cursor:pointer;touch-action:manipulation}
   select,input,.visual button{color:white;background:#24211ef2}

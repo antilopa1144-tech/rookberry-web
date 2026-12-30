@@ -1,8 +1,9 @@
+import {createFixtures} from "./bath-fixtures";
 import * as T from "three";
 import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js";
 import type {BathRoom,BathPlan,BathRect} from "@kerfkit/core";
 
-export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>void){
+export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>void,select:(i:number)=>void,move:(i:number,x:number,z:number)=>void){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));
   const canvas=renderer.domElement;
@@ -26,6 +27,11 @@ export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>voi
     ctx.stroke();
   }
   const map=new T.CanvasTexture(texture);map.colorSpace=T.SRGBColorSpace;
+  const fixtures=createFixtures();scene.add(fixtures.root);
+  let shown=true;
+  function furnish(b:BathRoom,selected:number,visible:boolean){
+    shown=visible;fixtures.update(b,selected);draw();
+  }
   const cube=new T.BoxGeometry(),stone=new T.MeshStandardMaterial({roughness:.45,map});
   const grout=new T.MeshStandardMaterial({color:0x58544e});
   const edge=new T.LineBasicMaterial({color:0x342f2b,transparent:true,opacity:.43});
@@ -39,6 +45,7 @@ export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>voi
         const normal=new T.Vector3(0,0,1).applyQuaternion(g.quaternion);
         g.visible=mode==="Room"?(key==="Floor"||normal.dot(camera.position)>0):key===mode;
       }
+      fixtures.root.visible=shown&&(mode==="Room"||mode==="Floor");
       renderer.render(scene,camera);
     });
   }
@@ -52,7 +59,7 @@ export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>voi
     camera.updateProjectionMatrix();renderer.setSize(w,h);draw();
   }
   function view(name:string){
-    mode=name;camera.zoom=1;
+    mode=name;camera.zoom=1;orbit.enableRotate=mode!=="Floor";
     orbit.target.set(0,0,0);
     const group=groups.get(name);
     if(group){
@@ -144,18 +151,46 @@ export function bathroomScene(host:HTMLElement,pick:(name:string,id:number)=>voi
   }
   const ray=new T.Raycaster();
   let start:PointerEvent|null=null;
-  function down(e:PointerEvent){start=e.isPrimary?e:null;}
+  let drag:{id:number;index:number;x:number;y:number}|null=null;
+  function down(e:PointerEvent){
+    start=e.isPrimary?e:null;
+    if(!start||!fixtures.root.visible)return;
+    const r=canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
+    const hit=ray.intersectObjects(fixtures.root.children,true).find(h=>h.object.userData.fixture!==undefined);
+    if(!hit)return;
+    const index=hit.object.userData.fixture;
+    if(mode==="Floor"){
+      select(index);start=null;
+      drag={id:e.pointerId,index,x:e.clientX,y:e.clientY};
+      canvas.setPointerCapture(e.pointerId);
+    }
+  }
+  function pointerMove(e:PointerEvent){
+    if(!drag||drag.id!==e.pointerId)return;
+    const unit=2*camera.right/(camera.zoom*canvas.clientWidth);
+    move(drag.index,(e.clientX-drag.x)*unit,(e.clientY-drag.y)*unit);
+    drag.x=e.clientX;drag.y=e.clientY;
+  }
+  function cancel(){drag=null;start=null;}
   function up(e:PointerEvent){
+    if(drag){cancel();return;}
     if(!start||start.pointerId!==e.pointerId||Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>6)return;
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
+    if(fixtures.root.visible){
+      const fixtureHit=ray.intersectObjects(fixtures.root.children,true).find(h=>h.object.userData.fixture!==undefined);
+      if(fixtureHit){select(fixtureHit.object.userData.fixture);return;}
+    }
     const hit=ray.intersectObjects(targets.filter(m=>m.parent?.parent?.visible),false)[0];
     if(hit&&hit.instanceId!==undefined)pick(hit.object.userData.name,hit.object.userData.ids[hit.instanceId]);
   }
+  canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointercancel",cancel);
   canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointerup",up);
   const observer=new ResizeObserver(fit);observer.observe(host);orbit.addEventListener("change",draw);
   view("Room");
-  return {update,view,zoom,dispose(){
+  return {update,view,zoom,furnish,dispose(){
+    fixtures.dispose();canvas.removeEventListener("pointermove",pointerMove);canvas.removeEventListener("pointercancel",cancel);
     observer.disconnect();orbit.dispose();cancelAnimationFrame(frame);clear();
     cube.dispose();stone.dispose();map.dispose();grout.dispose();edge.dispose();renderer.dispose();canvas.remove();
   }};
