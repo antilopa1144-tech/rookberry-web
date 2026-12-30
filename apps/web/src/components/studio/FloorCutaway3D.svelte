@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack, type Snippet } from "svelte";
   import { Box, Download, Eye, Layers, RotateCcw, Scissors } from "@lucide/svelte";
-  import { getUiStrings } from "@kerfkit/core";
+  import { formatMm, getUiStrings } from "@kerfkit/core";
   import { regionStore } from "../../lib/region.svelte";
   import { exportObject3DToGlb } from "../../lib/glb-export";
   import { prefersReducedMotion } from "../../lib/three-studio";
@@ -30,7 +30,7 @@
     perimeterGapMm = 0,
     jointGapMm = 1.8,
     finishThicknessMm = 10,
-    includeUnderlayment = true,
+    includeUnderlayment = true, editor, truncated=false, fallback,
   }: {
     surfaceMode?: SurfaceMode;
     roomLengthMm: number;
@@ -42,7 +42,7 @@
     perimeterGapMm?: number;
     jointGapMm?: number;
     finishThicknessMm?: number;
-    includeUnderlayment?: boolean;
+    includeUnderlayment?: boolean; editor?:Snippet; truncated?:boolean; fallback?:()=>void;
   } = $props();
 
   let containerEl = $state<HTMLDivElement | null>(null);
@@ -57,7 +57,7 @@
 
   let cameraPreset = $state<"cutaway" | "top">("cutaway");
   let visualMode = $state<"realism" | "cutmap">("realism");
-  let cutawayEnabled = $state(true);
+  let cutawayEnabled = $state(false);
   let woodFinish = $state<WoodFinish>("oak");
   let tileFinish = $state<TileFinish>("porcelain");
 
@@ -543,7 +543,78 @@
     return shape;
   }
 
+  let dirty=true;
+  let joints:import("three").LineSegments | null=null;
+  let full=$state(false);
+  let showWalls=$state(true);
+  let info=$state("");
+  let marker:import("three").Mesh | null=null;
+  type Point=import("three").Vector2;
+  const polygons=new Map<FloorCutawayPiece,Point[][]>();
+  let visiblePieces:FloorCutawayPiece[]=[];
+  let surfaceY=0;
+  let pressed:{x:number;y:number;id:number}|null=null;
+  function clearPick(){
+    dirty=true;
+    if(marker){
+      marker.removeFromParent();
+      marker.geometry.dispose();
+      (marker.material as import("three").Material).dispose();
+      marker=null;
+    }
+    info="";
+  }
+  function faceLoops(p:FloorCutawayPiece){
+    const T=threeMod!;
+    return polygons.get(p)??[[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+        new T.Vector2(a!*p.lengthMm/2000,b!*p.widthMm/2000).rotateAround(new T.Vector2(),p.rotationRad)
+          .add(new T.Vector2((p.cxMm-roomLengthMm/2)/1000,(p.cyMm-roomWidthMm/2)/1000)))];
+  }
+  function down(e:PointerEvent){
+    pressed=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
+  }
+  function move(e:PointerEvent){
+    if(pressed&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>6)pressed=null;
+  }
+  function inspect(e:PointerEvent){
+    move(e);
+    if(!pressed||pressed.id!==e.pointerId||!camera||!renderer||!threeMod||!scene)return;
+    pressed=null;
+    clearPick();
+    const T=threeMod,r=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
+    const pos=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-surfaceY),new T.Vector3());
+    if(!pos)return;
+    const x=(pos.x+roomLengthMm/2000)*1000,y=(pos.z+roomWidthMm/2000)*1000;
+    if(x<perimeterGapMm||y<perimeterGapMm||x>roomLengthMm-perimeterGapMm||y>roomWidthMm-perimeterGapMm)return;
+    if(roomShape==="l_shape"&&x>roomLengthMm-cutoutLengthMm-perimeterGapMm&&y>roomWidthMm-cutoutWidthMm-perimeterGapMm)return;
+    for(const p of visiblePieces){
+      const dx=x-p.cxMm,dy=y-p.cyMm,c=Math.cos(p.rotationRad),s=Math.sin(p.rotationRad);
+      if(Math.abs(dx*c+dy*s)>p.lengthMm/2||Math.abs(dy*c-dx*s)>p.widthMm/2)continue;
+      const polys=faceLoops(p);
+      const shapes=polys.map(poly=>new T.Shape(poly.map(v=>new T.Vector2(v.x,-v.y))));
+      marker=new T.Mesh(new T.ShapeGeometry(shapes),new T.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false}));
+      marker.rotation.x=-Math.PI/2;marker.position.y=surfaceY+.004;scene.add(marker);
+      const fmt=(n:number)=>formatMm(n,regionStore.unitSystem,{style:"inches-only",metricUnit:"mm"});
+      const area=polys.reduce((n,poly)=>n+Math.abs(T.ShapeUtils.area(poly)),0);
+      const dims=polygons.has(p)?(regionStore.unitSystem==="metric"?area.toFixed(4)+" m²":(area/.09290304).toFixed(3)+" sq ft")+" visible face":fmt(p.lengthMm)+" × "+fmt(p.widthMm);
+      info=(p.whole?"Whole":"Cut")+" "+(surfaceMode==="tile"?"tile":"plank")+" #"+(pieces.indexOf(p)+1)+" · "+dims;
+      break;
+    }
+  }
+  function zoom(factor:number){
+    if(!camera||!controls)return;
+    camAnimActive=false;
+    camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
+    controls.update();
+  }
+
   function clearDiorama() {
+    clearPick();polygons.clear();visiblePieces=[];
+    if(joints){
+      joints.removeFromParent();joints.geometry.dispose();
+      (joints.material as import("three").Material).dispose();joints=null;
+    }
     if (!dioramaRoot || !threeMod) return;
 
     dioramaRoot.traverse((obj) => {
@@ -575,6 +646,7 @@
     const col = new THREE.Color();
     const mat = pieceInstancedMesh.material as import("three").MeshStandardMaterial;
 
+    dirty=true;
     borderMaterial?.color.setHex(visualMode === "cutmap" ? 0xe56824 : 0xffffff);
     if (visualMode === "cutmap") {
       mat.roughness = 0.82;
@@ -614,7 +686,7 @@
 
     const L = Math.max(0.001, roomLengthMm / 1000);
     const W = Math.max(0.001, roomWidthMm / 1000);
-    const isL = roomShape === "l_shape" && cutoutLengthMm > 200 && cutoutWidthMm > 200;
+    const isL = roomShape === "l_shape" && cutoutLengthMm > 0 && cutoutWidthMm > 0;
     const cutL = isL ? cutoutLengthMm / 1000 : 0;
     const cutW = isL ? cutoutWidthMm / 1000 : 0;
 
@@ -709,6 +781,7 @@
       return true;
     });
 
+    visiblePieces=filteredPieces;surfaceY=slabH+midH+finH;
     if (filteredPieces.length > 0) {
       const unitGeom = createBeveledUnitBox(THREE);
       const uvOffsets = new Float32Array(filteredPieces.length * 4);
@@ -789,6 +862,8 @@
               });
             }
             if (poly.length >= 3 && Math.abs(THREE.ShapeUtils.area(poly)) > 1e-12) {
+              if(!polygons.has(p))polygons.set(p,[]);
+              polygons.get(p)!.push(poly);
               border.push(new THREE.Shape(poly.map(v => new THREE.Vector2(v.x, -v.y))));
             }
           };
@@ -808,6 +883,19 @@
         instMesh.setMatrixAt(pieceMetaList.length, dummy.matrix);
         pieceMetaList.push({ whole: p.whole, seed: i + 1 });
       }
+      // A single line batch keeps seams legible at room scale, without changing fabrication sizes.
+      const edges:number[]=[];
+      for(const p of filteredPieces){
+        const loops=faceLoops(p);
+        for(const loop of loops)loop.forEach((v,j)=>{
+          const end=loop[(j+1)%loop.length]!;
+          edges.push(v.x,surfaceY+.002,v.y,end.x,surfaceY+.002,end.y);
+        });
+      }
+      const lines=new THREE.BufferGeometry();
+      lines.setAttribute("position",new THREE.Float32BufferAttribute(edges,3));
+      joints=new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color:0x362a21,transparent:true,opacity:surfaceMode==="wood" ? .33 : .47,depthWrite:false}));
+      scene?.add(joints);
       instMesh.count = pieceMetaList.length;
       if (border.length) {
         borderMaterial = finMat.clone();
@@ -996,9 +1084,10 @@
     for (const entry of wallEntries) {
       const dot =
         horizLen > 0.01 ? (entry.nx * camDirX + entry.nz * camDirZ) / horizLen : 1;
-      const shouldHide = isTopDown || dot > 0.14;
+      const shouldHide = !showWalls || isTopDown || dot > 0.14;
       const targetOpacity = shouldHide ? 0 : 1;
       const curr = entry.materials[0]?.opacity ?? 1;
+      if(Math.abs(targetOpacity-curr)>.001)dirty=true;
       const next = snap ? targetOpacity : curr + (targetOpacity - curr) * Math.min(1, dt * 12);
       for (const m of entry.materials) {
         m.opacity = next;
@@ -1009,13 +1098,14 @@
   }
 
   function flyToPreset(preset: "cutaway" | "top", instant = false) {
+    dirty=true;
     cameraPreset = preset;
     instant = instant || prefersReducedMotion();
     if (!camera || !controls || !threeMod) return;
     const THREE = threeMod;
     const L = Math.max(0.001, roomLengthMm / 1000);
     const W = Math.max(0.001, roomWidthMm / 1000);
-    const aspect = Math.max(1.0, camera.aspect || 1.6);
+    const aspect = Math.max(0.25, camera.aspect || 1.6);
 
     let goalPos: import("three").Vector3;
     let goalTarget: import("three").Vector3;
@@ -1035,7 +1125,7 @@
       const halfTan = Math.tan(THREE.MathUtils.degToRad(goalFov / 2));
       const diag = Math.hypot(L, W);
       const verticalExtent = diag * 0.42 + 1.25;
-      const dist = Math.max(3.8, (verticalExtent * 0.78) / halfTan);
+      const dist = Math.max(3.8, (verticalExtent * 0.78) / halfTan, (L+W)*.405/(halfTan*aspect*1.12));
       goalPos = new THREE.Vector3(dist * 0.72, dist * 0.64, dist * 0.72);
       goalTarget = new THREE.Vector3(0, 0.28, 0);
     }
@@ -1090,6 +1180,9 @@
         webgl.toneMappingExposure = 0.96;
         containerEl.appendChild(webgl.domElement);
         renderer = webgl;
+        webgl.domElement.addEventListener("pointerdown",down);
+        webgl.domElement.addEventListener("pointermove",move);
+        webgl.domElement.addEventListener("pointerup",inspect);
 
         const scn = new THREE.Scene();
         scene = scn;
@@ -1127,7 +1220,7 @@
         rimLight.position.set(-5.0, 4.5, -4.5);
         scn.add(rimLight);
 
-        const cam = new THREE.PerspectiveCamera(32, width / height, 0.05, 80);
+        const cam = new THREE.PerspectiveCamera(32, width / height, 0.05, 1500);
         camera = cam;
 
         const ctrl = new OrbitControls(cam, webgl.domElement);
@@ -1135,12 +1228,13 @@
         ctrl.dampingFactor = 0.07;
         ctrl.maxPolarAngle = Math.PI / 2 - 0.04;
         ctrl.minDistance = 1.1;
-        ctrl.maxDistance = 36;
+        ctrl.maxDistance = 1200;
         // Stop smooth preset flight if user grabs orbit manually
         ctrl.addEventListener("start", () => {
           camAnimActive = false;
         });
         controls = ctrl;
+        ctrl.addEventListener("change",()=>{dirty=true;});
 
         dioramaRoot = new THREE.Group();
         scn.add(dioramaRoot);
@@ -1157,11 +1251,12 @@
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
+          flyToPreset(cameraPreset,true);
         });
         resizeObserver.observe(containerEl);
 
         // Track site light/dark theme switches live
-        themeObserver = new MutationObserver(() => applySceneBackdrop());
+        themeObserver = new MutationObserver(() => {applySceneBackdrop();dirty=true;});
         themeObserver.observe(document.documentElement, {
           attributes: true,
           attributeFilter: ["class", "data-theme"],
@@ -1174,6 +1269,8 @@
           const dt = Math.min(0.05, (now - lastTime) / 1000);
           lastTime = now;
 
+          if(document.hidden)return;
+          if(camAnimActive)dirty=true;
           // Smooth camera preset flight
           if (camAnimActive && camStartPos && camTargetPos && targetStart && targetEnd) {
             camAnimT = Math.min(1, camAnimT + dt * 2.1);
@@ -1187,7 +1284,7 @@
 
           controls.update();
           updateWallVisibility(dt, false);
-          renderer.render(scene, camera);
+          if(dirty){renderer.render(scene, camera);dirty=false;}
         };
         animFrameId = requestAnimationFrame(animate);
       } catch (err) {
@@ -1225,9 +1322,13 @@
     void tileFinish;
 
     if (dioramaRoot && threeMod) {
-      rebuildDiorama();
-      updateWallVisibility(1, true);
+      untrack(()=>{rebuildDiorama();updateWallVisibility(1,true);});
     }
+  });
+
+  $effect(()=>{
+    void roomLengthMm;void roomWidthMm;
+    untrack(()=>{if(camera)flyToPreset(cameraPreset,true);});
   });
 
   // Instant 0ms color swap when toggling Realism <-> Cut Map
@@ -1240,22 +1341,33 @@
 
   onDestroy(() => {
     disposed = true;
-    cancelAnimationFrame(animFrameId);
+    if(animFrameId)cancelAnimationFrame(animFrameId);
     resizeObserver?.disconnect();
     themeObserver?.disconnect();
     clearDiorama();
     envRenderTarget?.dispose();
     controls?.dispose();
     if (renderer) {
+      renderer.domElement.removeEventListener("pointerdown",down);
+      renderer.domElement.removeEventListener("pointermove",move);
+      renderer.domElement.removeEventListener("pointerup",inspect);
       renderer.dispose();
       renderer.domElement.remove();
     }
   });
 </script>
 
-<div class="relative overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]">
+<svelte:window onkeydown={e=>{if(e.key==="Escape")full=false;}}/>
+<div class:full class="floor-view relative overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-subtle)]">
+  <div class="quick">
+    <button type="button" onclick={()=>full=!full}>{full?"Exit full screen":"Full screen"}</button>
+    <button type="button" aria-label="Zoom in" onclick={()=>zoom(.82)}>+</button>
+    <button type="button" aria-label="Zoom out" onclick={()=>zoom(1/.82)}>−</button>
+    <button type="button" aria-pressed={showWalls} onclick={()=>showWalls=!showWalls}>Walls</button>
+    {#if editor}{@render editor()}{/if}
+  </div>
   <!-- Floating Architectural HUD Controls (Top Bar) -->
-  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
+  <div class="toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs">
     <!-- Camera Presets -->
     <div class="inline-flex rounded-full border border-[var(--border-structural)] bg-[var(--bg-subtle)] p-0.5 font-semibold">
       <button
@@ -1382,7 +1494,7 @@
   </div>
 
   <!-- Three.js WebGL Canvas Container -->
-  <div class="relative h-[360px] w-full sm:h-[420px]" bind:this={containerEl}>
+  <div class="viewport relative h-[360px] w-full sm:h-[420px]" bind:this={containerEl}>
     {#if loading}
       <div class="absolute inset-0 flex items-center justify-center bg-[var(--bg-subtle)]/80 text-xs font-medium text-[var(--text-secondary)]">
         Building 3D architectural floor cutaway…
@@ -1390,7 +1502,7 @@
     {/if}
     {#if webglError}
       <div class="absolute inset-0 flex items-center justify-center p-6 text-center text-xs text-red-700 dark:text-red-300">
-        {webglError}
+        {webglError} <button type="button" onclick={fallback}>Use 2D plan</button>
       </div>
     {/if}
 
@@ -1418,7 +1530,7 @@
               <span class="text-emerald-700 dark:text-emerald-400">Underlay 4.5 mm</span>
               <span>·</span>
             {/if}
-            <span>Plank {finishThicknessMm.toFixed(0)} mm</span>
+            <span>Plank {finishThicknessMm} mm</span>
           {/if}
         {/if}
       </div>
@@ -1428,4 +1540,28 @@
       </span>
     </div>
   </div>
+  <div class="detail" aria-live="polite">
+    {info || (surfaceMode==="tile"?"Select a tile to inspect it":"Select a plank to inspect it")}
+    {#if truncated}<strong> · Partial preview. Use the estimate for totals.</strong>{/if}
+  </div>
 </div>
+<style>
+  .floor-view{background:var(--bg-surface,#24211e)}
+  .quick,.detail{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:8px;font-size:13px;font-weight:600}
+  .floor-view button,.quick :global(select){min-height:44px!important;min-width:44px;cursor:pointer}
+  .quick button,.quick :global(select){border:1px solid var(--border-structural);border-radius:11px;padding:0 10px}
+  .quick :global(select){min-width:0;max-width:100%;background:var(--bg-surface,#24211e)}
+  .quick button[aria-pressed=true]{background:#ffbc70;color:#271c0c}
+  .floor-view .viewport :global(canvas){display:block;touch-action:none!important}
+  .floor-view.full{position:fixed;inset:0;z-index:9999;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;margin:0!important}
+  .full .viewport{height:100%;min-height:0}
+  .full .toolbar{max-height:24dvh;overflow:auto}
+  :global(body:has(.floor-view.full)){overflow:hidden}
+  @media(max-width:640px){.toolbar{max-height:150px;overflow:auto}.quick :global(select){flex:1 1 125px}}
+  @media(orientation:landscape) and (max-height:550px){
+    .floor-view.full{grid-template-columns: minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr) auto}
+    .full .toolbar{max-height:none;align-content:start}
+    .full .viewport{grid-area:1/1/3/2}
+    .full .detail{grid-area:3/1/4/3}
+  }
+</style>

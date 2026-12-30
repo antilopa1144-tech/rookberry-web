@@ -45,7 +45,7 @@
 
   let input = $state<TileCalculatorInput>(createDefaultTileInput("us"));
   let customPrices = $state<Record<string, number>>({});
-  let viewMode = $state<"2d" | "iso">("2d");
+  let viewMode = $state<"2d" | "iso">("iso");
   let showMathProof = $state(false);
   let embedModalOpen = $state(false);
   let shareCopied = $state(false);
@@ -221,7 +221,7 @@
             ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
             : 'text-[var(--text-secondary)]'}"
         >
-          3D Cutaway
+          3D Room
         </button>
       </div>
     </div>
@@ -280,7 +280,16 @@
         jointGapMm={input.groutWidthMm}
         finishThicknessMm={result.input.tileThicknessMm}
         includeUnderlayment={true}
-      />
+              truncated={result.previewTruncated} fallback={()=>viewMode="2d"}>
+              {#snippet editor()}
+              <select aria-label="3D tile size" value={input.tilePresetId} onchange={e=>selectTilePreset(e.currentTarget.value)}>
+                {#each std.tiles as preset}<option value={preset.id}>{formatMm(preset.tileLengthMm, unitSystem)} × {formatMm(preset.tileWidthMm, unitSystem)}</option>{/each}
+              </select>
+              <select aria-label="3D tile layout" bind:value={input.pattern}>
+                <option value="straight">Grid</option><option value="offset-half">Half offset</option><option value="offset-third">Third offset</option><option value="diagonal">Diagonal</option>
+              </select>
+              {/snippet}
+            </FloorCutaway3D>
     {:else}
       <SurfacePlan pieces={tilePieces} length={result.input.roomLengthMm} width={result.input.roomWidthMm}
         units={unitSystem} angled={!!result.diagonalPreview} truncated={result.previewTruncated} />

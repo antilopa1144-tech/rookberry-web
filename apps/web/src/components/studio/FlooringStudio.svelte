@@ -38,7 +38,7 @@
 
   let input = $state<FlooringInput>(createDefaultFlooringInput("us", "imperial_frac"));
   let roomLabel = $state("Living Room");
-  let viewMode = $state<"2d" | "3d">("2d");
+  let viewMode = $state<"2d" | "3d">("3d");
   let lastMarketSynced = $state<MarketStandard | null>(null);
   let addedMessage = $state<string | null>(null);
   let shareCopied = $state(false);
@@ -152,7 +152,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-structural)] px-4 py-3">
           <div>
             <div class="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-brass)]">
-              {viewMode === "3d" ? "3D Architectural Floor Cutaway" : "2D Plank Layout Preview"}
+              {viewMode === "3d" ? "3D Floor Layout" : "2D Plank Layout Preview"}
             </div>
             <div class="text-sm font-semibold text-[var(--text-primary)]">
               {formatMm(result.input.plankLengthMm, unitSystem)} × {formatMm(result.input.plankWidthMm, unitSystem)} · {FLOORING_PATTERN_WASTE[result.input.pattern].label}
@@ -181,7 +181,7 @@
                   ? 'bg-[var(--accent-blueprint)] text-[var(--accent-blueprint-fg)] shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
               >
-                3D Cutaway
+                3D Room
               </button>
             </div>
           </div>
@@ -239,7 +239,17 @@
                   ? 19
                   : 12}
               includeUnderlayment={result.input.includeUnderlayment}
-            />
+              truncated={result.previewTruncated} fallback={()=>viewMode="2d"}>
+              {#snippet editor()}
+              <select aria-label="3D plank material" value={input.presetId} onchange={e=>selectPreset(e.currentTarget.value)}>
+                {#each presets as p}<option value={p.id}>{p.shortLabel}</option>{/each}
+              </select>
+              <select aria-label="3D plank layout" bind:value={input.pattern}>
+                {#each PATTERN_OPTIONS as pat}<option value={pat}>{FLOORING_PATTERN_WASTE[pat].label}</option>{/each}
+              </select>
+              {#if !angled}<select aria-label="3D direction" bind:value={input.layDirection}><option value="lengthwise">Lengthwise</option><option value="widthwise">Widthwise</option></select>{/if}
+              {/snippet}
+            </FloorCutaway3D>
           </div>
         {:else}
           <div class="p-4">
