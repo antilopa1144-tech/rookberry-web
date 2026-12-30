@@ -100,6 +100,15 @@ export const TOOL_CATALOG: ToolCatalogEntry[] = [
     keywords: ["drawer", "box", "fronts", "slides", "clearance", "spacing"],
   },
   {
+    id: "bathroom",
+    href: "/tools/bathroom-tile-planner",
+    category: "planners",
+    title: "3D Bathroom Tile Planner",
+    shortDesc: "Lay tile on four walls and a floor, subtract openings and plan shower niches.",
+    badge: "Tile Layout",
+    keywords: ["bathroom","tile","niche","shower","wall","floor"],
+  },
+  {
     id: "kitchen",
     href: "/tools/kitchen-planner",
     category: "planners",

@@ -367,7 +367,7 @@ function round(v: number, digits = 2): number {
   return Math.round((v + Number.EPSILON) * f) / f;
 }
 
-function axisSegments(
+export function tileAxisSegments(
   total: number,
   tileSize: number,
   gap: number,
@@ -489,7 +489,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
     // Angled cuts have no common straight border width.
     leftEdgeMin = rightEdgeMin = topEdgeMin = bottomEdgeMin = 0;
   } else {
-    const rowSegs = axisSegments(roomWidthMm, tileWidthMm, groutWidthMm, raw.startMode, 0);
+    const rowSegs = tileAxisSegments(roomWidthMm, tileWidthMm, groutWidthMm, raw.startMode, 0);
     if (rowSegs.length > 0) {
       topEdgeMin = rowSegs[0]!.size;
       bottomEdgeMin = rowSegs[rowSegs.length - 1]!.size;
@@ -503,7 +503,7 @@ export function computeTile(raw: TileCalculatorInput): TileCalculatorResult {
           : raw.pattern === "offset-third"
             ? ((rIdx % 3) / 3)
             : 0;
-      const colSegs = axisSegments(roomLengthMm, tileLengthMm, groutWidthMm, raw.startMode, shiftFrac);
+      const colSegs = tileAxisSegments(roomLengthMm, tileLengthMm, groutWidthMm, raw.startMode, shiftFrac);
       if (colSegs.length > 0) {
         leftEdgeMin = Math.min(leftEdgeMin, colSegs[0]!.size);
         rightEdgeMin = Math.min(rightEdgeMin, colSegs[colSegs.length - 1]!.size);

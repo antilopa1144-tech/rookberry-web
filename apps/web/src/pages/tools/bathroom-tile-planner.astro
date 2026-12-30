@@ -1,0 +1,29 @@
+---
+import { SITE_CONFIG } from "@kerfkit/core";
+import WorkspaceLayout from "../../layouts/WorkspaceLayout.astro";
+import BathroomStudio from "../../components/studio/BathroomStudio.svelte";
+
+const path = "/tools/bathroom-tile-planner";
+const title = "3D Bathroom Tile Planner | Walls, Floor & Shower Niches";
+const summary = "Lay out all four walls and the floor. Subtract doors and windows, tile recessed niches and compare cuts and cartons in 3D.";
+const faqs = [
+  {q:"How do I subtract a door from a bathroom tile layout?",a:"Select Openings and enter the door width and height. Measure the left offset while facing the wall from inside the room. The opening removes area without restarting the tile pattern."},
+  {q:"How much extra tile does a shower niche need?",a:"When the back matches the opening, the extra area is twice the depth times the sum of opening width and height. The planner also lays out each return separately to count cuts."},
+  {q:"Can the wall and floor use different tiles?",a:"Yes. Set size, joint width, carton count, start position and stagger separately for the floor and walls. All walls and niches share the wall product."}
+];
+const schema = [
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", name: title,
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Any", url: SITE_CONFIG.url + path,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+  { "@context": "https://schema.org", "@type": "FAQPage",
+    mainEntity: faqs.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+];
+---
+<WorkspaceLayout title={title + " — " + SITE_CONFIG.name} description={summary} canonicalPath={path}
+  discipline="Tile & Flooring" heading="3D Bathroom Tile Planner" subtitle={summary} jsonLd={schema}>
+  <BathroomStudio client:load />
+  <section slot="below-fold" class="surface-card space-y-4 p-5">
+    <a class="underline" href="/calculators/tile-calculator">Calculate grout and thinset for one surface</a>
+    {faqs.map(f=><div><h2 class="font-bold">{f.q}</h2><p>{f.a}</p></div>)}
+  </section>
+</WorkspaceLayout>

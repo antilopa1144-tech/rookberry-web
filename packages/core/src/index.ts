@@ -56,3 +56,4 @@ export * from "./i18n/catalog";
 export * from "./share/codec";
 
 export * from "./calculators/kitchen";
+export * from "./layouts/bathroom";
